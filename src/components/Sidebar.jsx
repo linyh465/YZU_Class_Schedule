@@ -12,8 +12,8 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
     return courseDatabase_115.filter(course => {
       let matchFilter = true;
       if (filter === 'EEA1') matchFilter = course.baseId.startsWith('EEA1');
-      else if (filter === 'EEA2_A') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && course.classCode === 'A';
-      else if (filter === 'EEA2_B') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && course.classCode === 'B';
+      else if (filter === 'EEA2_A') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'A' || course.classCode === 'AB');
+      else if (filter === 'EEA2_B') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'B' || course.classCode === 'AB');
       else if (filter === 'EEA_ELECTIVE') matchFilter = course.type === '選修' && course.baseId.startsWith('EEA');
       else if (filter === 'GENERAL') matchFilter = course.type === '通識教育課程';
       else if (filter === 'ENGLISH') matchFilter = course.type === '共同必修';
@@ -83,7 +83,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                 onClick={() => {
                   const targetClass = filter.split('_')[1];
                   const basePrefix = filter.split('_')[0]; 
-                  const toAdd = courseDatabase_115.filter(c => (c.baseId.startsWith(basePrefix) || (basePrefix === 'EEA2' && c.baseId === 'EEA386')) && c.classCode === targetClass);
+                  const toAdd = courseDatabase_115.filter(c => (c.baseId.startsWith(basePrefix) || (basePrefix === 'EEA2' && c.baseId === 'EEA386')) && (c.classCode === targetClass || c.classCode === 'AB'));
                   
                   let nextSchedule = [...mySchedule];
                   let added = 0;

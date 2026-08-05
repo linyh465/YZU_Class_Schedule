@@ -22,7 +22,7 @@ export const courseDatabase_115 = [
     { id: 'EEA216_B', baseId: 'EEA216', classCode: 'B', name: '資料結構', teacher: '王崇喆', credits: 3, type: '系必修', times: [203, 204, 303] },
     { id: 'EEA221_A', baseId: 'EEA221', classCode: 'A', name: '電子電路實驗（一）', teacher: '黃能添', credits: 1, type: '系必修', times: [407, 408, 409] },
     { id: 'EEA221_B', baseId: 'EEA221', classCode: 'B', name: '電子電路實驗（一）', teacher: '黃能添', credits: 1, type: '系必修', times: [108, 109, 110] },
-    { id: 'EEA224_A', baseId: 'EEA224', classCode: 'A', name: '微電腦系統', teacher: '陳敦裕', credits: 3, type: '系必修', times: [201, 202, 402] },
+    { id: 'EEA224_A', baseId: 'EEA224', classCode: 'AB', name: '微電腦系統', teacher: '陳敦裕', credits: 3, type: '系必修', times: [201, 202, 402] },
     { id: 'EEA242_A', baseId: 'EEA242', classCode: 'A', name: '電路學', teacher: '林鴻文', credits: 3, type: '系必修', times: [203, 204, 303] },
     { id: 'EEA242_B', baseId: 'EEA242', classCode: 'B', name: '電路學', teacher: '林鴻文', credits: 3, type: '系必修', times: [207, 208, 304] },
     { id: 'EEA386_A', baseId: 'EEA386', classCode: 'A', name: '微電腦實驗', teacher: '張玲華', credits: 1, type: '系必修', times: [106, 107, 108] },
@@ -133,7 +133,8 @@ export const colorPalette = [
 ];
 
 export function getSyllabusLink(baseId, classCode) {
-    const cParam = classCode ? `&c=${classCode}` : '';
+    const originalClassCode = classCode === 'AB' ? 'A' : classCode;
+    const cParam = originalClassCode ? `&c=${originalClassCode}` : '';
     return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=${baseId}${cParam}`;
 }
 
