@@ -37,19 +37,19 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
     <>
       <button 
         onClick={() => setIsOpenMobile(!isOpenMobile)}
-        className="lg:hidden fixed bottom-8 right-6 z-[65] bg-[#8B7B6B] text-white p-4 rounded-full shadow-xl flex items-center justify-center hover:bg-[#736354] transition-colors"
+        className="lg:hidden fixed bottom-8 right-6 z-[90] bg-[#8B7B6B] text-white p-4 rounded-full shadow-xl flex items-center justify-center hover:bg-[#736354] transition-colors"
       >
         <Menu size={28} />
       </button>
 
       {isOpenMobile && (
         <div 
-          className="fixed inset-0 bg-[#3A352F]/40 backdrop-blur-sm z-[55] lg:hidden transition-opacity" 
+          className="fixed inset-0 bg-[#3A352F]/40 backdrop-blur-sm z-[80] lg:hidden transition-opacity" 
           onClick={() => setIsOpenMobile(false)}
         ></div>
       )}
 
-      <aside className={`fixed inset-y-0 left-0 transform ${isOpenMobile ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0 transition duration-300 ease-in-out w-80 lg:w-[380px] bg-[#FDFBF7] flex flex-col shrink-0 border-r border-[#EAE3D9] h-full shadow-2xl lg:shadow-none z-[60]`}>
+      <aside className={`fixed inset-y-0 left-0 transform ${isOpenMobile ? 'translate-x-0' : '-translate-x-full'} lg:relative lg:translate-x-0 transition duration-300 ease-in-out w-80 lg:w-[380px] bg-[#FDFBF7] flex flex-col shrink-0 border-r border-[#EAE3D9] h-full shadow-2xl lg:shadow-none z-[90]`}>
         
         <div className="p-4 border-b border-[#EAE3D9] bg-[#F9F7F1] flex flex-col gap-3 shrink-0">
           <div className="flex justify-between items-center">
