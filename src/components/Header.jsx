@@ -52,10 +52,10 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
     setShowExportMenu(false);
     const toastId = toast.loading('正在匯出圖片...', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
     try {
-      const { rootCanvas } = await captureAll();
+      const { page1Canvas } = await captureAll();
       const link = document.createElement('a');
       link.download = 'yzu-schedule.png';
-      link.href = rootCanvas.toDataURL('image/png');
+      link.href = page1Canvas.toDataURL('image/png');
       link.click();
       toast.success('圖片匯出成功！', { id: toastId, style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
     } catch (error) {
