@@ -25,12 +25,12 @@ export default function CourseTooltip({ data, onMouseEnter, onMouseLeave, remove
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div 
-          className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm transition-opacity"
+          className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm animate-in fade-in duration-500"
           onClick={onMouseLeave}
         />
         <div 
           onMouseEnter={onMouseEnter}
-          className="relative bg-[#FDFBF7] rounded-xl shadow-2xl border border-[#D9CFC1] p-6 w-full max-w-sm animate-in fade-in zoom-in duration-300 text-[#3A352F] z-10"
+          className="relative bg-[#FDFBF7] rounded-xl shadow-2xl border border-[#D9CFC1] p-6 w-full max-w-sm animate-in fade-in zoom-in duration-500 ease-out text-[#3A352F] z-10"
         >
           <button 
             onClick={onMouseLeave}
