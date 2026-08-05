@@ -192,7 +192,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
   };
 
   return (
-    <header className="bg-[#FAF8F5] text-[#3A352F] p-4 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-50">
+    <header className="bg-[#FAF8F5] text-[#3A352F] p-4 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70]">
       <h1 className="text-lg md:text-2xl font-bold flex items-center gap-3">
         <IconLogo className="h-6 w-6 md:h-8 md:w-8 text-[#8B7B6B]" />
         元智大學 模擬排課系統
@@ -227,7 +227,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
           </button>
           
           {showExportMenu && (
-            <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-[#EAE3D9] z-50">
+            <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-[#EAE3D9] z-[70]">
               <div className="py-1">
                 <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors">
                   <Image size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片

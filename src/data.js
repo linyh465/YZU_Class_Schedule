@@ -152,16 +152,28 @@ export function formatTimes(times) {
     return parts.join(' ');
 }
 
+import courseDetails from './courseDetails.json';
+
 export const getGradeClassLabel = (course) => {
     let label = "";
-    const match = course.baseId.match(/[a-zA-Z]+(\d)/);
-    if (match && match[1]) {
-        const grade = parseInt(match[1]);
-        if (grade >= 1 && grade <= 4) {
+    const details = courseDetails[course.id];
+    let gradeStr = "";
+    
+    if (details && details.deptClass) {
+        const match = details.deptClass.match(/(\d)年級/);
+        if (match && match[1]) {
+            const gradeNum = parseInt(match[1]);
             const gradeMap = {1: "一", 2: "二", 3: "三", 4: "四"};
-            label += `${gradeMap[grade]}年級`;
+            if (gradeMap[gradeNum]) {
+                gradeStr = `${gradeMap[gradeNum]}年級`;
+            }
         }
     }
+
+    if (gradeStr) {
+        label += gradeStr;
+    }
+    
     if (course.classCode) {
         label += `${course.classCode}班`;
     }
