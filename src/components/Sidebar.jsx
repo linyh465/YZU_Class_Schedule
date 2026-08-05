@@ -37,7 +37,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
     <>
       <button 
         onClick={() => setIsOpenMobile(!isOpenMobile)}
-        className="lg:hidden absolute bottom-6 right-6 z-50 bg-[#8B7B6B] text-white p-4 rounded-full shadow-xl flex items-center justify-center hover:bg-[#736354] transition-colors"
+        className="lg:hidden fixed bottom-8 right-6 z-50 bg-[#8B7B6B] text-white p-4 rounded-full shadow-xl flex items-center justify-center hover:bg-[#736354] transition-colors"
       >
         <Menu size={28} />
       </button>
