@@ -59,7 +59,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                   <option value="EEA1">電機甲一年級</option>
                   <option value="EEA2_A">電機甲二年級 A班</option>
                   <option value="EEA2_B">電機甲二年級 B班</option>
-                  <option value="EEA_ELECTIVE">電機甲選修</option>
+                  <option value="EEA_ELECTIVE">電機甲全年級 選修</option>
                   <option value="GENERAL">通識教育課程</option>
                   <option value="ENGLISH">大二主題式英語</option>
                   <option value="MILITARY">全民國防軍事訓練</option>
@@ -117,43 +117,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                   一鍵帶入 {filter.includes('EEA2') ? '二年級' : '一年級'} {filter.split('_')[1]}班 必修
               </button>
           )}
-          {filter === 'EEA1' && (
-              <button 
-                onClick={() => {
-                  const toAdd = courseDatabase_115.filter(c => c.baseId.startsWith('EEA1'));
-                  
-                  let nextSchedule = [...mySchedule];
-                  let added = 0;
-                  let conflicts = 0;
-                  for (let course of toAdd) {
-                    if (nextSchedule.find(c => c.id === course.id)) continue;
-                    let isConflict = false;
-                    for (let current of nextSchedule) {
-                      if (course.times.find(t => current.times.includes(t))) {
-                        isConflict = true;
-                        break;
-                      }
-                    }
-                    if (isConflict) {
-                        conflicts++;
-                        continue;
-                    }
-                    const colorIndex = nextSchedule.length % colorPalette.length;
-                    nextSchedule.push({ ...course, colorClass: colorPalette[colorIndex] });
-                    added++;
-                  }
-                  
-                  if (added > 0) {
-                      setMySchedule(nextSchedule);
-                      toast.success(`成功一鍵帶入 ${added} 門課` + (conflicts > 0 ? `，有 ${conflicts} 門課衝堂略過` : ''), toastStyle);
-                  } else {
-                      toast.error('沒有可加入的課程（皆已存在或衝堂）', toastStyle);
-                  }
-                }}
-                className="w-full bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white py-2 rounded text-base transition-colors duration-300">
-                  一鍵帶入一年級所有必修
-              </button>
-          )}
+
         </div>
         
         <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-[#FAF8F5] no-scrollbar">
