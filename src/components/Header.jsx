@@ -193,9 +193,13 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
 
   return (
     <header className="bg-[#FAF8F5] text-[#3A352F] p-4 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70]">
-      <h1 className="text-lg md:text-2xl font-bold flex items-center gap-3">
-        <IconLogo className="h-6 w-6 md:h-8 md:w-8 text-[#8B7B6B]" />
-        元智大學 模擬排課系統
+      <h1 className="text-lg md:text-2xl font-bold flex items-center gap-2 md:gap-3">
+        <IconLogo className="h-7 w-7 md:h-8 md:w-8 text-[#8B7B6B] shrink-0" />
+        <span className="leading-tight md:leading-normal">
+          元智大學<br className="block md:hidden" />
+          <span className="hidden md:inline"> </span>
+          模擬排課系統
+        </span>
       </h1>
       
       <div className="flex gap-3">
