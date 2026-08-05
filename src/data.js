@@ -151,3 +151,19 @@ export function formatTimes(times) {
     }
     return parts.join(' ');
 }
+
+export const getGradeClassLabel = (course) => {
+    let label = "";
+    const match = course.baseId.match(/[a-zA-Z]+(\d)/);
+    if (match && match[1]) {
+        const grade = parseInt(match[1]);
+        if (grade >= 1 && grade <= 4) {
+            const gradeMap = {1: "一", 2: "二", 3: "三", 4: "四"};
+            label += `${gradeMap[grade]}年級`;
+        }
+    }
+    if (course.classCode) {
+        label += `${course.classCode}班`;
+    }
+    return label;
+};

@@ -1,4 +1,4 @@
-import { getSyllabusLink, formatTimes } from '../data';
+import { getSyllabusLink, formatTimes, getGradeClassLabel } from '../data';
 import { ExternalLink, Trash2 } from 'lucide-react';
 
 export default function CourseTooltip({ data, onMouseEnter, onMouseLeave, removeCourse }) {
@@ -14,6 +14,8 @@ export default function CourseTooltip({ data, onMouseEnter, onMouseLeave, remove
     top = window.innerHeight - 170;
   }
 
+  const gradeClassLabel = getGradeClassLabel(course);
+
   return (
     <div 
       onMouseEnter={onMouseEnter}
@@ -26,7 +28,7 @@ export default function CourseTooltip({ data, onMouseEnter, onMouseLeave, remove
           <div className="flex gap-2"><span className="text-[#A89F91]">教師</span> <span>{course.teacher}</span></div>
           <div className="flex gap-2"><span className="text-[#A89F91]">時間</span> <span>{formatTimes(course.times)}</span></div>
           <div className="flex gap-2"><span className="text-[#A89F91]">學分</span> <span>{course.credits} / {course.type}</span></div>
-          {course.classCode && <div className="flex gap-2"><span className="text-[#A89F91]">班別</span> <span>{course.classCode}班</span></div>}
+          {gradeClassLabel && <div className="flex gap-2"><span className="text-[#A89F91]">班別</span> <span>{gradeClassLabel}</span></div>}
       </div>
       <div className="flex gap-3 mt-1">
           <a href={getSyllabusLink(course.baseId, course.classCode)} target="_blank" rel="noreferrer" className="flex-1 flex justify-center items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white py-2 rounded font-medium text-sm transition-colors duration-300">

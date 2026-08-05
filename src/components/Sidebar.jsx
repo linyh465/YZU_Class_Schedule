@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { courseDatabase_115, days, getSyllabusLink, formatTimes, colorPalette } from '../data';
+import { courseDatabase_115, days, getSyllabusLink, formatTimes, colorPalette, getGradeClassLabel } from '../data';
 import { Search, AlertCircle, FileText, Trash2, Menu } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -199,7 +199,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                       </a>
                     </div>
                     <div className="text-sm text-[#7A7268] mt-1.5 flex gap-1.5 items-center flex-wrap">
-                      {course.classCode && <span className="bg-[#F2ECE4] text-[#5C5346] px-2 py-0.5 rounded font-medium border border-[#EAE3D9]">{course.classCode}班</span>}
+                      {getGradeClassLabel(course) && <span className="bg-[#F2ECE4] text-[#5C5346] px-2 py-0.5 rounded font-medium border border-[#EAE3D9]">{getGradeClassLabel(course)}</span>}
                       <span className="bg-[#F9F7F1] px-2 py-0.5 rounded border border-[#EAE3D9]">{course.teacher}</span>
                       <span className="bg-[#F9F7F1] px-2 py-0.5 rounded border border-[#EAE3D9]">{course.credits}學分</span>
                     </div>
