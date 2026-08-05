@@ -47,8 +47,8 @@ export default function ExportTemplate({ mySchedule }) {
                           key={course.id}
                           className={`absolute inset-0 ${course.colorClass} border m-[2px] p-2 flex flex-col justify-center items-center text-sm leading-normal`}
                         >
-                          <span className="font-bold mb-1 text-base w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.4' }}>{course.name}</span>
-                          <span className="text-sm opacity-90 w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.4' }}>{course.teacher}</span>
+                          <div className="font-bold mb-1 text-base w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.5', paddingBottom: '2px' }}>{course.name}</div>
+                          <div className="text-sm opacity-90 w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.5', paddingBottom: '2px' }}>{course.teacher}</div>
                         </div>
                       ))}
                     </td>
