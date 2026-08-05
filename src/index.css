@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    font-family: 'Noto Serif TC', serif;
+    background-color: #FAF8F5; /* 高雅米白底色 */
+    color: #3A352F;
+}
+/* 隱藏原生滾動條以美化版面，但保留滾動功能 */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
