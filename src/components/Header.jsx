@@ -211,7 +211,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
           />
           <button 
             onClick={() => fileInputRef.current.click()} 
-            className="flex items-center gap-2 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white px-4 py-2 rounded text-base transition-colors duration-300"
+            className="flex items-center gap-2 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
           >
             <Upload size={18} /> <span className="hidden md:inline">匯入課表</span>
           </button>
@@ -221,7 +221,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
         <div className="relative">
           <button 
             onClick={() => setShowExportMenu(!showExportMenu)} 
-            className="flex items-center gap-2 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white px-4 py-2 rounded text-base transition-colors duration-300"
+            className="flex items-center gap-2 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
           >
             <Download size={18} /> <span className="hidden md:inline">匯出</span> <ChevronDown size={16} />
           </button>
@@ -243,7 +243,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
           )}
         </div>
 
-        <button onClick={onClear} className="flex items-center gap-2 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white px-4 py-2 rounded text-base transition-colors duration-300">
+        <button onClick={onClear} className="flex items-center gap-2 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300">
           <Trash2 size={18} /> <span className="hidden md:inline">清空</span>
         </button>
       </div>
