@@ -1,6 +1,7 @@
 import React from 'react';
 import { days, timeSlots, formatTimes } from '../data';
 import courseDetails from '../courseDetails.json';
+import IconLogo from './IconLogo';
 
 export default function ExportTemplate({ mySchedule }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -9,8 +10,11 @@ export default function ExportTemplate({ mySchedule }) {
     <div id="export-template-root" className="bg-[#FAF8F5] p-8 w-[1200px] flex flex-col gap-8 text-[#3A352F]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
       {/* Page 1: Timetable */}
       <div id="export-page-1" className="flex flex-col gap-6">
-        <div className="text-center border-b-2 border-[#8B7B6B] pb-4">
-          <h1 className="text-3xl font-bold mb-2 text-[#5C5346]">元智大學 模擬排課系統</h1>
+        <div className="text-center border-b-2 border-[#8B7B6B] pb-4 flex flex-col items-center">
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <IconLogo className="h-8 w-8 text-[#8B7B6B]" />
+            <h1 className="text-3xl font-bold text-[#5C5346]">元智大學 模擬排課系統</h1>
+          </div>
           <p className="text-lg text-[#8B7B6B]">匯出日期：{currentDate}</p>
           <p className="text-sm text-[#9C5A5A] mt-2 font-bold">此系統僅供參考，實際課程請以元智大學教務處公告為準</p>
         </div>
