@@ -85,7 +85,7 @@ export default function Timetable({ mySchedule, removeCourse, addCourse }) {
                                     key={course.id}
                                     onMouseEnter={(e) => handleMouseEnter(course, e)}
                                     onMouseLeave={handleMouseLeave}
-                                    className={`absolute inset-0 ${course.colorClass} border m-[2px] p-1 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer ${isHovered ? 'scale-105 shadow-md z-20' : isDimmed ? 'opacity-40 z-0' : 'z-10'}`}
+                                    className={`absolute inset-0 ${course.colorClass} border m-[2px] p-1 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer ${isHovered ? 'scale-[1.03] shadow-lg z-20 ring-1 ring-[#8B7B6B]/20' : isDimmed ? 'opacity-40 z-0' : 'hover:scale-[1.02] hover:shadow-md z-10'}`}
                                   >
                                     <span className="font-semibold mb-1 truncate w-full text-center text-sm">{course.name}</span>
                                     <span className="opacity-80 truncate w-full text-center text-xs">{course.teacher}</span>

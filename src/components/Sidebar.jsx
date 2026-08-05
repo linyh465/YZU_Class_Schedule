@@ -54,7 +54,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
         <div className="p-4 border-b border-[#EAE3D9] bg-[#F9F7F1] flex flex-col gap-3 shrink-0">
           <div className="flex justify-between items-center">
               <h2 className="font-bold text-[#3A352F] text-lg">待選課程</h2>
-              <select value={filter} onChange={e => setFilter(e.target.value)} className="text-base border border-[#EAE3D9] rounded bg-white text-[#5C5346] p-1.5 focus:ring-1 focus:ring-[#8B7B6B] focus:outline-none">
+              <select value={filter} onChange={e => setFilter(e.target.value)} className="text-base border border-[#EAE3D9] rounded bg-white text-[#5C5346] p-1.5 focus:ring-2 focus:ring-[#8B7B6B]/30 focus:border-[#8B7B6B] focus:outline-none transition-all cursor-pointer">
                   <option value="ALL">全部課程</option>
                   <option value="EEA1">電機甲一年級</option>
                   <option value="EEA2_A">電機甲二年級 A班</option>
@@ -75,7 +75,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
               placeholder="搜尋課程或教師..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-3 py-2 text-base border border-[#EAE3D9] bg-white rounded focus:ring-1 focus:ring-[#8B7B6B] focus:outline-none placeholder-[#C4BCB3]"
+              className="w-full pl-10 pr-3 py-2 text-base border border-[#EAE3D9] bg-white rounded focus:ring-2 focus:ring-[#8B7B6B]/30 focus:border-[#8B7B6B] focus:outline-none placeholder-[#C4BCB3] transition-all"
             />
           </div>
           {filter.startsWith('EEA') && filter.includes('_') && filter !== 'EEA_ELECTIVE' && (
@@ -179,7 +179,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
               let cardClass = "p-4 border rounded bg-white transition-all duration-300 flex justify-between items-center relative ";
               if (isSelected) cardClass += "opacity-50 border-[#EAE3D9]";
               else if (hasConflict) cardClass += "opacity-60 border-[#D4A3A3] bg-[#FDF5F5]";
-              else cardClass += "hover:border-[#C4BCB3] hover:shadow-md border-[#EAE3D9] cursor-grab active:cursor-grabbing";
+              else cardClass += "hover:border-[#8B7B6B] hover:shadow-[0_4px_12px_rgba(139,123,107,0.15)] hover:-translate-y-[2px] border-[#EAE3D9] cursor-grab active:cursor-grabbing";
 
               return (
                 <div 
