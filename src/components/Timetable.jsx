@@ -54,7 +54,7 @@ export default function Timetable({ mySchedule, removeCourse, addCourse }) {
                             節次
                         </th>
                         {days.map(day => (
-                          <th key={day} className="border-b border-r border-[#EAE3D9] bg-[#FDFBF7] text-[#5C5346] py-3 w-[13%] font-medium text-base">
+                          <th key={day} className="border-b border-r border-[#EAE3D9] bg-[#FDFBF7] text-[#5C5346] py-3 font-medium text-base">
                             {day}
                           </th>
                         ))}
