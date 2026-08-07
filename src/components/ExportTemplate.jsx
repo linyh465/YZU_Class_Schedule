@@ -7,7 +7,7 @@ export default function ExportTemplate({ mySchedule }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <div id="export-template-root" className="bg-[#FAF8F5] p-8 w-[1200px] flex flex-col gap-8 text-[#3A352F]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
+    <div id="export-template-root" className="bg-[#FAF8F5] p-12 w-[1300px] flex flex-col gap-8 text-[#3A352F]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
       {/* Page 1: Timetable */}
       <div id="export-page-1" className="flex flex-col gap-6">
         <div className="text-center border-b-2 border-[#8B7B6B] pb-4 flex flex-col items-center">
@@ -23,11 +23,11 @@ export default function ExportTemplate({ mySchedule }) {
         <table className="w-full border-collapse text-center table-fixed">
           <thead className="bg-[#F9F7F1]">
             <tr>
-              <th className="border-b border-r border-[#EAE3D9] text-[#5C5346] py-3 w-[80px] font-medium text-lg">
+              <th className="border-b border-r border-[#EAE3D9] text-[#5C5346] py-4 w-[100px] font-medium text-xl">
                 節次
               </th>
               {days.map(day => (
-                <th key={day} className="border-b border-r border-[#EAE3D9] text-[#5C5346] py-3 font-medium text-lg">
+                <th key={day} className="border-b border-r border-[#EAE3D9] text-[#5C5346] py-4 font-medium text-xl">
                   {day}
                 </th>
               ))}
@@ -36,23 +36,23 @@ export default function ExportTemplate({ mySchedule }) {
           <tbody>
             {timeSlots.map(slot => (
               <tr key={slot.num}>
-                <td className="border-b border-r border-[#EAE3D9] bg-[#FDFBF7] py-2 px-1 text-center">
-                  <div className="text-[#3A352F] font-bold text-lg mb-1">{slot.num}</div>
-                  <div className="text-sm text-[#A89F91]">{slot.label}</div>
+                <td className="border-b border-r border-[#EAE3D9] bg-[#FDFBF7] py-3 px-1 text-center">
+                  <div className="text-[#3A352F] font-bold text-xl mb-1">{slot.num}</div>
+                  <div className="text-base text-[#A89F91]">{slot.label}</div>
                 </td>
                 {days.map((day, dIdx) => {
                   const code = (dIdx + 1) * 100 + slot.num;
                   const coursesInCell = mySchedule.filter(c => c.times.includes(code));
                   
                   return (
-                    <td key={code} className="border-b border-r border-[#EAE3D9] p-0 relative h-20 align-middle bg-white">
+                    <td key={code} className="border-b border-r border-[#EAE3D9] p-0 relative h-28 align-middle bg-white">
                       {coursesInCell.map(course => (
                         <div 
                           key={course.id}
-                          className={`absolute inset-0 ${course.colorClass} border m-[2px] p-2 flex flex-col justify-center items-center text-sm leading-normal`}
+                          className={`absolute inset-0 ${course.colorClass} border m-[2px] p-2 flex flex-col justify-center items-center text-base leading-normal`}
                         >
-                          <div className="font-bold mb-1 text-base w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.5', paddingBottom: '2px' }}>{course.name}</div>
-                          <div className="text-sm opacity-90 w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.5', paddingBottom: '2px' }}>{course.teacher}</div>
+                          <div className="font-bold mb-1 text-lg w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.4', paddingBottom: '2px' }}>{course.name}</div>
+                          <div className="text-base opacity-90 w-full text-center break-words whitespace-normal" style={{ lineHeight: '1.4', paddingBottom: '2px' }}>{course.teacher}</div>
                         </div>
                       ))}
                     </td>

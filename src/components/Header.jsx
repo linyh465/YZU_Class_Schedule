@@ -50,11 +50,14 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
 
   const exportPNG = async () => {
     setShowExportMenu(false);
+    const fileName = window.prompt("請輸入檔案名稱", "yzu-schedule");
+    if (!fileName) return;
+
     const toastId = toast.loading('正在匯出圖片...', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
     try {
       const { page1Canvas } = await captureAll();
       const link = document.createElement('a');
-      link.download = 'yzu-schedule.png';
+      link.download = `${fileName}.png`;
       link.href = page1Canvas.toDataURL('image/png');
       link.click();
       toast.success('圖片匯出成功！', { id: toastId, style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
@@ -66,6 +69,9 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
 
   const exportPDF = async () => {
     setShowExportMenu(false);
+    const fileName = window.prompt("請輸入檔案名稱", "yzu-schedule");
+    if (!fileName) return;
+
     const toastId = toast.loading('正在產生 PDF...', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
     try {
       const { page1Canvas, page2Canvas, detailPagesCanvases } = await captureAll();
@@ -132,7 +138,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
       const url = URL.createObjectURL(blobWithData);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'yzu-schedule.pdf';
+      link.download = `${fileName}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
       
@@ -145,12 +151,15 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
 
   const exportJSON = () => {
     setShowExportMenu(false);
+    const fileName = window.prompt("請輸入檔案名稱", "yzu-schedule");
+    if (!fileName) return;
+
     const jsonString = JSON.stringify(mySchedule, null, 2);
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'yzu-schedule.json';
+    link.download = `${fileName}.json`;
     link.click();
     URL.revokeObjectURL(url);
     toast.success('資料匯出成功！', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
