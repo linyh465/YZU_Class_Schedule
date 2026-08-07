@@ -67,6 +67,7 @@ export default function ExportTemplate({ mySchedule }) {
         </table>
         </div>
       </div>
+      </div>
 
       {/* Page 2: Course List */}
       <div id="export-page-2" className="bg-[#FAF8F5] p-12">
@@ -103,6 +104,7 @@ export default function ExportTemplate({ mySchedule }) {
             ))}
           </div>
         </div>
+      </div>
       </div>
 
       {/* Page 3+: Course Details from Web Scraper */}
