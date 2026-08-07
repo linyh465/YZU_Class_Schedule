@@ -11,9 +11,9 @@ export default function ExportTemplate({ mySchedule }) {
       {/* Page 1: Timetable */}
       <div id="export-page-1" className="flex flex-col gap-6">
         <div className="text-center border-b-2 border-[#8B7B6B] pb-4 flex flex-col items-center">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <div className="flex items-center justify-center -mt-1"><IconLogo className="h-8 w-8 text-[#8B7B6B]" /></div>
-            <h1 className="text-3xl font-bold text-[#5C5346]">元智大學 模擬排課系統</h1>
+          <div className="flex items-center justify-center mb-2" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <IconLogo className="h-8 w-8 text-[#8B7B6B] mr-3" style={{ transform: 'translateY(-2px)' }} />
+            <h1 className="text-3xl font-bold text-[#5C5346] m-0">元智大學 模擬排課系統</h1>
           </div>
           <p className="text-lg text-[#8B7B6B]">匯出日期：{currentDate}</p>
           <p className="text-sm text-[#9C5A5A] mt-2 font-bold">此系統僅供參考，實際課程請以元智大學教務處公告為準</p>
