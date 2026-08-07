@@ -103,7 +103,7 @@ export const courseDatabase_115 = [
     { id: 'MT115_A', baseId: 'MT115', classCode: 'A', name: '全民國防-全民國防', teacher: '蕭永福', credits: 2, type: '軍訓選修', times: [301, 302] }
 ];
 
-export const days = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+export const days = ["星期一", "星期二", "星期三", "星期四", "星期五"];
 
 export const timeSlots = [
     { label: "08:10-09:00", num: 1 },
@@ -180,3 +180,11 @@ export const getGradeClassLabel = (course) => {
     }
     return label;
 };
+
+export function getDepartmentInfo(course) {
+    if (course.baseId.startsWith('EEA')) return { code: '311', name: '電機系甲組' };
+    if (course.baseId.startsWith('FC')) return { code: '901', name: '通識教學部' };
+    if (course.baseId.startsWith('EL')) return { code: '906', name: '國際語言文化中心' };
+    if (course.baseId.startsWith('MT')) return { code: '903', name: '軍訓室' };
+    return { code: '000', name: '未知系所' };
+}

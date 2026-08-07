@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Download, Trash2, Upload, FileJson, Image, FileText, ChevronDown } from 'lucide-react';
+import { Download, Trash2, Upload, FileJson, Image, FileText, ChevronDown, Calendar } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import toast from 'react-hot-toast';
@@ -204,6 +204,16 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
       
       <div className="flex gap-3">
         
+        {/* Course Schedule Link */}
+        <a 
+          href="https://www.yzu.edu.tw/admin/aa/files/Curriculum/115-1%E9%81%B8%E8%AA%B2%E6%99%82%E9%96%93%E8%A1%A8.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
+        >
+          <Calendar size={18} /> <span className="hidden md:inline">選課時間表</span>
+        </a>
+
         {/* Import Button */}
         <div>
           <input 

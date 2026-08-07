@@ -1,5 +1,5 @@
 import React from 'react';
-import { days, timeSlots, formatTimes } from '../data';
+import { days, timeSlots, formatTimes, getDepartmentInfo } from '../data';
 import courseDetails from '../courseDetails.json';
 import IconLogo from './IconLogo';
 
@@ -12,7 +12,7 @@ export default function ExportTemplate({ mySchedule }) {
       <div id="export-page-1" className="flex flex-col gap-6">
         <div className="text-center border-b-2 border-[#8B7B6B] pb-4 flex flex-col items-center">
           <div className="flex items-center justify-center gap-3 mb-2">
-            <IconLogo className="h-8 w-8 text-[#8B7B6B]" />
+            <div className="flex items-center justify-center -mt-1"><IconLogo className="h-8 w-8 text-[#8B7B6B]" /></div>
             <h1 className="text-3xl font-bold text-[#5C5346]">元智大學 模擬排課系統</h1>
           </div>
           <p className="text-lg text-[#8B7B6B]">匯出日期：{currentDate}</p>
@@ -67,7 +67,10 @@ export default function ExportTemplate({ mySchedule }) {
 
       {/* Page 2: Course List */}
       <div id="export-page-2" className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1000px]">
-        <h2 className="text-xl font-bold mb-4 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3">已選課程明細 ({mySchedule.length} 門)</h2>
+        <h2 className="text-xl font-bold mb-4 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center">
+          <span>已選課程明細 ({mySchedule.length} 門)</span>
+          <span className="ml-4">總學分 : {mySchedule.reduce((sum, c) => sum + (c.credits || 0), 0)}</span>
+        </h2>
         <div className="grid grid-cols-2 gap-4">
           {mySchedule.map(course => (
             <div key={course.id} className="flex flex-col p-3 border border-[#EAE3D9] rounded bg-[#FDFBF7]">
@@ -80,6 +83,21 @@ export default function ExportTemplate({ mySchedule }) {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-8">
+          <div className="flex flex-col gap-1">
+            {mySchedule.map(course => {
+              const deptInfo = getDepartmentInfo(course);
+              const originalCode = `${course.baseId}${course.classCode === 'AB' ? 'A' : (course.classCode || '')}`;
+              return <div key={`list1-${course.id}`} className="text-[#5C5346]">{deptInfo.code},{originalCode}</div>;
+            })}
+          </div>
+          <div className="flex flex-col gap-1 mt-4">
+            {mySchedule.map(course => (
+              <div key={`list2-${course.id}`} className="text-[#5C5346]">{course.name}</div>
+            ))}
+          </div>
         </div>
       </div>
 
