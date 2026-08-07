@@ -7,14 +7,17 @@ export default function ExportTemplate({ mySchedule }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <div id="export-template-root" className="bg-[#FAF8F5] p-12 w-[1300px] flex flex-col gap-8 text-[#3A352F]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
+    <div id="export-template-root" className="bg-[#FAF8F5] flex flex-col gap-8 text-[#3A352F] w-[1300px]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
       {/* Page 1: Timetable */}
-      <div id="export-page-1" className="flex flex-col gap-6">
-        <div className="text-center border-b-2 border-[#8B7B6B] pb-4 flex flex-col items-center">
-          <div className="flex items-center justify-center mb-2" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <IconLogo className="h-8 w-8 text-[#8B7B6B] mr-3" style={{ transform: 'translateY(-2px)' }} />
-            <h1 className="text-3xl font-bold text-[#5C5346] m-0">元智大學 模擬排課系統</h1>
-          </div>
+      <div id="export-page-1" className="bg-[#FAF8F5] p-12">
+        <div className="flex flex-col gap-6">
+          <div className="text-center border-b-2 border-[#8B7B6B] pb-4">
+            <div className="mb-2" style={{ textAlign: 'center' }}>
+              <div style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: '16px' }}>
+                <IconLogo className="text-[#8B7B6B]" style={{ width: '40px', height: '40px' }} />
+              </div>
+              <h1 className="text-3xl font-bold text-[#5C5346] m-0" style={{ display: 'inline-block', verticalAlign: 'middle' }}>元智大學 模擬排課系統</h1>
+            </div>
           <p className="text-lg text-[#8B7B6B]">匯出日期：{currentDate}</p>
           <p className="text-sm text-[#9C5A5A] mt-2 font-bold">此系統僅供參考，實際課程請以元智大學教務處公告為準</p>
         </div>
@@ -62,12 +65,13 @@ export default function ExportTemplate({ mySchedule }) {
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
       </div>
 
       {/* Page 2: Course List */}
-      <div id="export-page-2" className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1000px]">
-        <h2 className="text-xl font-bold mb-4 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center">
+      <div id="export-page-2" className="bg-[#FAF8F5] p-12">
+        <div className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1000px]">
+          <h2 className="text-xl font-bold mb-4 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center">
           <span>已選課程明細 ({mySchedule.length} 門)</span>
           <span className="ml-4">總學分 : {mySchedule.reduce((sum, c) => sum + (c.credits || 0), 0)}</span>
         </h2>
@@ -107,8 +111,9 @@ export default function ExportTemplate({ mySchedule }) {
         if (!details) return null;
         
         return (
-          <div key={`details-${course.id}`} id={`export-page-details-${idx}`} className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1600px] flex flex-col gap-6">
-            <div className="border-b-2 border-[#8B7B6B] pb-4">
+          <div key={`details-${course.id}`} id={`export-page-details-${idx}`} className="bg-[#FAF8F5] p-12">
+            <div className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1600px] flex flex-col gap-6">
+              <div className="border-b-2 border-[#8B7B6B] pb-4">
               <h2 className="text-2xl font-bold text-[#5C5346] mb-1">{course.name} <span className="text-lg text-[#8B7B6B] font-normal ml-2">{course.baseId}{course.classCode ? ` (${course.classCode})` : ''}</span></h2>
               <p className="text-md text-[#5C5346]">{details.deptClass} | 授課教師：{course.teacher}</p>
             </div>
@@ -191,8 +196,9 @@ export default function ExportTemplate({ mySchedule }) {
                 </div>
               </div>
             </div>
-            <div className="mt-auto text-sm text-[#A89F91] text-right border-t border-[#EAE3D9] pt-2">
-              課程大綱來源：<a href={details.url} className="underline" target="_blank" rel="noreferrer">YZU Portal</a>
+              <div className="mt-auto text-sm text-[#A89F91] text-right border-t border-[#EAE3D9] pt-2">
+                課程大綱來源：<a href={details.url} className="underline" target="_blank" rel="noreferrer">YZU Portal</a>
+              </div>
             </div>
           </div>
         );
