@@ -29,7 +29,6 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
     });
   }, [filter, search]);
 
-  const totalCredits = mySchedule.reduce((sum, c) => sum + c.credits, 0);
   const toastStyle = { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } };
 
   return (
