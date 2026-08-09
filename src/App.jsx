@@ -66,6 +66,33 @@ export default function App() {
   };
 
   const [showDisclaimer, setShowDisclaimer] = useState(true);
+  const [mobileTab, setMobileTab] = useState('courses');
+  const touchStartX = useRef(0);
+  const touchEndX = useRef(0);
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    if (e.target.closest('#timetable-container')) return;
+    touchStartX.current = e.touches[0].clientX;
+    touchEndX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchMove = (e) => {
+    if (e.target.closest('#timetable-container')) return;
+    touchEndX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (e.target.closest('#timetable-container')) return;
+    const diff = touchStartX.current - touchEndX.current;
+    if (Math.abs(diff) > 50) {
+      if (diff > 0 && mobileTab === 'courses') {
+        setMobileTab('timetable');
+      } else if (diff < 0 && mobileTab === 'timetable') {
+        setMobileTab('courses');
+      }
+    }
+  };
 
   return (
     <>
@@ -93,20 +120,51 @@ export default function App() {
       )}
       <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide">
         <Header onClear={clearSchedule} mySchedule={mySchedule} importSchedule={importSchedule} />
-        <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
-        <Sidebar 
-          mySchedule={mySchedule} 
-          addCourse={addCourse} 
-          removeCourse={removeCourse} 
-          setMySchedule={setMySchedule}
-        />
-        <Timetable 
-          mySchedule={mySchedule} 
-          removeCourse={removeCourse} 
-          addCourse={addCourse}
-        />
-      </main>
-    </div>
+        
+        {/* Mobile Tab Bar */}
+        <div 
+          className="lg:hidden flex border-b border-[#EAE3D9] bg-white shrink-0"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <button 
+            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'courses' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+            onClick={() => setMobileTab('courses')}
+          >
+            待選課程
+          </button>
+          <button 
+            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'timetable' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+            onClick={() => setMobileTab('timetable')}
+          >
+            課表預覽
+          </button>
+        </div>
+
+        <main 
+          className="flex-1 flex flex-col lg:flex-row overflow-hidden relative"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className={`${mobileTab === 'courses' ? 'flex' : 'hidden'} lg:flex h-full lg:h-auto`}>
+            <Sidebar 
+              mySchedule={mySchedule} 
+              addCourse={addCourse} 
+              removeCourse={removeCourse} 
+              setMySchedule={setMySchedule}
+            />
+          </div>
+          <div className={`${mobileTab === 'timetable' ? 'flex' : 'hidden'} lg:flex flex-1 w-full h-full lg:h-auto overflow-hidden`}>
+            <Timetable 
+              mySchedule={mySchedule} 
+              removeCourse={removeCourse} 
+              addCourse={addCourse}
+            />
+          </div>
+        </main>
+      </div>
     </>
   );
 }

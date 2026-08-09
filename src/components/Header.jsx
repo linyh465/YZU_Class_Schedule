@@ -200,27 +200,36 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
     e.target.value = null;
   };
 
+  const totalCredits = mySchedule.reduce((sum, c) => sum + c.credits, 0);
+
   return (
-    <header className="bg-[#FAF8F5] text-[#3A352F] p-4 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70]">
-      <h1 className="text-lg md:text-2xl font-bold flex items-center gap-2 md:gap-3">
-        <IconLogo className="h-7 w-7 md:h-8 md:w-8 text-[#8B7B6B] shrink-0" />
-        <span className="leading-tight md:leading-normal">
-          元智大學<br className="block md:hidden" />
-          <span className="hidden md:inline"> </span>
-          模擬排課系統
-        </span>
-      </h1>
+    <header className="bg-[#FAF8F5] text-[#3A352F] p-3 md:p-4 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70] gap-2">
+      <div className="flex items-center gap-2 md:gap-4">
+        <h1 className="text-base md:text-xl font-bold flex items-center gap-1.5 md:gap-2">
+          <IconLogo className="h-6 w-6 md:h-7 md:w-7 text-[#8B7B6B] shrink-0" />
+          <span className="leading-tight md:leading-normal whitespace-nowrap">
+            元智大學<br className="block md:hidden" />
+            <span className="hidden md:inline"> </span>
+            排課系統
+          </span>
+        </h1>
+        <div className="bg-[#EAE3D9]/50 px-2 py-1 md:px-3 md:py-1.5 rounded text-xs md:text-sm font-bold text-[#5C5346] border border-[#D9CFC1] whitespace-nowrap flex flex-col md:flex-row items-center md:gap-1">
+          <span className="text-[10px] md:text-xs font-normal text-[#7A7268]">已選</span>
+          <span>{totalCredits} 學分</span>
+        </div>
+      </div>
       
-      <div className="flex gap-3">
+      <div className="flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
         
         {/* Course Schedule Link */}
         <a 
           href="https://www.yzu.edu.tw/admin/aa/files/Curriculum/115-1%E9%81%B8%E8%AA%B2%E6%99%82%E9%96%93%E8%A1%A8.pdf"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
+          className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+          title="選課時間表"
         >
-          <Calendar size={18} /> <span className="hidden md:inline">選課時間表</span>
+          <Calendar size={16} /> <span className="hidden md:inline">時間表</span>
         </a>
 
         {/* Import Button */}
@@ -234,9 +243,10 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
           />
           <button 
             onClick={() => fileInputRef.current.click()} 
-            className="flex items-center gap-2 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
+            className="flex items-center gap-1.5 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+            title="匯入課表"
           >
-            <Upload size={18} /> <span className="hidden md:inline">匯入課表</span>
+            <Upload size={16} /> <span className="hidden lg:inline">匯入</span>
           </button>
         </div>
 
@@ -244,9 +254,10 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
         <div className="relative">
           <button 
             onClick={() => setShowExportMenu(!showExportMenu)} 
-            className="flex items-center gap-2 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300"
+            className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+            title="匯出課表"
           >
-            <Download size={18} /> <span className="hidden md:inline">匯出</span> <ChevronDown size={16} />
+            <Download size={16} /> <span className="hidden lg:inline">匯出</span> <ChevronDown size={14} className="hidden md:block" />
           </button>
           
           {showExportMenu && (
@@ -266,8 +277,8 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
           )}
         </div>
 
-        <button onClick={onClear} className="flex items-center gap-2 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-2 md:px-4 md:py-2 rounded text-base transition-colors duration-300">
-          <Trash2 size={18} /> <span className="hidden md:inline">清空</span>
+        <button onClick={onClear} className="flex items-center gap-1.5 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300" title="清空課表">
+          <Trash2 size={16} /> <span className="hidden md:inline">清空</span>
         </button>
       </div>
     </header>
