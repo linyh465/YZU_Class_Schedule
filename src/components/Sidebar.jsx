@@ -18,7 +18,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
       else if (filter === 'GENERAL') matchFilter = course.type === '通識教育課程';
       else if (filter === 'ENGLISH') matchFilter = course.type === '共同必修';
       else if (filter === 'MILITARY') matchFilter = course.baseId.startsWith('MT');
-      else if (filter === 'OTHER') matchFilter = !course.baseId.startsWith('EEA2') && !course.baseId.startsWith('EEA1') && course.baseId !== 'EEA386' && course.type !== '通識教育課程' && course.type !== '共同必修' && !course.baseId.startsWith('MT') && !(course.type === '選修' && course.baseId.startsWith('EEA'));
+      else if (filter === 'OTHER') matchFilter = !course.baseId.startsWith('EEA2') && !course.baseId.startsWith('EEA1') && course.baseId !== 'EEA386' && course.type !== '通識教育課程' && course.type !== '大二經典選讀課程' && course.type !== '共同必修' && !course.baseId.startsWith('MT') && !(course.type === '選修' && course.baseId.startsWith('EEA'));
       
       let matchSearch = true;
       if (search) {
