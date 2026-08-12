@@ -14,6 +14,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
       else if (filter === 'EEA2_A') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'A' || course.classCode === 'AB');
       else if (filter === 'EEA2_B') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'B' || course.classCode === 'AB');
       else if (filter === 'EEA_ELECTIVE') matchFilter = course.type === '選修' && course.baseId.startsWith('EEA');
+      else if (filter === 'CLASSIC') matchFilter = course.type === '大二經典選讀課程';
       else if (filter === 'GENERAL') matchFilter = course.type === '通識教育課程';
       else if (filter === 'ENGLISH') matchFilter = course.type === '共同必修';
       else if (filter === 'MILITARY') matchFilter = course.baseId.startsWith('MT');
@@ -44,8 +45,9 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                   <option value="EEA2_A">電機甲二年級 A班</option>
                   <option value="EEA2_B">電機甲二年級 B班</option>
                   <option value="EEA_ELECTIVE">電機甲全年級 選修</option>
+                  <option value="CLASSIC">大二經典選讀課程</option>
                   <option value="GENERAL">通識教育課程</option>
-                  <option value="ENGLISH">大二主題式英語</option>
+                  <option value="ENGLISH">大二主題英語課程</option>
                   <option value="MILITARY">全民國防軍事訓練</option>
                   <option value="OTHER">其他課程</option>
               </select>
@@ -148,6 +150,14 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                     </div>
                     <div className="text-xs text-[#7A7268] mt-1 flex gap-1.5 items-center flex-wrap">
                       {getGradeClassLabel(course) && <span className="bg-[#F2ECE4] text-[#5C5346] px-1.5 py-0.5 rounded font-medium border border-[#EAE3D9]">{getGradeClassLabel(course)}</span>}
+                      {course.category && (
+                        <span className={`px-1.5 py-0.5 rounded font-medium border ${
+                          course.category === '人文' ? 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' : 
+                          course.category === '自然' ? 'bg-[#E4F2E4] text-[#3B5C3B] border-[#D9EAD9]' : 
+                          course.category === '生命' ? 'bg-[#F2E4E4] text-[#5C3B3B] border-[#EAD9D9]' : 
+                          'bg-[#F2ECE4] text-[#5C4A3B] border-[#EAE3D9]'
+                        }`}>{course.category}</span>
+                      )}
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.teacher}</span>
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.credits}學分</span>
                     </div>
