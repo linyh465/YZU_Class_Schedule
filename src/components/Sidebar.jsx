@@ -46,8 +46,8 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                   <option value="EEA2_B">電機甲二年級 B班</option>
                   <option value="EEA_ELECTIVE">電機甲全年級 選修</option>
                   <option value="CLASSIC">大二經典選讀課程</option>
-                  <option value="GENERAL">通識教育課程</option>
                   <option value="ENGLISH">大二主題英語課程</option>
+                  <option value="GENERAL">通識教育課程</option>
                   <option value="MILITARY">全民國防軍事訓練</option>
                   <option value="OTHER">其他課程</option>
               </select>
