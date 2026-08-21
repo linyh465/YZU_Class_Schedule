@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
-import { courseDatabase_115, days, getSyllabusLink, formatTimes, colorPalette, getGradeClassLabel } from '../data';
-import { Search, AlertCircle, FileText, Trash2, Menu } from 'lucide-react';
+import { courseDatabase_115, getSyllabusLink, formatTimes, colorPalette, getGradeClassLabel } from '../data';
+import { Search, AlertCircle, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySchedule }) {
+export default function Sidebar({ mySchedule, addCourse, setMySchedule }) {
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
 
@@ -14,17 +14,26 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
       else if (filter === 'EEA2_A') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'A' || course.classCode === 'AB');
       else if (filter === 'EEA2_B') matchFilter = (course.baseId.startsWith('EEA2') || course.baseId === 'EEA386') && (course.classCode === 'B' || course.classCode === 'AB');
       else if (filter === 'EEA_ELECTIVE') matchFilter = course.type === '選修' && course.baseId.startsWith('EEA');
-      else if (filter === 'CLASSIC') matchFilter = course.type === '大二經典選讀課程';
+      else if (filter === 'CLASSIC') matchFilter = course.type === '大二經典選讀課程' || course.baseId === 'FC003';
+      else if (filter === 'ENGLISH') matchFilter = course.baseId.startsWith('EL');
+      else if (filter === 'PE') matchFilter = course.type === '大二專項體育課程' || course.baseId.startsWith('PL');
       else if (filter === 'GENERAL') matchFilter = course.type === '通識教育課程';
-      else if (filter === 'ENGLISH') matchFilter = course.type === '共同必修';
       else if (filter === 'MILITARY') matchFilter = course.baseId.startsWith('MT');
-      else if (filter === 'OTHER') matchFilter = !course.baseId.startsWith('EEA2') && !course.baseId.startsWith('EEA1') && course.baseId !== 'EEA386' && course.type !== '通識教育課程' && course.type !== '大二經典選讀課程' && course.type !== '共同必修' && !course.baseId.startsWith('MT') && !(course.type === '選修' && course.baseId.startsWith('EEA'));
+      else if (filter === 'OTHER') matchFilter = !course.baseId.startsWith('EEA2') && !course.baseId.startsWith('EEA1') && course.baseId !== 'EEA386' && course.type !== '通識教育課程' && course.type !== '大二經典選讀課程' && !course.baseId.startsWith('EL') && !course.baseId.startsWith('PL') && !course.baseId.startsWith('MT') && !(course.type === '選修' && course.baseId.startsWith('EEA'));
       
       let matchSearch = true;
       if (search) {
-        const lowerSearch = search.toLowerCase();
-        matchSearch = course.name.toLowerCase().includes(lowerSearch) || 
-                      course.teacher.toLowerCase().includes(lowerSearch);
+        const lowerSearch = search.toLowerCase().trim();
+        const fullCode = `${course.baseId} ${course.classCode || ''}`.toLowerCase();
+        const baseIdMatch = course.baseId.toLowerCase().includes(lowerSearch);
+        const fullIdMatch = course.id.toLowerCase().includes(lowerSearch);
+        const fullCodeMatch = fullCode.includes(lowerSearch);
+        const nameMatch = course.name.toLowerCase().includes(lowerSearch);
+        const teacherMatch = course.teacher.toLowerCase().includes(lowerSearch);
+        const notesMatch = course.notes ? course.notes.toLowerCase().includes(lowerSearch) : false;
+        const categoryMatch = course.category ? course.category.toLowerCase().includes(lowerSearch) : false;
+        
+        matchSearch = baseIdMatch || fullIdMatch || fullCodeMatch || nameMatch || teacherMatch || notesMatch || categoryMatch;
       }
       return matchFilter && matchSearch;
     });
@@ -47,6 +56,7 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                   <option value="EEA_ELECTIVE">電機甲全年級 選修</option>
                   <option value="CLASSIC">大二經典選讀課程</option>
                   <option value="ENGLISH">大二主題英語課程</option>
+                  <option value="PE">大二專項體育課程</option>
                   <option value="GENERAL">通識教育課程</option>
                   <option value="MILITARY">全民國防軍事訓練</option>
                   <option value="OTHER">其他課程</option>
@@ -155,13 +165,21 @@ export default function Sidebar({ mySchedule, addCourse, removeCourse, setMySche
                           course.category === '人文' ? 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' : 
                           course.category === '自然' ? 'bg-[#E4F2E4] text-[#3B5C3B] border-[#D9EAD9]' : 
                           course.category === '生命' ? 'bg-[#F2E4E4] text-[#5C3B3B] border-[#EAD9D9]' : 
+                          course.category === '體育' ? 'bg-[#E6EFF5] text-[#2C526A] border-[#D0DFE8]' :
                           'bg-[#F2ECE4] text-[#5C4A3B] border-[#EAE3D9]'
                         }`}>{course.category}</span>
                       )}
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.teacher}</span>
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.credits}學分</span>
                     </div>
-                    <div className="text-xs text-[#5C5346] font-medium mt-1.5 opacity-80">🕒 {formatTimes(course.times)}</div>
+                    <div className="text-xs text-[#5C5346] font-medium mt-1.5 opacity-80">
+                      🕒 {formatTimes(course.times) || '時段未排定 (待查/代表隊)'}
+                    </div>
+                    {course.notes && (
+                      <div className="text-[11px] text-[#8B7B6B] mt-1 line-clamp-1 opacity-90" title={course.notes}>
+                        💡 {course.notes.replace(/^選課訊息：/, '')}
+                      </div>
+                    )}
                     {hasConflict && !isSelected && (
                       <div className="mt-1.5 text-xs font-medium text-[#9C5A5A] bg-[#FDF5F5] border border-[#D4A3A3] rounded px-1.5 py-0.5 inline-flex items-center gap-1">
                         <AlertCircle size={12} /> 衝堂：{formatTimes(conflictTimes)}

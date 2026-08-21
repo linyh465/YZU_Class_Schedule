@@ -149,6 +149,105 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
     }
   };
 
+  const exportICS = () => {
+    setShowExportMenu(false);
+    if (mySchedule.length === 0) {
+      toast.error('目前課表無任何課程可匯出。', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
+      return;
+    }
+    const fileName = window.prompt("請輸入檔案名稱", "yzu-schedule");
+    if (!fileName) return;
+
+    const timeMap = {
+      1: { start: '081000', end: '090000' },
+      2: { start: '091000', end: '100000' },
+      3: { start: '101000', end: '110000' },
+      4: { start: '111000', end: '120000' },
+      5: { start: '121000', end: '130000' },
+      6: { start: '131000', end: '140000' },
+      7: { start: '141000', end: '150000' },
+      8: { start: '151000', end: '160000' },
+      9: { start: '161000', end: '170000' },
+      10: { start: '171000', end: '180000' },
+      11: { start: '183000', end: '192000' },
+      12: { start: '193000', end: '202000' },
+      13: { start: '203000', end: '212000' }
+    };
+
+    // Calculate next occurrence date for days Mon(1) to Fri(5)
+    const today = new Date();
+    const currentDay = today.getDay(); // 0 is Sunday, 1 is Monday...
+
+    let icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//YZU Class Schedule//ZH-TW',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:元智大學課表'
+    ];
+
+    mySchedule.forEach(course => {
+      if (!course.times || course.times.length === 0) return;
+
+      // Group contiguous periods on the same day
+      const daySlots = {};
+      course.times.forEach(t => {
+        const d = Math.floor(t / 100);
+        const s = t % 100;
+        if (!daySlots[d]) daySlots[d] = [];
+        daySlots[d].push(s);
+      });
+
+      Object.entries(daySlots).forEach(([dStr, slots]) => {
+        const d = parseInt(dStr, 10);
+        slots.sort((a, b) => a - b);
+        
+        const firstSlot = slots[0];
+        const lastSlot = slots[slots.length - 1];
+        if (!timeMap[firstSlot] || !timeMap[lastSlot]) return;
+
+        // Calculate start date for this weekday
+        let dayDiff = d - currentDay;
+        if (dayDiff < 0) dayDiff += 7;
+        const eventDate = new Date(today);
+        eventDate.setDate(today.getDate() + dayDiff);
+        
+        const y = eventDate.getFullYear();
+        const m = String(eventDate.getMonth() + 1).padStart(2, '0');
+        const dt = String(eventDate.getDate()).padStart(2, '0');
+        const dateStr = `${y}${m}${dt}`;
+
+        const dtStart = `${dateStr}T${timeMap[firstSlot].start}`;
+        const dtEnd = `${dateStr}T${timeMap[lastSlot].end}`;
+        const uid = `${course.id}-${d}-${firstSlot}@yzu.edu.tw`;
+
+        icsContent.push(
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${dateStr}T000000Z`,
+          `DTSTART;TZID=Asia/Taipei:${dtStart}`,
+          `DTEND;TZID=Asia/Taipei:${dtEnd}`,
+          'RRULE:FREQ=WEEKLY;COUNT=18',
+          `SUMMARY:${course.name}`,
+          `DESCRIPTION:授課教師: ${course.teacher}\\n課號: ${course.baseId} (${course.classCode})\\n學分: ${course.credits}`,
+          'STATUS:CONFIRMED',
+          'END:VEVENT'
+        );
+      });
+    });
+
+    icsContent.push('END:VCALENDAR');
+    const blob = new Blob([icsContent.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${fileName}.ics`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('行事曆 (.ics) 匯出成功！', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
+  };
+
   const exportJSON = () => {
     setShowExportMenu(false);
     const fileName = window.prompt("請輸入檔案名稱", "yzu-schedule");
@@ -191,7 +290,7 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
             const data = JSON.parse(content);
             importSchedule(data);
         }
-      } catch (err) {
+      } catch {
         toast.error('讀取檔案失敗。格式可能不正確。', { style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } });
       }
     };
@@ -268,6 +367,9 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
                 </button>
                 <button onClick={exportPDF} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
                   <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF 文件
+                </button>
+                <button onClick={exportICS} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                  <Calendar size={16} className="text-[#8B7B6B]" /> 匯出至行事曆 (.ics)
                 </button>
                 <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
                   <FileJson size={16} className="text-[#8B7B6B]" /> 匯出為 JSON 資料

@@ -110,6 +110,44 @@ export default function Timetable({ mySchedule, removeCourse, addCourse }) {
                 </tbody>
             </table>
         </div>
+
+        {/* Unscheduled Courses (e.g. 代表隊/未排定時段課程) */}
+        {mySchedule.some(c => !c.times || c.times.length === 0) && (
+          <div className="border-t border-[#EAE3D9] bg-[#FDFBF7] p-2 md:p-3 flex items-center gap-2 flex-wrap shrink-0">
+            <span className="text-xs font-bold text-[#7A7268] flex items-center gap-1">
+              📌 未排定時段課程：
+            </span>
+            <div className="flex gap-2 flex-wrap items-center">
+              {mySchedule.filter(c => !c.times || c.times.length === 0).map(course => (
+                <div 
+                  key={course.id}
+                  onMouseEnter={(e) => {
+                    if (window.innerWidth >= 768) handleMouseEnter(course, e);
+                  }}
+                  onClick={(e) => {
+                    if (window.innerWidth < 768) handleMouseEnter(course, e);
+                  }}
+                  onMouseLeave={(e) => {
+                    if (window.innerWidth >= 768) handleMouseLeave(e);
+                  }}
+                  className={`px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass} shadow-sm cursor-pointer transition-all hover:scale-[1.02]`}
+                >
+                  <span className="font-semibold">{course.name} ({getGradeClassLabel(course) || course.teacher})</span>
+                  <button 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeCourse(course.id, course.name);
+                    }} 
+                    className="hover:text-red-600 transition-colors ml-1 font-bold text-sm leading-none"
+                    title="移出課表"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       
       {tooltipData && (
