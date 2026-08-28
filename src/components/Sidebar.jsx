@@ -160,12 +160,11 @@ export default function Sidebar({ mySchedule, addCourse, setMySchedule }) {
                     </div>
                     <div className="text-xs text-[#7A7268] mt-1 flex gap-1.5 items-center flex-wrap">
                       {getGradeClassLabel(course) && <span className="bg-[#F2ECE4] text-[#5C5346] px-1.5 py-0.5 rounded font-medium border border-[#EAE3D9]">{getGradeClassLabel(course)}</span>}
-                      {course.category && (
+                      {course.category && course.category !== '體育' && (
                         <span className={`px-1.5 py-0.5 rounded font-medium border ${
                           course.category === '人文' ? 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' : 
                           course.category === '自然' ? 'bg-[#E4F2E4] text-[#3B5C3B] border-[#D9EAD9]' : 
                           course.category === '生命' ? 'bg-[#F2E4E4] text-[#5C3B3B] border-[#EAD9D9]' : 
-                          course.category === '體育' ? 'bg-[#E6EFF5] text-[#2C526A] border-[#D0DFE8]' :
                           'bg-[#F2ECE4] text-[#5C4A3B] border-[#EAE3D9]'
                         }`}>{course.category}</span>
                       )}
