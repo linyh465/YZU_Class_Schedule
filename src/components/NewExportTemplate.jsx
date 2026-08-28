@@ -169,16 +169,25 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                       const coursesInCell = mySchedule.filter(c => getParsedTimes(c).includes(code));
 
                       return (
-                        <td key={code} className="border-b border-r last:border-r-0 border-[#EAE3D9] p-0 relative h-24 align-middle bg-white">
+                        <td key={code} className="border-b border-r last:border-r-0 border-[#EAE3D9] p-1.5 h-24 align-middle bg-white" style={{ height: '96px', verticalAlign: 'middle' }}>
                           {coursesInCell.map((course, cIdx) => {
                             const roomName = getSlotRoom(course, code);
                             return (
                               <div 
                                 key={`${course.id || course.baseId}-${cIdx}`}
-                                className={`absolute inset-0 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[2px] p-2 flex flex-col justify-center items-center text-sm leading-normal`}
+                                className={`w-full h-full min-h-[76px] rounded ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border flex flex-col justify-center items-center py-2 px-1 text-center`}
+                                style={{ boxSizing: 'border-box' }}
                               >
-                                <div className="font-bold mb-0.5 text-base w-full text-center truncate">{course.name}</div>
-                                <div className="text-xs opacity-90 w-full text-center truncate">
+                                <div 
+                                  className="font-bold text-base w-full text-center px-1"
+                                  style={{ lineHeight: 1.4, paddingBottom: '3px' }}
+                                >
+                                  {course.name}
+                                </div>
+                                <div 
+                                  className="text-xs opacity-90 w-full text-center px-1"
+                                  style={{ lineHeight: 1.3 }}
+                                >
                                   {course.teacher || '教師未定'} · {roomName}
                                 </div>
                               </div>
@@ -197,35 +206,75 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
 
       {/* Page 2: Course List */}
       <div id="export-page-2" className="bg-[#FAF8F5] p-12">
-        <div className="bg-white border border-[#EAE3D9] rounded-lg p-8 shadow-sm min-h-[900px]">
-          <h2 className="text-2xl font-bold mb-6 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center justify-between">
-            <span>已選課程清單 ({mySchedule.length} 門)</span>
-            <span className="text-lg font-bold text-[#8B7B6B]">總學分：{totalCredits}</span>
-          </h2>
-          
-          <div className="grid grid-cols-2 gap-4">
-            {mySchedule.map(course => {
-              const rooms = getCourseRooms(course);
-              const typeInfo = getCourseTypeInfo(course);
+        <div className="bg-white border border-[#EAE3D9] rounded-lg p-8 shadow-sm min-h-[900px] flex flex-col justify-between">
+          <div>
+            <h2 className="text-2xl font-bold mb-6 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center justify-between">
+              <span>已選課程清單 ({mySchedule.length} 門)</span>
+              <span className="text-lg font-bold text-[#8B7B6B]">總學分：{totalCredits}</span>
+            </h2>
+            
+            <div className="grid grid-cols-2 gap-4">
+              {mySchedule.map(course => {
+                const rooms = getCourseRooms(course);
+                const typeInfo = getCourseTypeInfo(course);
 
-              return (
-                <div key={course.id || course.baseId} className="flex flex-col p-4 border border-[#EAE3D9] rounded-lg bg-[#FDFBF7]">
-                  <div className="font-bold text-lg text-[#3A352F] mb-2 flex justify-between items-center">
-                    <span>{course.name}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded font-bold border ${typeInfo.className}`}>
-                      {typeInfo.label}
-                    </span>
+                return (
+                  <div key={course.id || course.baseId} className="flex flex-col p-4 border border-[#EAE3D9] rounded-lg bg-[#FDFBF7]">
+                    <div className="font-bold text-lg text-[#3A352F] mb-2 flex justify-between items-center">
+                      <span>{course.name}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded font-bold border ${typeInfo.className}`}>
+                        {typeInfo.label}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-y-1.5 text-sm text-[#5C5346]">
+                      <div><span className="text-[#A89F91]">教師：</span>{course.teacher || '教師未定'}</div>
+                      <div><span className="text-[#A89F91]">學分：</span>{course.credits || course.credit || 0}</div>
+                      <div><span className="text-[#A89F91]">代碼：</span>{course.baseId || course.cos_id} ({course.classCode || course.cos_class || 'A'})</div>
+                      <div><span className="text-[#A89F91]">教室：</span>{rooms}</div>
+                      <div className="col-span-2"><span className="text-[#A89F91]">時間：</span>{formatTimes(course.times)}</div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-y-1.5 text-sm text-[#5C5346]">
-                    <div><span className="text-[#A89F91]">教師：</span>{course.teacher || '教師未定'}</div>
-                    <div><span className="text-[#A89F91]">學分：</span>{course.credits || course.credit || 0}</div>
-                    <div><span className="text-[#A89F91]">代碼：</span>{course.baseId || course.cos_id} ({course.classCode || course.cos_class || 'A'})</div>
-                    <div><span className="text-[#A89F91]">教室：</span>{rooms}</div>
-                    <div className="col-span-2"><span className="text-[#A89F91]">時間：</span>{formatTimes(course.times)}</div>
+                );
+              })}
+            </div>
+
+            {/* 選課代碼快速對照表 (部門代碼, 課程代碼) */}
+            {mySchedule.length > 0 && (
+              <div className="mt-8 pt-6 border-t-2 border-[#EAE3D9]">
+                <div className="text-base font-bold text-[#5C5346] mb-3 flex items-center justify-between">
+                  <span>📋 選課代碼快速對照表（部門代碼, 課程代碼）</span>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  {/* 格式化清單 */}
+                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9] text-sm space-y-1.5">
+                    {mySchedule.map(c => {
+                      const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
+                      const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
+                      const dName = (c.deptName || '').replace(/^\d+\s*/, '') || '';
+                      return (
+                        <div key={c.id || c.baseId} className="flex justify-between items-center py-0.5 border-b border-[#EAE3D9]/60 last:border-b-0">
+                          <span className="text-[#3A352F] font-medium">{dName ? `${dName} ` : ''}{c.name}</span>
+                          <span className="font-mono font-bold text-[#8B7B6B] tracking-wider">{deptCode},{cId}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* 純文字代碼區 */}
+                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9] flex flex-col justify-center">
+                    <span className="text-xs text-[#A89F91] mb-2 font-medium">純文字代碼清單（便於快速核對）：</span>
+                    <div className="font-mono text-sm text-[#5C5346] whitespace-pre leading-relaxed font-bold bg-white p-3 rounded border border-[#EAE3D9]">
+                      {mySchedule.map(c => {
+                        const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
+                        const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
+                        return `${deptCode},${cId}`;
+                      }).join('\n')}
+                    </div>
                   </div>
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
 
           <div className="mt-8 pt-4 border-t border-[#EAE3D9] text-xs text-[#A89F91] text-right">
