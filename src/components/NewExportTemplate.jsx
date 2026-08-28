@@ -38,6 +38,45 @@ function formatTimes(times) {
     .join(' ');
 }
 
+function getCourseRooms(course) {
+  if (!course) return '地點未定';
+  const rooms = new Set();
+
+  if (course.roomsMap && typeof course.roomsMap === 'object') {
+    Object.values(course.roomsMap).forEach(r => {
+      if (r && r !== '地點未定') rooms.add(r);
+    });
+  }
+
+  if (Array.isArray(course.times)) {
+    course.times.forEach(t => {
+      if (typeof t === 'object' && t !== null && t.room_id && t.room_id !== '地點未定') {
+        rooms.add(t.room_id);
+      }
+    });
+  }
+
+  if (course.room && course.room !== '地點未定') {
+    rooms.add(course.room);
+  }
+
+  return rooms.size > 0 ? Array.from(rooms).join('、') : '地點未定';
+}
+
+function getSlotRoom(course, code) {
+  if (!course) return '地點未定';
+  if (course.roomsMap && course.roomsMap[code] && course.roomsMap[code] !== '地點未定') {
+    return course.roomsMap[code];
+  }
+  if (Array.isArray(course.times)) {
+    const foundSlot = course.times.find(t => typeof t === 'object' && t !== null && parseInt(t.schd_time, 10) === code);
+    if (foundSlot && foundSlot.room_id && foundSlot.room_id !== '地點未定') {
+      return foundSlot.room_id;
+    }
+  }
+  return course.room || '地點未定';
+}
+
 export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的課表', courseDetailsMap = {} }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
   const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credits || c.credit || 0), 0);
@@ -102,7 +141,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                       return (
                         <td key={code} className="border-b border-r last:border-r-0 border-[#EAE3D9] p-0 relative h-24 align-middle bg-white">
                           {coursesInCell.map((course, cIdx) => {
-                            const roomName = course.roomsMap?.[code] || course.room || '地點未定';
+                            const roomName = getSlotRoom(course, code);
                             return (
                               <div 
                                 key={`${course.id || course.baseId}-${cIdx}`}
@@ -136,11 +175,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
           
           <div className="grid grid-cols-2 gap-4">
             {mySchedule.map(course => {
-              const rooms = [...new Set(
-                Array.isArray(course.times) 
-                  ? course.times.map(t => typeof t === 'object' ? t.room_id : '').filter(r => r && r !== '地點未定')
-                  : Object.values(course.roomsMap || {})
-              )].join('、') || course.room || '地點未定';
+              const rooms = getCourseRooms(course);
 
               return (
                 <div key={course.id || course.baseId} className="flex flex-col p-4 border border-[#EAE3D9] rounded-lg bg-[#FDFBF7]">

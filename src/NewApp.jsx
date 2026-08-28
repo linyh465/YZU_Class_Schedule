@@ -91,6 +91,77 @@ function formatTimes(times) {
     .join(' ');
 }
 
+function getCourseRooms(course, allCoursesList = []) {
+  if (!course) return '地點未定';
+  const rooms = new Set();
+
+  if (course.roomsMap && typeof course.roomsMap === 'object') {
+    Object.values(course.roomsMap).forEach(r => {
+      if (r && r !== '地點未定') rooms.add(r);
+    });
+  }
+
+  if (Array.isArray(course.times)) {
+    course.times.forEach(t => {
+      if (typeof t === 'object' && t !== null && t.room_id && t.room_id !== '地點未定') {
+        rooms.add(t.room_id);
+      }
+    });
+  }
+
+  if (course.room && course.room !== '地點未定') {
+    rooms.add(course.room);
+  }
+
+  if (rooms.size === 0 && allCoursesList.length > 0) {
+    const baseId = course.baseId || course.cos_id;
+    const classCode = course.classCode || course.cos_class || 'A';
+    const found = allCoursesList.find(c => 
+      (c.cos_id === baseId || c.baseId === baseId) && 
+      (c.cos_class === classCode || c.classCode === classCode)
+    );
+    if (found && Array.isArray(found.times)) {
+      found.times.forEach(t => {
+        if (typeof t === 'object' && t !== null && t.room_id && t.room_id !== '地點未定') {
+          rooms.add(t.room_id);
+        }
+      });
+    }
+  }
+
+  return rooms.size > 0 ? Array.from(rooms).join('、') : '地點未定';
+}
+
+function getSlotRoom(course, code, allCoursesList = []) {
+  if (!course) return '地點未定';
+  
+  if (course.roomsMap && course.roomsMap[code] && course.roomsMap[code] !== '地點未定') {
+    return course.roomsMap[code];
+  }
+  
+  if (Array.isArray(course.times)) {
+    const foundSlot = course.times.find(t => typeof t === 'object' && t !== null && parseInt(t.schd_time, 10) === code);
+    if (foundSlot && foundSlot.room_id && foundSlot.room_id !== '地點未定') {
+      return foundSlot.room_id;
+    }
+  }
+  
+  if (allCoursesList.length > 0) {
+    const baseId = course.baseId || course.cos_id;
+    const classCode = course.classCode || course.cos_class || 'A';
+    const found = allCoursesList.find(c => 
+      (c.cos_id === baseId || c.baseId === baseId) && 
+      (c.cos_class === classCode || c.classCode === classCode)
+    );
+    if (found && Array.isArray(found.times)) {
+      const slot = found.times.find(t => typeof t === 'object' && parseInt(t.schd_time, 10) === code);
+      if (slot && slot.room_id && slot.room_id !== '地點未定') return slot.room_id;
+    }
+  }
+
+  return course.room || '地點未定';
+}
+
 export default function NewApp() {
   const [allCourses, setAllCourses] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -1218,7 +1289,7 @@ export default function NewApp() {
 
                               {/* 衝堂多課程顯示 */}
                               {matchingCourses.map((course, cIdx) => {
-                                const roomName = course.roomsMap?.[code] || course.room || '地點未定';
+                                const roomName = getSlotRoom(course, code, allCourses);
 
                                 // 多課重疊或並排排版
                                 const style = isConflictSlot 
@@ -1336,12 +1407,8 @@ export default function NewApp() {
                 </div>
                 <div className="flex gap-2">
                   <span className="text-[#A89F91] w-12 shrink-0">地點</span> 
-                  <span>
-                    {[...new Set(
-                      Array.isArray(activeModalCourse.times) 
-                        ? activeModalCourse.times.map(t => typeof t === 'object' ? t.room_id : '').filter(r => r && r !== '地點未定')
-                        : Object.values(activeModalCourse.roomsMap || {})
-                    )].join('、') || activeModalCourse.room || '地點未定'}
+                  <span className="font-medium text-[#3A352F]">
+                    {getCourseRooms(activeModalCourse, allCourses)}
                   </span>
                 </div>
                 <div className="flex gap-2">
