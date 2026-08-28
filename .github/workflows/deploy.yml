@@ -20,15 +20,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # 1. Build main branch
+      - name: Checkout main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
       
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -36,19 +38,44 @@ jobs:
           node-version: 20
           cache: 'npm'
           
-      - name: Install dependencies
+      - name: Install dependencies (main)
         run: npm ci
         
-      - name: Build
+      - name: Build main
         run: npm run build
+
+      # 2. Build new branch into dist/new/
+      - name: Checkout new branch
+        uses: actions/checkout@v4
+        with:
+          ref: new
+          path: new-branch
+      
+      - name: Install dependencies (new)
+        run: npm ci
+        working-directory: new-branch
         
+      - name: Build new branch
+        run: npm run build
+        working-directory: new-branch
+      
+      - name: Copy new branch build to dist/new
+        run: |
+          mkdir -p dist/new
+          # Copy all built assets
+          cp -r new-branch/dist/* dist/new/
+          # Rename new.html to index.html so /new/ path works
+          if [ -f dist/new/new.html ]; then
+            mv dist/new/new.html dist/new/index.html
+          fi
+        
+      # 3. Deploy combined output
       - name: Setup Pages
         uses: actions/configure-pages@v4
         
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
           path: './dist'
           
       - name: Deploy to GitHub Pages
