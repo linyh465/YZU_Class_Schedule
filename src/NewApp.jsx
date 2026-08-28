@@ -1249,8 +1249,8 @@ export default function NewApp() {
                                   <AlertCircle size={16} />
                                 </span>
                                 
-                                {/* 懸停彈窗：依卡片寬度自適應展開 (left-2 right-2)，保證絕對不超出左側或右側邊界 */}
-                                <div className="absolute left-2 right-2 bottom-full mb-1.5 hidden group-hover/alert:block p-3 bg-[#3A352F] text-white text-xs rounded-xl shadow-2xl z-50 pointer-events-none animate-in fade-in">
+                                {/* 懸停彈窗：於卡片內自適應展開 (top-8 left-2 right-2)，完全在卡片可見範圍內，絕不超出頂部或左右邊界 */}
+                                <div className="absolute left-2 right-2 top-8 hidden group-hover/alert:block p-3 bg-[#3A352F] text-white text-xs rounded-xl shadow-2xl z-50 pointer-events-none animate-in fade-in border border-white/15">
                                   <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
                                     <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示：
                                   </div>
