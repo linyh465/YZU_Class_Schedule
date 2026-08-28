@@ -162,12 +162,43 @@ function getSlotRoom(course, code, allCoursesList = []) {
   return course.room || '地點未定';
 }
 
+function getCourseTypeInfo(course) {
+  if (!course) return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+  const rawType = String(course.cos_type_name || course.type || '').trim();
+  const deptNo = String(course.dept_no || '');
+  const cosId = String(course.cos_id || course.baseId || '');
+
+  if (rawType.includes('Required') || rawType === '必修' || rawType.includes('系必修') || rawType.includes('校定必修')) {
+    return { label: '必修', className: 'bg-[#F2E4E4] text-[#7A3333] border-[#EAD9D9]' };
+  }
+  if (rawType.includes('General') || rawType === '通識' || rawType.includes('通識') || deptNo === '901' || ['FC', 'GN', 'GS', 'LE', 'LS'].some(p => cosId.startsWith(p))) {
+    return { label: '通識', className: 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' };
+  }
+  if (rawType.includes('必選修') || rawType.includes('不必及格必選修')) {
+    return { label: '必選修', className: 'bg-[#EAE1C8] text-[#5C481A] border-[#BFA875]' };
+  }
+  if (rawType.includes('Elective') || rawType === '選修' || rawType.includes('選修')) {
+    return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+  }
+  if (deptNo === '904' || cosId.startsWith('PL')) {
+    return { label: '體育', className: 'bg-[#DFE7ED] text-[#2A435C] border-[#93AFCD]' };
+  }
+  if (deptNo === '903' || cosId.startsWith('MT')) {
+    return { label: '軍訓', className: 'bg-[#FAF8F5] text-[#5C5346] border-[#EAE3D9]' };
+  }
+  if (rawType) {
+    return { label: rawType, className: 'bg-[#F9F7F1] text-[#5C5346] border-[#EAE3D9]' };
+  }
+  return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+}
+
 export default function NewApp() {
   const [allCourses, setAllCourses] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [courseDetailsMap, setCourseDetailsMap] = useState({});
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedGrade, setSelectedGrade] = useState('ALL');
+  const [selectedType, setSelectedType] = useState('ALL');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [mobileTab, setMobileTab] = useState('courses');
@@ -400,6 +431,7 @@ export default function NewApp() {
       });
     }
 
+    const typeInfo = getCourseTypeInfo(course);
     const newCourse = {
       id: key,
       baseId: course.cos_id || course.baseId,
@@ -407,7 +439,7 @@ export default function NewApp() {
       name: getCourseName(course),
       teacher: course.teacher_name || course.teacher || '教師未定',
       credits: Number(course.credit || course.credits || 0),
-      type: course.cos_type_name || course.type || '選修',
+      type: typeInfo.label,
       deptName: course.dept_name_s || '',
       times: parsedTimes,
       roomsMap: course.roomsMap || roomsMap,
@@ -775,6 +807,10 @@ export default function NewApp() {
     return allCourses.filter(c => {
       if (selectedDept !== 'ALL' && c.dept_no !== selectedDept) return false;
       if (selectedGrade !== 'ALL' && String(c.degree) !== String(selectedGrade)) return false;
+      if (selectedType !== 'ALL') {
+        const tInfo = getCourseTypeInfo(c);
+        if (tInfo.label !== selectedType) return false;
+      }
       if (search) {
         const q = search.toLowerCase();
         const name = getCourseName(c).toLowerCase();
@@ -784,7 +820,7 @@ export default function NewApp() {
       }
       return true;
     });
-  }, [allCourses, selectedDept, selectedGrade, search]);
+  }, [allCourses, selectedDept, selectedGrade, selectedType, search]);
 
   const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credit || c.credits || 0), 0);
 
@@ -1065,7 +1101,7 @@ export default function NewApp() {
             
             {/* 篩選控制器 */}
             <div className="p-3 border-b border-[#EAE3D9] bg-[#F9F7F1] flex flex-col gap-2.5 shrink-0">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2">
                 <select 
                   value={selectedDept} 
                   onChange={e => setSelectedDept(e.target.value)} 
@@ -1076,7 +1112,9 @@ export default function NewApp() {
                     <option key={d.dept_no} value={d.dept_no}>{d.dept_name_s}</option>
                   ))}
                 </select>
+              </div>
 
+              <div className="grid grid-cols-2 gap-2">
                 <select 
                   value={selectedGrade} 
                   onChange={e => setSelectedGrade(e.target.value)} 
@@ -1087,6 +1125,20 @@ export default function NewApp() {
                   <option value="2">二年級</option>
                   <option value="3">三年級</option>
                   <option value="4">四年級</option>
+                </select>
+
+                <select 
+                  value={selectedType} 
+                  onChange={e => setSelectedType(e.target.value)} 
+                  className="text-xs md:text-sm border border-[#EAE3D9] rounded bg-white text-[#5C5346] p-2 focus:ring-2 focus:ring-[#8B7B6B]/30 focus:outline-none font-medium"
+                >
+                  <option value="ALL">全部修別</option>
+                  <option value="必修">必修</option>
+                  <option value="選修">選修</option>
+                  <option value="通識">通識</option>
+                  <option value="必選修">必選修</option>
+                  <option value="體育">體育</option>
+                  <option value="軍訓">軍訓</option>
                 </select>
               </div>
 
@@ -1124,6 +1176,7 @@ export default function NewApp() {
                   const conflicts = isSelected ? [] : checkConflicts(course);
                   const hasConflict = conflicts.length > 0;
                   const syllabusUrl = getSyllabusLink(course.cos_id, course.cos_class);
+                  const typeInfo = getCourseTypeInfo(course);
 
                   return (
                     <div 
@@ -1174,12 +1227,16 @@ export default function NewApp() {
                           </div>
 
                           {/* 標籤群 */}
-                          <div className="flex flex-wrap gap-1 text-xs mb-1.5">
-                            <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">
-                              {course.cos_id}-{course.cos_class || 'A'}
+                          <div className="flex flex-wrap gap-1 text-xs mb-1.5 items-center">
+                            {/* 修別標籤 (必修 / 選修 / 通識 / 必選修) */}
+                            <span className={`px-1.5 py-0.5 rounded font-bold border text-[11px] ${typeInfo.className}`}>
+                              {typeInfo.label}
                             </span>
                             <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">
-                              {course.credit || 0}學分
+                              {course.cos_id || course.baseId}-{course.cos_class || course.classCode || 'A'}
+                            </span>
+                            <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">
+                              {course.credit || course.credits || 0}學分
                             </span>
                             {course.dept_name_s && (
                               <span className="bg-[#F2ECE4] text-[#5C5346] px-1.5 py-0.5 rounded border border-[#EAE3D9]">
@@ -1411,9 +1468,14 @@ export default function NewApp() {
                     {getCourseRooms(activeModalCourse, allCourses)}
                   </span>
                 </div>
-                <div className="flex gap-2">
-                  <span className="text-[#A89F91] w-12 shrink-0">學分</span> 
-                  <span>{activeModalCourse.credits || activeModalCourse.credit || 0} / {activeModalCourse.type || activeModalCourse.cos_type_name || '選修'}</span>
+                <div className="flex gap-2 items-center">
+                  <span className="text-[#A89F91] w-12 shrink-0">修別</span> 
+                  <span className={`px-2 py-0.5 rounded font-bold border text-xs ${getCourseTypeInfo(activeModalCourse).className}`}>
+                    {getCourseTypeInfo(activeModalCourse).label}
+                  </span>
+                  <span className="text-[#5C5346] text-xs font-medium ml-1">
+                    {activeModalCourse.credits || activeModalCourse.credit || 0} 學分
+                  </span>
                 </div>
                 <div className="flex gap-2">
                   <span className="text-[#A89F91] w-12 shrink-0">代碼</span> 

@@ -77,6 +77,36 @@ function getSlotRoom(course, code) {
   return course.room || '地點未定';
 }
 
+function getCourseTypeInfo(course) {
+  if (!course) return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+  const rawType = String(course.cos_type_name || course.type || '').trim();
+  const deptNo = String(course.dept_no || '');
+  const cosId = String(course.cos_id || course.baseId || '');
+
+  if (rawType.includes('Required') || rawType === '必修' || rawType.includes('系必修') || rawType.includes('校定必修')) {
+    return { label: '必修', className: 'bg-[#F2E4E4] text-[#7A3333] border-[#EAD9D9]' };
+  }
+  if (rawType.includes('General') || rawType === '通識' || rawType.includes('通識') || deptNo === '901' || ['FC', 'GN', 'GS', 'LE', 'LS'].some(p => cosId.startsWith(p))) {
+    return { label: '通識', className: 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' };
+  }
+  if (rawType.includes('必選修') || rawType.includes('不必及格必選修')) {
+    return { label: '必選修', className: 'bg-[#EAE1C8] text-[#5C481A] border-[#BFA875]' };
+  }
+  if (rawType.includes('Elective') || rawType === '選修' || rawType.includes('選修')) {
+    return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+  }
+  if (deptNo === '904' || cosId.startsWith('PL')) {
+    return { label: '體育', className: 'bg-[#DFE7ED] text-[#2A435C] border-[#93AFCD]' };
+  }
+  if (deptNo === '903' || cosId.startsWith('MT')) {
+    return { label: '軍訓', className: 'bg-[#FAF8F5] text-[#5C5346] border-[#EAE3D9]' };
+  }
+  if (rawType) {
+    return { label: rawType, className: 'bg-[#F9F7F1] text-[#5C5346] border-[#EAE3D9]' };
+  }
+  return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+}
+
 export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的課表', courseDetailsMap = {} }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
   const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credits || c.credit || 0), 0);
@@ -176,13 +206,14 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
           <div className="grid grid-cols-2 gap-4">
             {mySchedule.map(course => {
               const rooms = getCourseRooms(course);
+              const typeInfo = getCourseTypeInfo(course);
 
               return (
                 <div key={course.id || course.baseId} className="flex flex-col p-4 border border-[#EAE3D9] rounded-lg bg-[#FDFBF7]">
                   <div className="font-bold text-lg text-[#3A352F] mb-2 flex justify-between items-center">
                     <span>{course.name}</span>
-                    <span className="text-xs bg-[#F2ECE4] text-[#5C5346] px-2 py-0.5 rounded border border-[#EAE3D9]">
-                      {course.type || '選修'}
+                    <span className={`text-xs px-2 py-0.5 rounded font-bold border ${typeInfo.className}`}>
+                      {typeInfo.label}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-y-1.5 text-sm text-[#5C5346]">
