@@ -705,7 +705,7 @@ export default function NewApp() {
       sandbox.appendChild(p1El.cloneNode(true));
 
       const canvas = await html2canvas(sandbox.firstElementChild, {
-        scale: 1.5,
+        scale: 2,
         useCORS: true,
         backgroundColor: '#FAF8F5',
         logging: false,
@@ -773,36 +773,36 @@ export default function NewApp() {
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      // 1. Page 1: 課表網格
+      // 1. Page 1: 課表網格 (Ultra-HD 2x 超高畫質)
       sandbox.innerHTML = '';
       sandbox.appendChild(p1El.cloneNode(true));
       const canvas1 = await html2canvas(sandbox.firstElementChild, {
-        scale: 1.25,
+        scale: 2,
         useCORS: true,
         backgroundColor: '#FAF8F5',
         logging: false,
         windowWidth: 1300
       });
-      const p1Img = canvas1.toDataURL('image/jpeg', 0.9);
+      const p1Img = canvas1.toDataURL('image/png');
       const p1Height = (canvas1.height * pdfWidth) / canvas1.width;
-      pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
+      pdf.addImage(p1Img, 'PNG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
 
-      // 2. Page 2: 已選課程清單與選課代碼
+      // 2. Page 2: 已選課程清單與選課代碼 (Ultra-HD 2x 超高畫質)
       sandbox.innerHTML = '';
       sandbox.appendChild(p2El.cloneNode(true));
       const canvas2 = await html2canvas(sandbox.firstElementChild, {
-        scale: 1.25,
+        scale: 2,
         useCORS: true,
         backgroundColor: '#FAF8F5',
         logging: false,
         windowWidth: 1300
       });
       pdf.addPage();
-      const p2Img = canvas2.toDataURL('image/jpeg', 0.9);
+      const p2Img = canvas2.toDataURL('image/png');
       const p2Height = (canvas2.height * pdfWidth) / canvas2.width;
-      pdf.addImage(p2Img, 'JPEG', 0, 0, pdfWidth, p2Height);
+      pdf.addImage(p2Img, 'PNG', 0, 0, pdfWidth, p2Height);
 
-      // 3. Page 3+: 課程大綱詳細頁（僅在完整版時匯出）
+      // 3. Page 3+: 課程大綱詳細頁（僅在完整版時匯出，高清晰 1.6x）
       if (includeSyllabi) {
         for (let i = 0; i < mySchedule.length; i++) {
           const detailEl = document.getElementById(`export-page-details-${i}`);
@@ -811,14 +811,14 @@ export default function NewApp() {
               sandbox.innerHTML = '';
               sandbox.appendChild(detailEl.cloneNode(true));
               const canvasDetail = await html2canvas(sandbox.firstElementChild, {
-                scale: 1.15,
+                scale: 1.6,
                 useCORS: true,
                 backgroundColor: '#FAF8F5',
                 logging: false,
                 windowWidth: 1300
               });
               pdf.addPage();
-              const dImg = canvasDetail.toDataURL('image/jpeg', 0.88);
+              const dImg = canvasDetail.toDataURL('image/jpeg', 0.95);
               const dHeight = (canvasDetail.height * pdfWidth) / canvasDetail.width;
               pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
             } catch (e) {
