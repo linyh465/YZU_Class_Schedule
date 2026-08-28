@@ -1,7 +1,7 @@
 import React from 'react';
 import IconLogo from './IconLogo';
 
-const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五"];
+const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
 const TIME_SLOTS = [
   { label: "08:10", full: "08:10-09:00", num: 1 },
@@ -69,42 +69,43 @@ function getSlotRoom(course, code) {
     return course.roomsMap[code];
   }
   if (Array.isArray(course.times)) {
-    const foundSlot = course.times.find(t => typeof t === 'object' && t !== null && parseInt(t.schd_time, 10) === code);
-    if (foundSlot && foundSlot.room_id && foundSlot.room_id !== '地點未定') {
-      return foundSlot.room_id;
+    const matched = course.times.find(t => {
+      if (typeof t === 'object' && t !== null) {
+        return parseInt(t.schd_time, 10) === code;
+      }
+      return parseInt(t, 10) === code;
+    });
+    if (matched && typeof matched === 'object' && matched.room_id) {
+      return matched.room_id;
     }
   }
   return course.room || '地點未定';
 }
 
 function getCourseTypeInfo(course) {
-  if (!course) return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
-  const rawType = String(course.cos_type_name || course.type || '').trim();
-  const deptNo = String(course.dept_no || '');
-  const cosId = String(course.cos_id || course.baseId || '');
+  const rawType = course.cos_type_name || course.type || course.cos_type || '';
+  const typeStr = String(rawType).trim();
 
-  if (rawType.includes('Required') || rawType === '必修' || rawType.includes('系必修') || rawType.includes('校定必修')) {
-    return { label: '必修', className: 'bg-[#F2E4E4] text-[#7A3333] border-[#EAD9D9]' };
+  if (typeStr.includes('必修') && typeStr.includes('選修')) {
+    return { label: '必選修', bg: 'bg-[#FFF8E6]', text: 'text-[#8A6D2B]', border: 'border-[#F1DFB5]' };
   }
-  if (rawType.includes('General') || rawType === '通識' || rawType.includes('通識') || deptNo === '901' || ['FC', 'GN', 'GS', 'LE', 'LS'].some(p => cosId.startsWith(p))) {
-    return { label: '通識', className: 'bg-[#E4E4F2] text-[#3B3B5C] border-[#D9D9EA]' };
+  if (typeStr.includes('必修') || typeStr.includes('Required')) {
+    return { label: '必修', bg: 'bg-[#FDEDED]', text: 'text-[#9C5A5A]', border: 'border-[#E8C4C4]' };
   }
-  if (rawType.includes('必選修') || rawType.includes('不必及格必選修')) {
-    return { label: '必選修', className: 'bg-[#EAE1C8] text-[#5C481A] border-[#BFA875]' };
+  if (typeStr.includes('選修') || typeStr.includes('Elective')) {
+    return { label: '選修', bg: 'bg-[#EBF3ED]', text: 'text-[#557760]', border: 'border-[#BDD7C4]' };
   }
-  if (rawType.includes('Elective') || rawType === '選修' || rawType.includes('選修')) {
-    return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+  if (typeStr.includes('通識') || typeStr.includes('General')) {
+    return { label: '通識', bg: 'bg-[#F2EDF7]', text: 'text-[#6D5577]', border: 'border-[#D4C3DF]' };
   }
-  if (deptNo === '904' || cosId.startsWith('PL')) {
-    return { label: '體育', className: 'bg-[#DFE7ED] text-[#2A435C] border-[#93AFCD]' };
+  if (typeStr.includes('體育') || typeStr.includes('Physical')) {
+    return { label: '體育', bg: 'bg-[#EBF0F5]', text: 'text-[#4A6785]', border: 'border-[#BFD3E6]' };
   }
-  if (deptNo === '903' || cosId.startsWith('MT')) {
-    return { label: '軍訓', className: 'bg-[#FAF8F5] text-[#5C5346] border-[#EAE3D9]' };
+  if (typeStr.includes('軍訓') || typeStr.includes('Military')) {
+    return { label: '軍訓', bg: 'bg-[#F5EFE6]', text: 'text-[#7D6346]', border: 'border-[#DECFBC]' };
   }
-  if (rawType) {
-    return { label: rawType, className: 'bg-[#F9F7F1] text-[#5C5346] border-[#EAE3D9]' };
-  }
-  return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
+
+  return { label: typeStr || '選修', bg: 'bg-[#F2ECE4]', text: 'text-[#5C5346]', border: 'border-[#EAE3D9]' };
 }
 
 export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的課表', courseDetailsMap = {} }) {
@@ -118,6 +119,15 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
       return parseInt(t, 10);
     }).filter(code => !isNaN(code) && code > 0);
   };
+
+  const hasSaturday = mySchedule.some(course => {
+    const times = getParsedTimes(course);
+    return times.some(code => Math.floor(code / 100) === 6 || String(code).startsWith('6'));
+  });
+
+  const activeDays = hasSaturday 
+    ? ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六"]
+    : ["星期一", "星期二", "星期三", "星期四", "星期五"];
 
   return (
     <div id="export-template-root" className="bg-[#FAF8F5] flex flex-col gap-8 text-[#3A352F] w-[1300px]" style={{ fontFamily: "'Noto Serif TC', serif" }}>
@@ -150,8 +160,8 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                   <th className="border-b border-r border-[#EAE3D9] text-[#5C5346] py-3.5 w-[90px] font-bold text-lg">
                     節次
                   </th>
-                  {DAYS.map(day => (
-                    <th key={day} className="w-1/5 border-b border-r last:border-r-0 border-[#EAE3D9] text-[#5C5346] py-3.5 font-bold text-lg">
+                  {activeDays.map(day => (
+                    <th key={day} className={`${hasSaturday ? 'w-1/6' : 'w-1/5'} border-b border-r last:border-r-0 border-[#EAE3D9] text-[#5C5346] py-3.5 font-bold text-lg`}>
                       {day}
                     </th>
                   ))}
@@ -164,7 +174,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                       <div className="text-[#3A352F] font-bold text-lg">{slot.num}</div>
                       <div className="text-xs font-semibold text-[#8B7B6B]">{slot.label}</div>
                     </td>
-                    {DAYS.map((day, dIdx) => {
+                    {activeDays.map((day, dIdx) => {
                       const code = (dIdx + 1) * 100 + slot.num;
                       const coursesInCell = mySchedule.filter(c => getParsedTimes(c).includes(code));
 
