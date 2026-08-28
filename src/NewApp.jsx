@@ -662,26 +662,90 @@ export default function NewApp() {
     e.target.value = null;
   };
 
-  const exportPNG = async () => {
-    setShowExportMenu(false);
-    if (!timetableRef.current) return;
-    const toastId = toast.loading('正在產生課表圖片...', toastStyle);
-    try {
-      const canvas = await html2canvas(timetableRef.current, { scale: 2, backgroundColor: '#FAF8F5' });
-      const link = document.createElement('a');
-      link.download = `${activeSheet.name || 'YZU_課表'}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      toast.success('課表圖片匯出成功！', { id: toastId, ...toastStyle });
-    } catch {
-      toast.error('圖片匯出失敗', { id: toastId, ...toastStyle });
-    }
-  };
-
   const captureElement = async (selector, rootElement) => {
     const element = rootElement.querySelector(selector);
     if (!element) return null;
-    return await html2canvas(element, { scale: 2, useCORS: true });
+    return await html2canvas(element, { 
+      scale: 1.5, 
+      useCORS: true, 
+      backgroundColor: '#FAF8F5',
+      logging: false,
+      windowWidth: 1300
+    });
+  };
+
+  const captureExportPages = async (includeDetails = true) => {
+    const container = document.createElement('div');
+    container.style.cssText = 'position: fixed; top: 0; left: 0; z-index: -9999; opacity: 0; pointer-events: none; width: 1300px;';
+    document.body.appendChild(container);
+
+    const root = createRoot(container);
+    try {
+      root.render(
+        <NewExportTemplate 
+          mySchedule={mySchedule} 
+          scheduleTitle={activeSheet.name} 
+          courseDetailsMap={courseDetailsMap}
+        />
+      );
+
+      await document.fonts.ready;
+      await new Promise(resolve => setTimeout(resolve, 400));
+
+      const page1Canvas = await captureElement('#export-page-1', container);
+      
+      let page2Canvas = null;
+      const detailPagesCanvases = [];
+
+      if (includeDetails) {
+        page2Canvas = await captureElement('#export-page-2', container);
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        for (let i = 0; i < mySchedule.length; i++) {
+          try {
+            const pageCanvas = await captureElement(`#export-page-details-${i}`, container);
+            if (pageCanvas) {
+              detailPagesCanvases.push(pageCanvas);
+            }
+          } catch (e) {
+            console.warn(`Failed to capture detail page ${i}:`, e);
+          }
+          await new Promise(resolve => setTimeout(resolve, 30));
+        }
+      }
+
+      return { page1Canvas, page2Canvas, detailPagesCanvases };
+    } finally {
+      try {
+        root.unmount();
+        if (container.parentNode) {
+          document.body.removeChild(container);
+        }
+      } catch (e) {
+        console.warn('Cleanup export container failed:', e);
+      }
+    }
+  };
+
+  const exportPNG = async () => {
+    setShowExportMenu(false);
+    if (!mySchedule.length) {
+      toast.error('目前課表無任何課程可匯出圖片', toastStyle);
+      return;
+    }
+    const toastId = toast.loading('正在產生高畫質課表圖片...', toastStyle);
+    try {
+      const { page1Canvas } = await captureExportPages(false);
+      if (!page1Canvas) throw new Error('課表圖片擷取失敗');
+      const link = document.createElement('a');
+      link.download = `${activeSheet.name || 'YZU_課表'}.png`;
+      link.href = page1Canvas.toDataURL('image/png');
+      link.click();
+      toast.success('課表圖片匯出成功！', { id: toastId, ...toastStyle });
+    } catch (err) {
+      console.error(err);
+      toast.error('圖片匯出失敗', { id: toastId, ...toastStyle });
+    }
   };
 
   // 完整多頁 PDF 匯出（含課綱詳細內容）
@@ -693,66 +757,38 @@ export default function NewApp() {
     }
     const toastId = toast.loading('正在產生完整 PDF（含課程大綱）...', toastStyle);
     try {
-      const container = document.createElement('div');
-      container.style.position = 'absolute';
-      container.style.top = '-9999px';
-      container.style.left = '-9999px';
-      document.body.appendChild(container);
-
-      const root = createRoot(container);
-      root.render(
-        <NewExportTemplate 
-          mySchedule={mySchedule} 
-          scheduleTitle={activeSheet.name} 
-          courseDetailsMap={courseDetailsMap}
-        />
-      );
-
-      await document.fonts.ready;
-      await new Promise(resolve => setTimeout(resolve, 800));
-
-      const page1Canvas = await captureElement('#export-page-1', container);
-      const page2Canvas = await captureElement('#export-page-2', container);
-
-      const detailPagesCanvases = [];
-      for (let i = 0; i < mySchedule.length; i++) {
-        const pageCanvas = await captureElement(`#export-page-details-${i}`, container);
-        if (pageCanvas) {
-          detailPagesCanvases.push(pageCanvas);
-        }
-      }
-
-      root.unmount();
-      document.body.removeChild(container);
+      const { page1Canvas, page2Canvas, detailPagesCanvases } = await captureExportPages(true);
 
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      // Page 1
+      // Page 1: 課表網格
       if (page1Canvas) {
-        const p1Img = page1Canvas.toDataURL('image/jpeg', 0.95);
+        const p1Img = page1Canvas.toDataURL('image/jpeg', 0.92);
         const p1Height = (page1Canvas.height * pdfWidth) / page1Canvas.width;
-        pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, p1Height);
+        pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
       }
 
-      // Page 2
+      // Page 2: 已選課程清單與選課代碼
       if (page2Canvas) {
         pdf.addPage();
-        const p2Img = page2Canvas.toDataURL('image/jpeg', 0.95);
+        const p2Img = page2Canvas.toDataURL('image/jpeg', 0.92);
         const p2Height = (page2Canvas.height * pdfWidth) / page2Canvas.width;
         pdf.addImage(p2Img, 'JPEG', 0, 0, pdfWidth, p2Height);
       }
 
-      // Page 3+ (Course Syllabi)
-      for (const dCanvas of detailPagesCanvases) {
-        pdf.addPage();
-        const dImg = dCanvas.toDataURL('image/jpeg', 0.95);
-        const dHeight = (dCanvas.height * pdfWidth) / dCanvas.width;
-        pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+      // Page 3+ (各課程詳細課綱進度與評分標準)
+      if (detailPagesCanvases && detailPagesCanvases.length > 0) {
+        for (const dCanvas of detailPagesCanvases) {
+          pdf.addPage();
+          const dImg = dCanvas.toDataURL('image/jpeg', 0.92);
+          const dHeight = (dCanvas.height * pdfWidth) / dCanvas.width;
+          pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+        }
       }
 
-      // 內嵌 JSON Metadata
+      // 內嵌 JSON Metadata（支援重新匯入還原）
       const pdfBlob = pdf.output('blob');
       const jsonString = JSON.stringify(mySchedule);
       const marker = "\n###YZU_SCHEDULE_DATA###\n";
