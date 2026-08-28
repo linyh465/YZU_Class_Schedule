@@ -1037,7 +1037,7 @@ export default function NewApp() {
             </div>
 
             {/* 課程清單滾動區 */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-2.5">
               {loading ? (
                 <div className="text-center text-[#A89F91] py-16 text-sm">
                   正在載入全校 115-1 課程資料庫...
@@ -1057,7 +1057,7 @@ export default function NewApp() {
                   return (
                     <div 
                       key={key} 
-                      className={`p-3 border rounded bg-white transition-all duration-200 shadow-sm ${
+                      className={`p-3 border rounded bg-white transition-all duration-200 shadow-sm relative ${
                         isSelected ? 'opacity-50 border-[#EAE3D9] bg-[#FDFBF7]' :
                         hasConflict ? 'border-[#E6C687] bg-[#FDFBF2]' :
                         'hover:border-[#8B7B6B] hover:shadow border-[#EAE3D9]'
@@ -1083,19 +1083,19 @@ export default function NewApp() {
 
                             {/* 衝堂驚嘆號標示（游標懸停顯示詳細資訊） */}
                             {hasConflict && (
-                              <div className="group/alert relative inline-block">
+                              <div className="group/alert relative inline-block shrink-0">
                                 <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center">
                                   <AlertCircle size={16} />
                                 </span>
                                 
-                                {/* 懸停彈窗 */}
-                                <div className="absolute left-0 bottom-full mb-1 hidden group-hover/alert:block w-56 p-2.5 bg-[#3A352F] text-white text-xs rounded-lg shadow-xl z-50 pointer-events-none animate-in fade-in">
+                                {/* 懸停彈窗：靠右對齊朝左展開，完全不超出側邊欄邊界 */}
+                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover/alert:block w-60 max-w-[240px] p-2.5 bg-[#3A352F] text-white text-xs rounded-lg shadow-xl z-50 pointer-events-none animate-in fade-in">
                                   <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
                                     <AlertTriangle size={13} /> 衝堂警示：
                                   </div>
-                                  <div>與【{getCourseName(conflicts[0].course)}】時段衝突</div>
-                                  <div className="text-[10px] text-[#A89F91] mt-1">
-                                    {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟允許衝堂或調整時段'}
+                                  <div className="leading-snug">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                                  <div className="text-[10px] text-[#D9CFC1] mt-1.5 pt-1 border-t border-white/10">
+                                    {allowConflict ? '✓ 已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟允許衝堂或調整時段'}
                                   </div>
                                 </div>
                               </div>
