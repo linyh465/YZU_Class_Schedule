@@ -1136,21 +1136,21 @@ export default function NewApp() {
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80]">
+                <div className="absolute right-0 mt-2 w-60 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80] overflow-hidden">
                   <div className="py-1">
-                    <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors">
-                      <ImageIcon size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片 (秒速)
+                    <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors whitespace-nowrap">
+                      <ImageIcon size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片
                     </button>
-                    <button onClick={() => exportPDF(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
-                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (精簡課表版)
+                    <button onClick={() => exportPDF(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap">
+                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (精簡課表)
                     </button>
-                    <button onClick={() => exportPDF(true)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
-                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (完整課綱版)
+                    <button onClick={() => exportPDF(true)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap">
+                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (完整課綱)
                     </button>
-                    <button onClick={exportICS} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                    <button onClick={exportICS} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap">
                       <Calendar size={16} className="text-[#8B7B6B]" /> 匯出至行事曆 (.ics)
                     </button>
-                    <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                    <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap">
                       <FileJson size={16} className="text-[#8B7B6B]" /> 匯出為 JSON 資料
                     </button>
                   </div>
