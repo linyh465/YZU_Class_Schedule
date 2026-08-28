@@ -669,15 +669,47 @@ export default function NewApp() {
       return;
     }
     const toastId = toast.loading('正在產生高畫質課表圖片...', toastStyle);
-    try {
-      const page1 = document.getElementById('export-page-1');
-      if (!page1) throw new Error('找不到課表樣板');
+    
+    const p1El = document.getElementById('export-page-1');
+    if (!p1El) {
+      toast.error('找不到課表樣板', { id: toastId, ...toastStyle });
+      return;
+    }
 
-      const canvas = await html2canvas(page1, {
-        scale: 1.25,
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position: fixed; top: 0; left: -99999px; width: 1300px; height: 1400px; border: 0; visibility: hidden; pointer-events: none; z-index: -9999;';
+    document.body.appendChild(iframe);
+
+    try {
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(el => el.outerHTML).join('\n');
+      doc.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+            ${styles}
+          </head>
+          <body style="margin: 0; padding: 0; background: #FAF8F5; font-family: 'Noto Serif TC', serif; width: 1300px;">
+            <div id="sandbox-target"></div>
+          </body>
+        </html>
+      `);
+      doc.close();
+      await doc.fonts.ready;
+
+      const sandbox = doc.getElementById('sandbox-target');
+      sandbox.appendChild(p1El.cloneNode(true));
+
+      const canvas = await html2canvas(sandbox.firstElementChild, {
+        scale: 1.5,
         useCORS: true,
         backgroundColor: '#FAF8F5',
-        logging: false
+        logging: false,
+        windowWidth: 1300
       });
 
       const link = document.createElement('a');
@@ -688,6 +720,10 @@ export default function NewApp() {
     } catch (err) {
       console.error(err);
       toast.error('圖片匯出失敗', { id: toastId, ...toastStyle });
+    } finally {
+      if (iframe.parentNode) {
+        document.body.removeChild(iframe);
+      }
     }
   };
 
@@ -699,32 +735,67 @@ export default function NewApp() {
       return;
     }
     const toastId = toast.loading(includeSyllabi ? '正在產生完整 PDF（含各科課綱）...' : '正在產生精簡版 PDF...', toastStyle);
-    try {
-      const page1 = document.getElementById('export-page-1');
-      const page2 = document.getElementById('export-page-2');
-      if (!page1 || !page2) throw new Error('找不到課表樣板');
 
+    const p1El = document.getElementById('export-page-1');
+    const p2El = document.getElementById('export-page-2');
+    if (!p1El || !p2El) {
+      toast.error('找不到課表樣板', { id: toastId, ...toastStyle });
+      return;
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position: fixed; top: 0; left: -99999px; width: 1300px; height: 1400px; border: 0; visibility: hidden; pointer-events: none; z-index: -9999;';
+    document.body.appendChild(iframe);
+
+    try {
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(el => el.outerHTML).join('\n');
+      doc.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+            ${styles}
+          </head>
+          <body style="margin: 0; padding: 0; background: #FAF8F5; font-family: 'Noto Serif TC', serif; width: 1300px;">
+            <div id="sandbox-target"></div>
+          </body>
+        </html>
+      `);
+      doc.close();
+      await doc.fonts.ready;
+
+      const sandbox = doc.getElementById('sandbox-target');
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
       // 1. Page 1: 課表網格
-      const canvas1 = await html2canvas(page1, {
+      sandbox.innerHTML = '';
+      sandbox.appendChild(p1El.cloneNode(true));
+      const canvas1 = await html2canvas(sandbox.firstElementChild, {
         scale: 1.25,
         useCORS: true,
         backgroundColor: '#FAF8F5',
-        logging: false
+        logging: false,
+        windowWidth: 1300
       });
       const p1Img = canvas1.toDataURL('image/jpeg', 0.9);
       const p1Height = (canvas1.height * pdfWidth) / canvas1.width;
       pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
 
       // 2. Page 2: 已選課程清單與選課代碼
-      const canvas2 = await html2canvas(page2, {
+      sandbox.innerHTML = '';
+      sandbox.appendChild(p2El.cloneNode(true));
+      const canvas2 = await html2canvas(sandbox.firstElementChild, {
         scale: 1.25,
         useCORS: true,
         backgroundColor: '#FAF8F5',
-        logging: false
+        logging: false,
+        windowWidth: 1300
       });
       pdf.addPage();
       const p2Img = canvas2.toDataURL('image/jpeg', 0.9);
@@ -737,11 +808,14 @@ export default function NewApp() {
           const detailEl = document.getElementById(`export-page-details-${i}`);
           if (detailEl) {
             try {
-              const canvasDetail = await html2canvas(detailEl, {
+              sandbox.innerHTML = '';
+              sandbox.appendChild(detailEl.cloneNode(true));
+              const canvasDetail = await html2canvas(sandbox.firstElementChild, {
                 scale: 1.15,
                 useCORS: true,
                 backgroundColor: '#FAF8F5',
-                logging: false
+                logging: false,
+                windowWidth: 1300
               });
               pdf.addPage();
               const dImg = canvasDetail.toDataURL('image/jpeg', 0.88);
@@ -772,6 +846,10 @@ export default function NewApp() {
     } catch (err) {
       console.error(err);
       toast.error('PDF 匯出失敗', { id: toastId, ...toastStyle });
+    } finally {
+      if (iframe.parentNode) {
+        document.body.removeChild(iframe);
+      }
     }
   };
 
