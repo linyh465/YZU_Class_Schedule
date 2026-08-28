@@ -1,24 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { X, Copy, Check, QrCode, Smartphone } from 'lucide-react';
+import { X, Copy, Check, QrCode, Smartphone, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function QRCodeModal({ shareUrl, onClose, scheduleName, courseCount, totalCredits }) {
-  const canvasRef = useRef(null);
+  const [qrImageUrl, setQrImageUrl] = useState('');
+  const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (canvasRef.current && shareUrl) {
-      QRCode.toCanvas(canvasRef.current, shareUrl, {
-        width: 240,
+    if (shareUrl) {
+      setLoading(true);
+      QRCode.toDataURL(shareUrl, {
+        width: 320,
         margin: 2,
         color: {
           dark: '#3A352F',
           light: '#FFFFFF'
         },
-        errorCorrectionLevel: 'M'
-      }, (error) => {
-        if (error) console.error('QR code generation error:', error);
+        errorCorrectionLevel: 'L'
+      })
+      .then(url => {
+        setQrImageUrl(url);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error('QR Code generation failed:', err);
+        setLoading(false);
       });
     }
   }, [shareUrl]);
@@ -60,7 +68,7 @@ export default function QRCodeModal({ shareUrl, onClose, scheduleName, courseCou
         </div>
 
         <p className="text-xs md:text-sm text-[#7A7268] text-center mb-4">
-          使用其他手機或裝置相機掃描，即可同步您的課表
+          使用其他手機相機掃描，即可一鍵複製課表
         </p>
 
         {/* 課表資訊簡卡 */}
@@ -75,15 +83,30 @@ export default function QRCodeModal({ shareUrl, onClose, scheduleName, courseCou
           </div>
         </div>
 
-        {/* QR Code Canvas */}
-        <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-[#EAE3D9] mb-4 flex items-center justify-center">
-          <canvas ref={canvasRef} className="rounded-lg max-w-full" />
+        {/* QR Code 圖片區 */}
+        <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-[#EAE3D9] mb-4 flex items-center justify-center min-w-[240px] min-h-[240px]">
+          {loading ? (
+            <div className="flex flex-col items-center justify-center gap-2 text-[#A89F91] py-12">
+              <Loader2 className="animate-spin text-[#8B7B6B]" size={28} />
+              <span className="text-xs">正在生成 QR Code...</span>
+            </div>
+          ) : qrImageUrl ? (
+            <img 
+              src={qrImageUrl} 
+              alt="課表分享 QR Code" 
+              className="w-[220px] h-[220px] object-contain rounded-lg block" 
+            />
+          ) : (
+            <div className="text-center text-xs text-[#9C5A5A] py-12">
+              QR Code 生成失敗，請直接點擊下方「複製分享連結」
+            </div>
+          )}
         </div>
 
         {/* 提示步驟 */}
         <div className="w-full bg-[#F2ECE4]/60 border border-[#EAE3D9] rounded-xl p-3 mb-4 text-xs text-[#5C5346] flex items-start gap-2">
           <Smartphone size={18} className="text-[#8B7B6B] shrink-0 mt-0.5" />
-          <span>另一台裝置開啟後，系統會提示您選擇<strong>【覆蓋現有課表】</strong>或<strong>【新增為新工作表】</strong>。</span>
+          <span>另一台裝置掃描開啟後，系統會提示您選擇<strong>【覆蓋現有課表】</strong>或<strong>【新增為新工作表】</strong>。</span>
         </div>
 
         {/* 複製連結按鈕 */}

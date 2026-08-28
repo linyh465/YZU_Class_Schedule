@@ -321,7 +321,29 @@ export default function NewApp() {
           const decompressed = LZString.decompressFromEncodedURIComponent(match[1]);
           if (decompressed) {
             const data = JSON.parse(decompressed);
-            setIncomingShareData(data);
+            // 還原課程格式相容性
+            const restored = Array.isArray(data) ? data.map(s => {
+              if (s.courses) {
+                return {
+                  id: s.id || ('sheet-' + Date.now()),
+                  name: s.name || '分享課表',
+                  courses: (s.courses || []).map(c => ({
+                    id: c.id ? `${c.id}_${c.c || 'A'}` : (c.baseId ? `${c.baseId}_${c.classCode || 'A'}` : 'course'),
+                    baseId: c.id || c.baseId,
+                    classCode: c.c || c.classCode || 'A',
+                    name: c.n || c.name || getCourseName(c),
+                    teacher: c.t || c.teacher || '教師未定',
+                    credits: Number(c.cr !== undefined ? c.cr : (c.credits || c.credit || 0)),
+                    type: c.tp || c.type || '選修',
+                    times: c.tm || c.times || [],
+                    roomsMap: c.r || c.roomsMap || {},
+                    colorClass: c.clr || c.colorClass || COLOR_PALETTE[0]
+                  }))
+                };
+              }
+              return s;
+            }) : data;
+            setIncomingShareData(restored);
           }
         } catch (e) {
           console.error('Failed to decode shared schedule:', e);
@@ -793,7 +815,22 @@ export default function NewApp() {
   // 生成共享 URL
   const generateShareUrl = () => {
     try {
-      const jsonStr = JSON.stringify(sheets);
+      const payload = sheets.map(s => ({
+        id: s.id,
+        name: s.name,
+        courses: (s.courses || []).map(c => ({
+          id: c.baseId || c.cos_id,
+          c: c.classCode || c.cos_class || 'A',
+          n: c.name,
+          t: c.teacher,
+          cr: c.credits,
+          tp: c.type,
+          tm: c.times,
+          r: c.roomsMap,
+          clr: c.colorClass
+        }))
+      }));
+      const jsonStr = JSON.stringify(payload);
       const compressed = LZString.compressToEncodedURIComponent(jsonStr);
       const url = `${window.location.origin}${window.location.pathname}#share=${compressed}`;
       return url;
