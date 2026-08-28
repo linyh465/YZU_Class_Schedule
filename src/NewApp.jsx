@@ -20,7 +20,7 @@ const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
 const STORAGE_OLD_KEY = 'yzu_new_schedule';
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
 
-const DAYS = ['一', '二', '三', '四', '五'];
+const DAYS = ['一', '二', '三', '四', '五', '六'];
 
 // 1~13 節對應的開始時間
 const PERIOD_START_TIMES = {
@@ -995,6 +995,18 @@ export default function NewApp() {
     return codes.length === 0;
   });
 
+  // 動態偵測是否有排入週六課程（預設無週六欄，加入週六課時自動擴展顯示週六）
+  const hasSaturday = useMemo(() => {
+    return mySchedule.some(course => {
+      const codes = getParsedTimeCodes(course);
+      return codes.some(t => Math.floor(t / 100) === 6 || String(t).startsWith('6'));
+    });
+  }, [mySchedule]);
+
+  const activeDays = useMemo(() => {
+    return hasSaturday ? ['一', '二', '三', '四', '五', '六'] : ['一', '二', '三', '四', '五'];
+  }, [hasSaturday]);
+
   return (
     <>
       <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
@@ -1473,14 +1485,14 @@ export default function NewApp() {
               <div ref={timetableRef} className="flex-1 overflow-auto relative" id="timetable-container">
                 <table className="w-full border-collapse text-center min-w-[700px] table-fixed h-full">
                   
-                  {/* 課表格頭：週一~週五 5 欄均分固定寬度 */}
+                  {/* 課表格頭：週一~週五（若加入週六課程則自動擴展顯示週六） */}
                   <thead className="sticky top-0 z-50 shadow-sm">
                     <tr>
                       <th className="border-b border-r border-[#EAE3D9] bg-[#F9F7F1] text-[#5C5346] py-2 md:py-3 w-[60px] md:w-[80px] sticky left-0 z-50 font-bold text-xs md:text-sm">
                         節次
                       </th>
-                      {DAYS.map((dayName, idx) => (
-                        <th key={idx} className="w-1/5 border-b border-r last:border-r-0 border-[#EAE3D9] bg-[#FDFBF7] text-[#5C5346] py-2 md:py-3 font-bold text-xs md:text-base">
+                      {activeDays.map((dayName, idx) => (
+                        <th key={idx} className={`${hasSaturday ? 'w-1/6' : 'w-1/5'} border-b border-r last:border-r-0 border-[#EAE3D9] bg-[#FDFBF7] text-[#5C5346] py-2 md:py-3 font-bold text-xs md:text-base`}>
                           週{dayName}
                         </th>
                       ))}
@@ -1500,8 +1512,8 @@ export default function NewApp() {
                           </div>
                         </td>
 
-                        {/* 週一 ~ 週五 各時段方格 */}
-                        {DAYS.map((_, dayIdx) => {
+                        {/* 週一 ~ 週五 (及動態週六) 各時段方格 */}
+                        {activeDays.map((_, dayIdx) => {
                           const dayNum = dayIdx + 1;
                           const code = dayNum * 100 + period;
                           
