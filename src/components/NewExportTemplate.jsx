@@ -238,33 +238,39 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
               })}
             </div>
 
-            {/* 選課代碼快速對照表 (部門代碼, 課程代碼) */}
+            {/* 選課代碼快速對照與純文字代碼區（改為上下單獨分列，滿版呈現） */}
             {mySchedule.length > 0 && (
-              <div className="mt-8 pt-6 border-t-2 border-[#EAE3D9]">
-                <div className="text-base font-bold text-[#5C5346] mb-3 flex items-center justify-between">
-                  <span>📋 選課代碼快速對照表（部門代碼, 課程代碼）</span>
-                </div>
+              <div className="mt-8 pt-6 border-t-2 border-[#EAE3D9] flex flex-col gap-5">
                 
-                <div className="grid grid-cols-2 gap-4">
-                  {/* 格式化清單 */}
-                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9] text-sm space-y-1.5">
-                    {mySchedule.map(c => {
-                      const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
-                      const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
-                      const dName = (c.deptName || '').replace(/^\d+\s*/, '') || '';
-                      return (
-                        <div key={c.id || c.baseId} className="flex justify-between items-center py-0.5 border-b border-[#EAE3D9]/60 last:border-b-0">
-                          <span className="text-[#3A352F] font-medium">{dName ? `${dName} ` : ''}{c.name}</span>
-                          <span className="font-mono font-bold text-[#8B7B6B] tracking-wider">{deptCode},{cId}</span>
-                        </div>
-                      );
-                    })}
+                {/* 1. 選課代碼快速對照表（單獨獨立一整列） */}
+                <div>
+                  <div className="text-base font-bold text-[#5C5346] mb-2.5 flex items-center justify-between">
+                    <span>📋 選課代碼快速對照表（部門代碼, 課程代碼）</span>
                   </div>
+                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9]">
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+                      {mySchedule.map(c => {
+                        const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
+                        const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
+                        const dName = (c.deptName || '').replace(/^\d+\s*/, '') || '';
+                        return (
+                          <div key={c.id || c.baseId} className="flex justify-between items-center py-1 border-b border-[#EAE3D9]/60">
+                            <span className="text-[#3A352F] font-medium">{dName ? `${dName} ` : ''}{c.name}</span>
+                            <span className="font-mono font-bold text-[#8B7B6B] tracking-wider ml-2">{deptCode},{cId}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
 
-                  {/* 純文字代碼區 */}
-                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9] flex flex-col justify-center">
-                    <span className="text-xs text-[#A89F91] mb-2 font-medium">純文字代碼清單（便於快速核對）：</span>
-                    <div className="font-mono text-sm text-[#5C5346] whitespace-pre leading-relaxed font-bold bg-white p-3 rounded border border-[#EAE3D9]">
+                {/* 2. 純文字代碼清單（單獨獨立一整列，不再與對照表左右雙欄） */}
+                <div>
+                  <div className="text-sm font-bold text-[#5C5346] mb-2">
+                    📄 純文字代碼清單（便於批次快速輸入與核對）：
+                  </div>
+                  <div className="bg-white p-4 rounded-lg border border-[#EAE3D9]">
+                    <div className="font-mono text-sm text-[#3A352F] font-bold tracking-wider leading-relaxed whitespace-pre">
                       {mySchedule.map(c => {
                         const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
                         const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
@@ -273,6 +279,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                     </div>
                   </div>
                 </div>
+
               </div>
             )}
           </div>
