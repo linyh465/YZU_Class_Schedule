@@ -1,0 +1,1381 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { 
+  Search, FileText, AlertCircle, Trash2, Printer, Calendar, 
+  Download, Upload, ExternalLink, X, Clock, MapPin, User, ChevronDown, 
+  Image as ImageIcon, FileJson, Plus, Copy, Edit2, Check, QrCode, 
+  Layers, AlertTriangle, Zap, ZapOff, Smartphone
+} from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+import LZString from 'lz-string';
+import { createRoot } from 'react-dom/client';
+
+import IconLogo from './components/IconLogo';
+import QRCodeModal from './components/QRCodeModal';
+import SyncImportModal from './components/SyncImportModal';
+import NewExportTemplate from './components/NewExportTemplate';
+
+const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
+const STORAGE_OLD_KEY = 'yzu_new_schedule';
+const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
+
+const DAYS = ['一', '二', '三', '四', '五'];
+
+// 1~13 節對應的開始時間
+const PERIOD_START_TIMES = {
+  1: '08:10',
+  2: '09:10',
+  3: '10:10',
+  4: '11:10',
+  5: '12:10',
+  6: '13:10',
+  7: '14:10',
+  8: '15:10',
+  9: '16:10',
+  10: '17:10',
+  11: '18:30',
+  12: '19:30',
+  13: '20:30'
+};
+
+const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+// 莫蘭迪色票
+const COLOR_PALETTE = [
+  'bg-[#E8DFD3] border-[#BCA88F] text-[#423A30]',
+  'bg-[#DDE3DD] border-[#95A895] text-[#2F3D2F]',
+  'bg-[#E0DEE6] border-[#A8A0B8] text-[#342F4A]',
+  'bg-[#EBDFDF] border-[#BA9797] text-[#5A3838]',
+  'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]',
+  'bg-[#EAE1C8] border-[#BFA875] text-[#5C481A]',
+  'bg-[#E0DDE0] border-[#A59DA5] text-[#403B42]',
+  'bg-[#E6DFD5] border-[#BAA893] text-[#4F4439]',
+];
+
+const toastStyle = { 
+  style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } 
+};
+
+function getCourseName(course) {
+  const cname = String(course.name || course.cos_cname || course.cos_name || course.cos_id || '');
+  return cname.replace(/^[^,]+,[^,]+,[^ ]+\s*/, '').trim() || course.cos_id || '未命名課程';
+}
+
+function getSyllabusLink(baseId, classCode) {
+  const c = classCode === 'AB' ? 'A' : (classCode || 'A');
+  return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=${baseId}&c=${c}`;
+}
+
+function formatTimes(times) {
+  if (!times || !times.length) return '時間未定';
+  
+  const rawCodes = times.map(t => {
+    if (typeof t === 'object' && t !== null) return t.schd_time;
+    return t;
+  }).filter(t => t && t !== '時間未定');
+
+  if (!rawCodes.length) return '時間未定';
+
+  const groups = {};
+  rawCodes.forEach(t => {
+    const code = String(t);
+    const day = code.slice(0, 1);
+    const period = Number(code.slice(1));
+    if (!groups[day]) groups[day] = [];
+    groups[day].push(period);
+  });
+
+  return Object.entries(groups)
+    .map(([d, ps]) => `週${DAYS[Number(d) - 1] || d}(${ps.sort((a,b)=>a-b).join(',')})`)
+    .join(' ');
+}
+
+export default function NewApp() {
+  const [allCourses, setAllCourses] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [courseDetailsMap, setCourseDetailsMap] = useState({});
+  const [selectedDept, setSelectedDept] = useState('ALL');
+  const [selectedGrade, setSelectedGrade] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [mobileTab, setMobileTab] = useState('courses');
+  const [activeModalCourse, setActiveModalCourse] = useState(null);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showQRModal, setShowQRModal] = useState(false);
+  const [incomingShareData, setIncomingShareData] = useState(null);
+
+  // 允許衝堂開關
+  const [allowConflict, setAllowConflict] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_ALLOW_CONFLICT_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_ALLOW_CONFLICT_KEY, String(allowConflict));
+  }, [allowConflict]);
+
+  // 多工作表管理 (Sheets)
+  const [sheets, setSheets] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_SHEETS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      // 舊版單一課表遷移
+      const oldSaved = localStorage.getItem(STORAGE_OLD_KEY);
+      if (oldSaved) {
+        const parsedOld = JSON.parse(oldSaved);
+        if (Array.isArray(parsedOld) && parsedOld.length > 0) {
+          return [{ id: 'sheet-default', name: '主要課表', courses: parsedOld }];
+        }
+      }
+      return [{ id: 'sheet-default', name: '主要課表', courses: [] }];
+    } catch {
+      return [{ id: 'sheet-default', name: '主要課表', courses: [] }];
+    }
+  });
+
+  const [activeSheetId, setActiveSheetId] = useState(() => {
+    return sheets[0]?.id || 'sheet-default';
+  });
+
+  const [editingSheetId, setEditingSheetId] = useState(null);
+  const [editingName, setEditingName] = useState('');
+
+  const timetableRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // 保存工作表至 localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SHEETS_KEY, JSON.stringify(sheets));
+    } catch (e) {
+      console.error('Save sheets failed:', e);
+    }
+  }, [sheets]);
+
+  // 目前使用中的工作表
+  const activeSheet = sheets.find(s => s.id === activeSheetId) || sheets[0] || { id: 'sheet-default', name: '主要課表', courses: [] };
+  const mySchedule = activeSheet.courses || [];
+
+  const updateCurrentSchedule = (newCourses) => {
+    setSheets(prev => prev.map(s => {
+      if (s.id === activeSheet.id) {
+        return { ...s, courses: typeof newCourses === 'function' ? newCourses(s.courses) : newCourses };
+      }
+      return s;
+    }));
+  };
+
+  // 載入 115-1 課程資料庫與課綱資料
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
+    
+    // 1. 載入全校課程
+    fetch(`${base}data/courses_115_1.json`)
+      .then(r => r.json())
+      .then(data => {
+        setAllCourses(data);
+        const deptMap = new Map();
+        data.forEach(c => {
+          if (c.dept_name_s && !deptMap.has(c.dept_no)) {
+            deptMap.set(c.dept_no, c.dept_name_s);
+          }
+        });
+        const depts = Array.from(deptMap.entries())
+          .map(([no, name]) => ({ dept_no: no, dept_name_s: name }))
+          .sort((a, b) => a.dept_no.localeCompare(b.dept_no));
+        setDepartments(depts);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error('Failed to load courses:', err);
+        setLoading(false);
+      });
+
+    // 2. 載入全校課綱詳細資料（用於 PDF 匯出）
+    fetch(`${base}data/allCourseDetails_115_1.json`)
+      .then(r => r.json())
+      .then(details => {
+        setCourseDetailsMap(details);
+      })
+      .catch(() => {
+        // 嘗試從備用路徑讀取
+      });
+  }, []);
+
+  // 檢查 URL 中的共享課表 Hash
+  useEffect(() => {
+    const checkShareHash = () => {
+      const hash = window.location.hash;
+      const match = hash.match(/#share=([^&]+)/);
+      if (match && match[1]) {
+        try {
+          const decompressed = LZString.decompressFromEncodedURIComponent(match[1]);
+          if (decompressed) {
+            const data = JSON.parse(decompressed);
+            setIncomingShareData(data);
+          }
+        } catch (e) {
+          console.error('Failed to decode shared schedule:', e);
+        }
+      }
+    };
+    checkShareHash();
+    window.addEventListener('hashchange', checkShareHash);
+    return () => window.removeEventListener('hashchange', checkShareHash);
+  }, []);
+
+  // 處理接收到的分享課表
+  const handleSyncOverwrite = () => {
+    if (!incomingShareData) return;
+    let newSheets = [];
+    if (Array.isArray(incomingShareData) && incomingShareData.length > 0 && incomingShareData[0].courses !== undefined) {
+      newSheets = incomingShareData;
+    } else {
+      newSheets = [{ id: 'sheet-shared-' + Date.now(), name: '分享的課表', courses: Array.isArray(incomingShareData) ? incomingShareData : [] }];
+    }
+    setSheets(newSheets);
+    setActiveSheetId(newSheets[0].id);
+    setIncomingShareData(null);
+    window.history.replaceState(null, '', window.location.pathname);
+    toast.success('已成功覆蓋並載入分享的課表！', toastStyle);
+  };
+
+  const handleSyncMerge = () => {
+    if (!incomingShareData) return;
+    let incomingSheets = [];
+    if (Array.isArray(incomingShareData) && incomingShareData.length > 0 && incomingShareData[0].courses !== undefined) {
+      incomingSheets = incomingShareData.map((s, idx) => ({
+        ...s,
+        id: `sheet-imported-${Date.now()}-${idx}`,
+        name: s.name ? `[同步] ${s.name}` : `[同步] 課表 ${idx + 1}`
+      }));
+    } else {
+      incomingSheets = [{
+        id: 'sheet-imported-' + Date.now(),
+        name: `[同步] 課表 (${new Date().toLocaleDateString()})`,
+        courses: Array.isArray(incomingShareData) ? incomingShareData : []
+      }];
+    }
+    setSheets(prev => [...prev, ...incomingSheets]);
+    setActiveSheetId(incomingSheets[0].id);
+    setIncomingShareData(null);
+    window.history.replaceState(null, '', window.location.pathname);
+    toast.success(`已將 ${incomingSheets.length} 個分享工作表合併加入！`, toastStyle);
+  };
+
+  const courseKey = (c) => `${c.baseId || c.cos_id}_${c.classCode || c.cos_class || 'A'}`;
+
+  // 轉換時段代碼陣列為標準整數 [103, 104, ...]
+  const getParsedTimeCodes = (course) => {
+    if (!course.times) return [];
+    return course.times.map(t => {
+      if (typeof t === 'object' && t !== null) {
+        return parseInt(t.schd_time, 10);
+      }
+      return parseInt(t, 10);
+    }).filter(code => !isNaN(code) && code > 0);
+  };
+
+  // 整理已選課程佔用的時段代碼
+  const selectedTimeSlots = useMemo(() => {
+    const map = new Map();
+    mySchedule.forEach(course => {
+      const codes = getParsedTimeCodes(course);
+      codes.forEach(code => {
+        map.set(code, [...(map.get(code) || []), course]);
+      });
+    });
+    return map;
+  }, [mySchedule]);
+
+  // 檢查衝堂
+  const checkConflicts = (course) => {
+    const codes = getParsedTimeCodes(course);
+    return codes.flatMap(code => {
+      return (selectedTimeSlots.get(code) || [])
+        .filter(ex => courseKey(ex) !== courseKey(course))
+        .map(ex => ({ timeCode: code, course: ex }));
+    });
+  };
+
+  // 加入課程
+  const addCourse = (course) => {
+    const key = courseKey(course);
+    if (mySchedule.some(c => courseKey(c) === key)) {
+      toast.error('此課程已在您的課表中', toastStyle);
+      return;
+    }
+    const conflicts = checkConflicts(course);
+    if (conflicts.length > 0 && !allowConflict) {
+      toast.error(`加選失敗！與【${getCourseName(conflicts[0].course)}】衝堂 (可開啟允許衝堂)`, toastStyle);
+      return;
+    }
+    const colorClass = COLOR_PALETTE[mySchedule.length % COLOR_PALETTE.length];
+    
+    const parsedTimes = getParsedTimeCodes(course);
+    const roomsMap = {};
+    if (Array.isArray(course.times)) {
+      course.times.forEach(t => {
+        if (typeof t === 'object' && t !== null && t.schd_time) {
+          roomsMap[parseInt(t.schd_time, 10)] = t.room_id || '地點未定';
+        }
+      });
+    }
+
+    const newCourse = {
+      id: key,
+      baseId: course.cos_id || course.baseId,
+      classCode: course.cos_class || course.classCode || 'A',
+      name: getCourseName(course),
+      teacher: course.teacher_name || course.teacher || '教師未定',
+      credits: Number(course.credit || course.credits || 0),
+      type: course.cos_type_name || course.type || '選修',
+      deptName: course.dept_name_s || '',
+      times: parsedTimes,
+      roomsMap: course.roomsMap || roomsMap,
+      colorClass
+    };
+
+    updateCurrentSchedule(prev => [...prev, newCourse]);
+    if (conflicts.length > 0) {
+      toast(`已排入衝堂課程【${getCourseName(course)}】`, { icon: '⚠️', ...toastStyle });
+    } else {
+      toast.success(`已將【${getCourseName(course)}】排入課表`, toastStyle);
+    }
+  };
+
+  // 移除課程
+  const removeCourse = (course) => {
+    const key = courseKey(course);
+    updateCurrentSchedule(prev => prev.filter(c => courseKey(c) !== key));
+    if (activeModalCourse && courseKey(activeModalCourse) === key) {
+      setActiveModalCourse(null);
+    }
+    toast.success(`已將【${getCourseName(course)}】移出課表`, toastStyle);
+  };
+
+  // 清空課表
+  const clearSchedule = () => {
+    if (window.confirm(`確定要清空【${activeSheet.name}】中的所有課程嗎？`)) {
+      updateCurrentSchedule([]);
+      setActiveModalCourse(null);
+      toast.success('課表已清空', toastStyle);
+    }
+  };
+
+  // --- 工作表管理操作 ---
+  const addNewSheet = () => {
+    const newId = 'sheet-' + Date.now();
+    const newSheet = {
+      id: newId,
+      name: `課表 ${sheets.length + 1}`,
+      courses: []
+    };
+    setSheets(prev => [...prev, newSheet]);
+    setActiveSheetId(newId);
+    toast.success(`已新增工作表【${newSheet.name}】`, toastStyle);
+  };
+
+  const duplicateCurrentSheet = () => {
+    const newId = 'sheet-' + Date.now();
+    const newSheet = {
+      id: newId,
+      name: `${activeSheet.name} (複製)`,
+      courses: JSON.parse(JSON.stringify(activeSheet.courses || []))
+    };
+    setSheets(prev => [...prev, newSheet]);
+    setActiveSheetId(newId);
+    toast.success(`已複製工作表【${newSheet.name}】`, toastStyle);
+  };
+
+  const deleteSheet = (sheetId, e) => {
+    if (e) e.stopPropagation();
+    if (sheets.length <= 1) {
+      toast.error('至少需保留一個課表工作表', toastStyle);
+      return;
+    }
+    const target = sheets.find(s => s.id === sheetId);
+    if (window.confirm(`確定要刪除工作表【${target?.name}】嗎？`)) {
+      const filtered = sheets.filter(s => s.id !== sheetId);
+      setSheets(filtered);
+      if (activeSheetId === sheetId) {
+        setActiveSheetId(filtered[0].id);
+      }
+      toast.success('工作表已刪除', toastStyle);
+    }
+  };
+
+  const startRename = (sheet, e) => {
+    if (e) e.stopPropagation();
+    setEditingSheetId(sheet.id);
+    setEditingName(sheet.name);
+  };
+
+  const saveRename = () => {
+    if (!editingName.trim()) return;
+    setSheets(prev => prev.map(s => s.id === editingSheetId ? { ...s, name: editingName.trim() } : s));
+    setEditingSheetId(null);
+  };
+
+  // --- 匯出功能 ---
+  const exportJSON = () => {
+    setShowExportMenu(false);
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(sheets, null, 2));
+    const dlAnchor = document.createElement('a');
+    dlAnchor.setAttribute("href", dataStr);
+    dlAnchor.setAttribute("download", `YZU_115-1_課表群組.json`);
+    dlAnchor.click();
+    toast.success('已匯出完整課表 JSON 資料', toastStyle);
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        let content = event.target.result;
+        if (file.name.endsWith('.pdf')) {
+          const startMarker = "###YZU_SCHEDULE_DATA###";
+          const endMarker = "###YZU_SCHEDULE_DATA_END###";
+          const startIndex = content.lastIndexOf(startMarker);
+          const endIndex = content.lastIndexOf(endMarker);
+          if (startIndex !== -1 && endIndex !== -1 && startIndex < endIndex) {
+            const jsonStr = content.substring(startIndex + startMarker.length, endIndex).trim();
+            const data = JSON.parse(jsonStr);
+            if (Array.isArray(data)) {
+              updateCurrentSchedule(data);
+              toast.success(`成功從 PDF 匯入 ${data.length} 門課程！`, toastStyle);
+            }
+          } else {
+            toast.error('此 PDF 檔案不包含可識別的課表資料。', toastStyle);
+          }
+        } else {
+          const data = JSON.parse(content);
+          if (Array.isArray(data)) {
+            if (data.length > 0 && data[0].courses !== undefined) {
+              setSheets(data);
+              setActiveSheetId(data[0].id);
+              toast.success(`成功匯入 ${data.length} 個工作表！`, toastStyle);
+            } else {
+              updateCurrentSchedule(data);
+              toast.success(`成功匯入 ${data.length} 門課程！`, toastStyle);
+            }
+          } else {
+            toast.error('無效的課表檔案格式', toastStyle);
+          }
+        }
+      } catch {
+        toast.error('解析檔案失敗，請確認檔案格式', toastStyle);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = null;
+  };
+
+  const exportPNG = async () => {
+    setShowExportMenu(false);
+    if (!timetableRef.current) return;
+    const toastId = toast.loading('正在產生課表圖片...', toastStyle);
+    try {
+      const canvas = await html2canvas(timetableRef.current, { scale: 2, backgroundColor: '#FAF8F5' });
+      const link = document.createElement('a');
+      link.download = `${activeSheet.name || 'YZU_課表'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast.success('課表圖片匯出成功！', { id: toastId, ...toastStyle });
+    } catch {
+      toast.error('圖片匯出失敗', { id: toastId, ...toastStyle });
+    }
+  };
+
+  const captureElement = async (selector, rootElement) => {
+    const element = rootElement.querySelector(selector);
+    if (!element) return null;
+    return await html2canvas(element, { scale: 2, useCORS: true });
+  };
+
+  // 完整多頁 PDF 匯出（含課綱詳細內容）
+  const exportPDF = async () => {
+    setShowExportMenu(false);
+    if (!mySchedule.length) {
+      toast.error('目前課表無任何課程可匯出 PDF', toastStyle);
+      return;
+    }
+    const toastId = toast.loading('正在產生完整 PDF（含課程大綱）...', toastStyle);
+    try {
+      const container = document.createElement('div');
+      container.style.position = 'absolute';
+      container.style.top = '-9999px';
+      container.style.left = '-9999px';
+      document.body.appendChild(container);
+
+      const root = createRoot(container);
+      root.render(
+        <NewExportTemplate 
+          mySchedule={mySchedule} 
+          scheduleTitle={activeSheet.name} 
+          courseDetailsMap={courseDetailsMap}
+        />
+      );
+
+      await document.fonts.ready;
+      await new Promise(resolve => setTimeout(resolve, 800));
+
+      const page1Canvas = await captureElement('#export-page-1', container);
+      const page2Canvas = await captureElement('#export-page-2', container);
+
+      const detailPagesCanvases = [];
+      for (let i = 0; i < mySchedule.length; i++) {
+        const pageCanvas = await captureElement(`#export-page-details-${i}`, container);
+        if (pageCanvas) {
+          detailPagesCanvases.push(pageCanvas);
+        }
+      }
+
+      root.unmount();
+      document.body.removeChild(container);
+
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      // Page 1
+      if (page1Canvas) {
+        const p1Img = page1Canvas.toDataURL('image/jpeg', 0.95);
+        const p1Height = (page1Canvas.height * pdfWidth) / page1Canvas.width;
+        pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, p1Height);
+      }
+
+      // Page 2
+      if (page2Canvas) {
+        pdf.addPage();
+        const p2Img = page2Canvas.toDataURL('image/jpeg', 0.95);
+        const p2Height = (page2Canvas.height * pdfWidth) / page2Canvas.width;
+        pdf.addImage(p2Img, 'JPEG', 0, 0, pdfWidth, p2Height);
+      }
+
+      // Page 3+ (Course Syllabi)
+      for (const dCanvas of detailPagesCanvases) {
+        pdf.addPage();
+        const dImg = dCanvas.toDataURL('image/jpeg', 0.95);
+        const dHeight = (dCanvas.height * pdfWidth) / dCanvas.width;
+        pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+      }
+
+      // 內嵌 JSON Metadata
+      const pdfBlob = pdf.output('blob');
+      const jsonString = JSON.stringify(mySchedule);
+      const marker = "\n###YZU_SCHEDULE_DATA###\n";
+      const endMarker = "\n###YZU_SCHEDULE_DATA_END###\n";
+      const blobWithData = new Blob([pdfBlob, marker, jsonString, endMarker], { type: 'application/pdf' });
+
+      const url = URL.createObjectURL(blobWithData);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${activeSheet.name || 'YZU_115-1_課表'}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+
+      toast.success('完整 PDF 匯出成功！', { id: toastId, ...toastStyle });
+    } catch (err) {
+      console.error(err);
+      toast.error('PDF 匯出失敗', { id: toastId, ...toastStyle });
+    }
+  };
+
+  // 匯出行事曆 ICS
+  const exportICS = () => {
+    setShowExportMenu(false);
+    if (mySchedule.length === 0) {
+      toast.error('目前課表無任何課程可匯出。', toastStyle);
+      return;
+    }
+
+    const timeMap = {
+      1: { start: '081000', end: '090000' },
+      2: { start: '091000', end: '100000' },
+      3: { start: '101000', end: '110000' },
+      4: { start: '111000', end: '120000' },
+      5: { start: '121000', end: '130000' },
+      6: { start: '131000', end: '140000' },
+      7: { start: '141000', end: '150000' },
+      8: { start: '151000', end: '160000' },
+      9: { start: '161000', end: '170000' },
+      10: { start: '171000', end: '180000' },
+      11: { start: '183000', end: '192000' },
+      12: { start: '193000', end: '202000' },
+      13: { start: '203000', end: '212000' }
+    };
+
+    const today = new Date();
+    const currentDay = today.getDay();
+
+    let icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//YZU Class Schedule//ZH-TW',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:元智大學課表'
+    ];
+
+    mySchedule.forEach(course => {
+      const times = getParsedTimeCodes(course);
+      if (!times.length) return;
+
+      const daySlots = {};
+      times.forEach(t => {
+        const d = Math.floor(t / 100);
+        const s = t % 100;
+        if (!daySlots[d]) daySlots[d] = [];
+        daySlots[d].push(s);
+      });
+
+      Object.entries(daySlots).forEach(([dStr, slots]) => {
+        const d = parseInt(dStr, 10);
+        slots.sort((a, b) => a - b);
+        
+        const firstSlot = slots[0];
+        const lastSlot = slots[slots.length - 1];
+        if (!timeMap[firstSlot] || !timeMap[lastSlot]) return;
+
+        let dayDiff = d - currentDay;
+        if (dayDiff < 0) dayDiff += 7;
+        const eventDate = new Date(today);
+        eventDate.setDate(today.getDate() + dayDiff);
+        
+        const y = eventDate.getFullYear();
+        const m = String(eventDate.getMonth() + 1).padStart(2, '0');
+        const dt = String(eventDate.getDate()).padStart(2, '0');
+        const dateStr = `${y}${m}${dt}`;
+
+        const dtStart = `${dateStr}T${timeMap[firstSlot].start}`;
+        const dtEnd = `${dateStr}T${timeMap[lastSlot].end}`;
+        const uid = `${courseKey(course)}-${d}-${firstSlot}@yzu.edu.tw`;
+
+        icsContent.push(
+          'BEGIN:VEVENT',
+          `UID:${uid}`,
+          `DTSTAMP:${dateStr}T000000Z`,
+          `DTSTART;TZID=Asia/Taipei:${dtStart}`,
+          `DTEND;TZID=Asia/Taipei:${dtEnd}`,
+          'RRULE:FREQ=WEEKLY;COUNT=18',
+          `SUMMARY:${course.name}`,
+          `DESCRIPTION:授課教師: ${course.teacher}\\n課號: ${course.baseId} (${course.classCode})\\n學分: ${course.credits}`,
+          'STATUS:CONFIRMED',
+          'END:VEVENT'
+        );
+      });
+    });
+
+    icsContent.push('END:VCALENDAR');
+    const blob = new Blob([icsContent.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${activeSheet.name || 'YZU_課表'}.ics`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('行事曆 (.ics) 匯出成功！', toastStyle);
+  };
+
+  // 生成共享 URL
+  const generateShareUrl = () => {
+    try {
+      const jsonStr = JSON.stringify(sheets);
+      const compressed = LZString.compressToEncodedURIComponent(jsonStr);
+      const url = `${window.location.origin}${window.location.pathname}#share=${compressed}`;
+      return url;
+    } catch {
+      return window.location.href;
+    }
+  };
+
+  // 篩選課程清單
+  const filteredCourses = useMemo(() => {
+    return allCourses.filter(c => {
+      if (selectedDept !== 'ALL' && c.dept_no !== selectedDept) return false;
+      if (selectedGrade !== 'ALL' && String(c.degree) !== String(selectedGrade)) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const name = getCourseName(c).toLowerCase();
+        const teacher = (c.teacher_name || '').toLowerCase();
+        const id = (c.cos_id || '').toLowerCase();
+        if (!name.includes(q) && !teacher.includes(q) && !id.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allCourses, selectedDept, selectedGrade, search]);
+
+  const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credit || c.credits || 0), 0);
+
+  // 取得未排定時段課程
+  const unscheduledCourses = mySchedule.filter(c => {
+    const codes = getParsedTimeCodes(c);
+    return codes.length === 0;
+  });
+
+  return (
+    <>
+      <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
+      
+      {/* 隱藏的檔案上傳輸入 */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleImportFile} 
+        accept=".json,.pdf" 
+        style={{ display: 'none' }} 
+      />
+
+      {/* 共享 QR Code 彈窗 */}
+      {showQRModal && (
+        <QRCodeModal 
+          shareUrl={generateShareUrl()} 
+          onClose={() => setShowQRModal(false)}
+          scheduleName={activeSheet.name}
+          courseCount={mySchedule.length}
+          totalCredits={totalCredits}
+        />
+      )}
+
+      {/* 接收到外部分享課表時的確認彈窗 */}
+      {incomingShareData && (
+        <SyncImportModal 
+          incomingData={incomingShareData}
+          onOverwrite={handleSyncOverwrite}
+          onMerge={handleSyncMerge}
+          onCancel={() => {
+            setIncomingShareData(null);
+            window.history.replaceState(null, '', window.location.pathname);
+          }}
+        />
+      )}
+
+      <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide font-sans">
+        
+        {/* Header 頂部導覽 */}
+        <header className="bg-[#FAF8F5] text-[#3A352F] px-3 md:px-4 py-2.5 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70] gap-2">
+          <div className="flex items-center gap-2 md:gap-3">
+            <h1 className="text-base md:text-xl font-bold flex items-center gap-1.5 md:gap-2">
+              <IconLogo className="h-6 w-6 md:h-7 md:w-7 text-[#8B7B6B] shrink-0" />
+              <span className="leading-tight md:leading-normal whitespace-nowrap">
+                元智大學 模擬排課系統
+                <span className="text-xs ml-2 bg-[#EAE3D9]/60 text-[#5C5346] px-2 py-0.5 rounded font-normal hidden sm:inline border border-[#D9CFC1]">
+                  115-1 全校版
+                </span>
+              </span>
+            </h1>
+
+            {/* 學分統計 */}
+            <div className="bg-[#EAE3D9]/50 px-2 py-1 md:px-3 md:py-1.5 rounded text-xs md:text-sm font-bold text-[#5C5346] border border-[#D9CFC1] whitespace-nowrap flex items-center gap-1.5">
+              <span className="text-[10px] md:text-xs font-normal text-[#7A7268]">已選</span>
+              <span>{totalCredits} 學分</span>
+            </div>
+          </div>
+
+          {/* 右側操作按鈕區 */}
+          <div className="flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
+            
+            {/* 允許衝堂開關 */}
+            <button 
+              onClick={() => {
+                setAllowConflict(!allowConflict);
+                toast(allowConflict ? '已關閉允許衝堂' : '已開啟允許衝堂功能', {
+                  icon: allowConflict ? '🚫' : '⚡',
+                  ...toastStyle
+                });
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs md:text-sm border transition-all duration-300 ${
+                allowConflict 
+                  ? 'bg-[#EAE1C8] border-[#BFA875] text-[#5C481A] font-bold shadow-sm' 
+                  : 'bg-transparent border-[#EAE3D9] text-[#7A7268] hover:bg-[#F9F7F1]'
+              }`}
+              title={allowConflict ? '點擊關閉允許衝堂' : '點擊開啟允許衝堂'}
+            >
+              {allowConflict ? <Zap size={15} className="text-[#8B7B6B]" /> : <ZapOff size={15} />}
+              <span className="hidden sm:inline">允許衝堂</span>
+            </button>
+
+            {/* 分享 QR Code 按鈕 */}
+            <button 
+              onClick={() => setShowQRModal(true)}
+              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+              title="生成跨裝置同步 QR Code"
+            >
+              <QrCode size={16} /> <span className="hidden lg:inline">分享課表</span>
+            </button>
+
+            {/* 時間表連結 */}
+            <a 
+              href="https://www.yzu.edu.tw/admin/aa/files/Curriculum/115-1%E9%81%B8%E8%AA%B2%E6%99%82%E9%96%93%E8%A1%A8.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 hidden sm:flex"
+              title="選課時間表"
+            >
+              <Calendar size={16} /> <span className="hidden md:inline">時間表</span>
+            </a>
+
+            {/* 匯入按鈕 */}
+            <button 
+              onClick={() => fileInputRef.current?.click()} 
+              className="flex items-center gap-1.5 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+              title="匯入課表 (支援 JSON / PDF)"
+            >
+              <Upload size={16} /> <span className="hidden lg:inline">匯入</span>
+            </button>
+
+            {/* 匯出下拉選單 */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowExportMenu(!showExportMenu)} 
+                className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+                title="匯出課表"
+              >
+                <Download size={16} /> <span className="hidden lg:inline">匯出</span> <ChevronDown size={14} className="hidden md:block" />
+              </button>
+
+              {showExportMenu && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80]">
+                  <div className="py-1">
+                    <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors">
+                      <ImageIcon size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片
+                    </button>
+                    <button onClick={exportPDF} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (含完整課綱)
+                    </button>
+                    <button onClick={exportICS} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                      <Calendar size={16} className="text-[#8B7B6B]" /> 匯出至行事曆 (.ics)
+                    </button>
+                    <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                      <FileJson size={16} className="text-[#8B7B6B]" /> 匯出為 JSON 資料
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 列印按鈕 */}
+            <button 
+              onClick={() => window.print()} 
+              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 hidden sm:flex"
+            >
+              <Printer size={16} /> <span className="hidden md:inline">列印</span>
+            </button>
+
+            {/* 清空按鈕 */}
+            {mySchedule.length > 0 && (
+              <button 
+                onClick={clearSchedule} 
+                className="flex items-center gap-1.5 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+                title="清空目前課表"
+              >
+                <Trash2 size={16} /> <span className="hidden md:inline">清空</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* 多工作表 Sheet 頁籤列 */}
+        <div className="bg-[#F2ECE4]/70 border-b border-[#EAE3D9] px-3 py-1 flex items-center gap-1.5 overflow-x-auto shrink-0 no-scrollbar">
+          <div className="flex items-center gap-1">
+            {sheets.map((sheet) => {
+              const isActive = sheet.id === activeSheet.id;
+              const isEditing = editingSheetId === sheet.id;
+
+              return (
+                <div
+                  key={sheet.id}
+                  onClick={() => setActiveSheetId(sheet.id)}
+                  onDoubleClick={(e) => startRename(sheet, e)}
+                  className={`group relative px-3 py-1.5 rounded-t-lg text-xs md:text-sm flex items-center gap-2 cursor-pointer transition-all border border-b-0 ${
+                    isActive 
+                      ? 'bg-white text-[#8B7B6B] border-[#EAE3D9] border-t-2 border-t-[#8B7B6B] font-bold shadow-sm -mb-[5px] pb-2' 
+                      : 'bg-[#FAF8F5]/60 text-[#7A7268] border-transparent hover:bg-white/80 hover:text-[#3A352F]'
+                  }`}
+                >
+                  {isEditing ? (
+                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                      <input
+                        type="text"
+                        value={editingName}
+                        onChange={e => setEditingName(e.target.value)}
+                        onBlur={saveRename}
+                        onKeyDown={e => { if (e.key === 'Enter') saveRename(); }}
+                        autoFocus
+                        className="w-24 px-1.5 py-0.5 text-xs bg-white border border-[#8B7B6B] rounded outline-none"
+                      />
+                      <button onClick={saveRename} className="text-[#6B8B7B] hover:text-[#5C5346]">
+                        <Check size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="truncate max-w-[120px]">{sheet.name}</span>
+                      <span className="text-[10px] opacity-75 font-normal">
+                        ({sheet.courses?.length || 0})
+                      </span>
+                      
+                      {/* 重新命名按鈕 */}
+                      <button 
+                        onClick={(e) => startRename(sheet, e)}
+                        className="opacity-0 group-hover:opacity-100 text-[#A89F91] hover:text-[#3A352F] transition-opacity p-0.5"
+                        title="重新命名"
+                      >
+                        <Edit2 size={12} />
+                      </button>
+
+                      {/* 刪除工作表按鈕 */}
+                      {sheets.length > 1 && (
+                        <button 
+                          onClick={(e) => deleteSheet(sheet.id, e)}
+                          className="opacity-0 group-hover:opacity-100 text-[#A89F91] hover:text-[#9C5A5A] transition-opacity p-0.5"
+                          title="刪除此課表"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 新增工作表按鈕 */}
+          <button
+            onClick={addNewSheet}
+            className="p-1 text-[#7A7268] hover:text-[#3A352F] hover:bg-white/80 rounded transition-colors"
+            title="新增課表工作表"
+          >
+            <Plus size={16} />
+          </button>
+
+          {/* 複製目前工作表按鈕 */}
+          <button
+            onClick={duplicateCurrentSheet}
+            className="p-1 text-[#7A7268] hover:text-[#3A352F] hover:bg-white/80 rounded transition-colors hidden sm:block"
+            title="複製目前課表"
+          >
+            <Copy size={14} />
+          </button>
+        </div>
+
+        {/* 行動版頁籤切換 */}
+        <div className="lg:hidden flex border-b border-[#EAE3D9] bg-white shrink-0">
+          <button 
+            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'courses' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+            onClick={() => setMobileTab('courses')}
+          >
+            待選課程 ({filteredCourses.length})
+          </button>
+          <button 
+            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'timetable' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+            onClick={() => setMobileTab('timetable')}
+          >
+            {activeSheet.name} ({mySchedule.length})
+          </button>
+        </div>
+
+        {/* 主工作區 */}
+        <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+          {/* 左側：待選課程清單 (Sidebar) */}
+          <aside className={`${mobileTab === 'courses' ? 'flex' : 'hidden'} lg:flex w-full lg:w-[360px] xl:w-[380px] flex-col shrink-0 border-r border-[#EAE3D9] h-full bg-[#FDFBF7]`}>
+            
+            {/* 篩選控制器 */}
+            <div className="p-3 border-b border-[#EAE3D9] bg-[#F9F7F1] flex flex-col gap-2.5 shrink-0">
+              <div className="grid grid-cols-2 gap-2">
+                <select 
+                  value={selectedDept} 
+                  onChange={e => setSelectedDept(e.target.value)} 
+                  className="text-xs md:text-sm border border-[#EAE3D9] rounded bg-white text-[#5C5346] p-2 focus:ring-2 focus:ring-[#8B7B6B]/30 focus:outline-none"
+                >
+                  <option value="ALL">全部開課單位</option>
+                  {departments.map(d => (
+                    <option key={d.dept_no} value={d.dept_no}>{d.dept_name_s}</option>
+                  ))}
+                </select>
+
+                <select 
+                  value={selectedGrade} 
+                  onChange={e => setSelectedGrade(e.target.value)} 
+                  className="text-xs md:text-sm border border-[#EAE3D9] rounded bg-white text-[#5C5346] p-2 focus:ring-2 focus:ring-[#8B7B6B]/30 focus:outline-none"
+                >
+                  <option value="ALL">全部年級</option>
+                  <option value="1">一年級</option>
+                  <option value="2">二年級</option>
+                  <option value="3">三年級</option>
+                  <option value="4">四年級</option>
+                </select>
+              </div>
+
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A89F91]" />
+                <input 
+                  type="text" 
+                  placeholder="搜尋課名、課號或教師..." 
+                  value={search} 
+                  onChange={e => setSearch(e.target.value)} 
+                  className="w-full pl-9 pr-3 py-2 text-xs md:text-sm border border-[#EAE3D9] bg-white rounded focus:ring-2 focus:ring-[#8B7B6B]/30 focus:outline-none placeholder-[#C4BCB3]" 
+                />
+              </div>
+
+              <div className="flex justify-between items-center text-xs text-[#A89F91] px-1">
+                <span>共找到 <strong>{filteredCourses.length}</strong> 門課程</span>
+                <span>{allowConflict ? '⚡ 衝堂可加選' : '🚫 衝堂不可加選'}</span>
+              </div>
+            </div>
+
+            {/* 課程清單滾動區 */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+              {loading ? (
+                <div className="text-center text-[#A89F91] py-16 text-sm">
+                  正在載入全校 115-1 課程資料庫...
+                </div>
+              ) : filteredCourses.length === 0 ? (
+                <div className="text-center text-[#A89F91] py-16 text-sm">
+                  找不到符合條件的課程
+                </div>
+              ) : (
+                filteredCourses.map(course => {
+                  const key = courseKey(course);
+                  const isSelected = mySchedule.some(c => courseKey(c) === key);
+                  const conflicts = isSelected ? [] : checkConflicts(course);
+                  const hasConflict = conflicts.length > 0;
+                  const syllabusUrl = getSyllabusLink(course.cos_id, course.cos_class);
+
+                  return (
+                    <div 
+                      key={key} 
+                      className={`p-3 border rounded bg-white transition-all duration-200 shadow-sm ${
+                        isSelected ? 'opacity-50 border-[#EAE3D9] bg-[#FDFBF7]' :
+                        hasConflict ? 'border-[#E6C687] bg-[#FDFBF2]' :
+                        'hover:border-[#8B7B6B] hover:shadow border-[#EAE3D9]'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start gap-2.5">
+                        <div className="flex-1 min-w-0">
+                          
+                          {/* 課名、課綱、衝堂驚嘆號標示 */}
+                          <div className="font-bold text-sm md:text-base text-[#3A352F] flex items-center gap-1.5 mb-1.5">
+                            <span className="truncate">{getCourseName(course)}</span>
+                            
+                            <a 
+                              href={syllabusUrl} 
+                              target="_blank" 
+                              rel="noreferrer" 
+                              className="text-[#8B7B6B] hover:text-[#5C5346] p-0.5 shrink-0" 
+                              title="開啟課綱" 
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <FileText size={15} />
+                            </a>
+
+                            {/* 衝堂驚嘆號標示（游標懸停顯示詳細資訊） */}
+                            {hasConflict && (
+                              <div className="group/alert relative inline-block">
+                                <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center">
+                                  <AlertCircle size={16} />
+                                </span>
+                                
+                                {/* 懸停彈窗 */}
+                                <div className="absolute left-0 bottom-full mb-1 hidden group-hover/alert:block w-56 p-2.5 bg-[#3A352F] text-white text-xs rounded-lg shadow-xl z-50 pointer-events-none animate-in fade-in">
+                                  <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
+                                    <AlertTriangle size={13} /> 衝堂警示：
+                                  </div>
+                                  <div>與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                                  <div className="text-[10px] text-[#A89F91] mt-1">
+                                    {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟允許衝堂或調整時段'}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 標籤群 */}
+                          <div className="flex flex-wrap gap-1 text-xs mb-1.5">
+                            <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">
+                              {course.cos_id}-{course.cos_class || 'A'}
+                            </span>
+                            <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">
+                              {course.credit || 0}學分
+                            </span>
+                            {course.dept_name_s && (
+                              <span className="bg-[#F2ECE4] text-[#5C5346] px-1.5 py-0.5 rounded border border-[#EAE3D9]">
+                                {course.dept_name_s.replace(/^\d+\s*/, '')}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* 教師、時間、地點 */}
+                          <div className="text-xs text-[#7A7268] flex items-center gap-1 mt-1">
+                            <User size={12} className="shrink-0 text-[#8B7B6B]" />
+                            <span>{course.teacher_name || '教師未定'}</span>
+                          </div>
+
+                          <div className="text-xs text-[#5C5346] flex items-center gap-1 mt-0.5">
+                            <Clock size={12} className="shrink-0 text-[#8B7B6B]" />
+                            <span>{formatTimes(course.times)}</span>
+                          </div>
+
+                          {course.times?.some(t => t.room_id && t.room_id !== '地點未定') && (
+                            <div className="text-xs text-[#7A7268] flex items-center gap-1 mt-0.5">
+                              <MapPin size={12} className="shrink-0 text-[#8B7B6B]" />
+                              <span className="truncate">
+                                {[...new Set(course.times.map(t => t.room_id).filter(r => r && r !== '地點未定'))].join('、')}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 加選按鈕 */}
+                        <button 
+                          disabled={isSelected || (hasConflict && !allowConflict)} 
+                          onClick={() => addCourse(course)} 
+                          className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                            isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
+                            hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
+                            hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
+                            'bg-[#8B7B6B] hover:bg-[#736354] text-white'
+                          }`}
+                        >
+                          {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* 右側：我的課表 (Timetable) */}
+          <section className="flex-1 bg-[#FAF8F5] p-2 md:p-4 overflow-hidden flex flex-col relative w-full">
+            <div className="bg-white shadow-sm border border-[#EAE3D9] flex-1 flex flex-col overflow-hidden relative w-full rounded">
+              
+              <div ref={timetableRef} className="flex-1 overflow-auto relative" id="timetable-container">
+                <table className="w-full border-collapse text-center min-w-[700px] table-fixed h-full">
+                  
+                  {/* 課表格頭：週一~週五 5 欄均分固定寬度 */}
+                  <thead className="sticky top-0 z-50 shadow-sm">
+                    <tr>
+                      <th className="border-b border-r border-[#EAE3D9] bg-[#F9F7F1] text-[#5C5346] py-2 md:py-3 w-[60px] md:w-[80px] sticky left-0 z-50 font-bold text-xs md:text-sm">
+                        節次
+                      </th>
+                      {DAYS.map((dayName, idx) => (
+                        <th key={idx} className="w-1/5 border-b border-r last:border-r-0 border-[#EAE3D9] bg-[#FDFBF7] text-[#5C5346] py-2 md:py-3 font-bold text-xs md:text-base">
+                          週{dayName}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  {/* 課表格子內容：1~13 節次 */}
+                  <tbody>
+                    {PERIODS.map(period => (
+                      <tr key={period} className="hover:bg-[#FDFBF7]/50 transition-colors group">
+                        
+                        {/* 左欄：節次與開始時間 (僅顯示開始時間) */}
+                        <td className="border-b border-r border-[#EAE3D9] bg-[#FDFBF7]/90 backdrop-blur py-1.5 px-1 text-center sticky left-0 z-30 align-middle">
+                          <div className="text-[#3A352F] font-bold text-sm md:text-base mb-0.5">{period}</div>
+                          <div className="text-[10px] md:text-xs font-semibold text-[#8B7B6B] tracking-tight">
+                            {PERIOD_START_TIMES[period]}
+                          </div>
+                        </td>
+
+                        {/* 週一 ~ 週五 各時段方格 */}
+                        {DAYS.map((_, dayIdx) => {
+                          const dayNum = dayIdx + 1;
+                          const code = dayNum * 100 + period;
+                          
+                          // 尋找在此時段的課程
+                          const matchingCourses = mySchedule.filter(c => {
+                            const times = getParsedTimeCodes(c);
+                            return times.includes(code);
+                          });
+
+                          const isConflictSlot = matchingCourses.length > 1;
+
+                          return (
+                            <td 
+                              key={code} 
+                              className="border-b border-r last:border-r-0 border-[#EAE3D9] p-0 relative h-16 md:h-24 align-middle bg-white transition-colors"
+                            >
+                              {/* 浮水印背景代碼 */}
+                              <div className="text-[#EAE3D9] text-xs md:text-sm absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none">
+                                {code}
+                              </div>
+
+                              {/* 衝堂多課程顯示 */}
+                              {matchingCourses.map((course, cIdx) => {
+                                const roomName = course.roomsMap?.[code] || course.room || '地點未定';
+
+                                // 多課重疊或並排排版
+                                const style = isConflictSlot 
+                                  ? {
+                                      width: `${100 / matchingCourses.length}%`,
+                                      left: `${(100 / matchingCourses.length) * cIdx}%`,
+                                      position: 'absolute',
+                                      top: '2px',
+                                      bottom: '2px'
+                                    }
+                                  : {};
+
+                                return (
+                                  <div 
+                                    key={courseKey(course)}
+                                    onClick={() => setActiveModalCourse(course)}
+                                    style={style}
+                                    className={`${isConflictSlot ? '' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-200 cursor-pointer hover:scale-[1.02] hover:shadow-md z-10 rounded`}
+                                  >
+                                    {/* 衝堂角落警示 */}
+                                    {isConflictSlot && (
+                                      <span className="absolute top-0.5 right-0.5 text-[#C4820A] text-[9px] font-bold" title="此時段有衝堂">
+                                        ⚠️
+                                      </span>
+                                    )}
+
+                                    {/* 課名 */}
+                                    <span className="font-bold mb-0.5 truncate w-full text-center text-xs md:text-sm">
+                                      {getCourseName(course)}
+                                    </span>
+                                    
+                                    {/* 教師姓名 */}
+                                    <span className="opacity-85 truncate w-full text-center text-[10px] md:text-xs">
+                                      {course.teacher || '教師未定'}
+                                    </span>
+
+                                    {/* 授課地點 */}
+                                    <span className="opacity-80 truncate w-full text-center text-[9px] md:text-[11px] font-medium">
+                                      {roomName}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 未排定時段課程專區 */}
+              {unscheduledCourses.length > 0 && (
+                <div className="border-t border-[#EAE3D9] bg-[#FDFBF7] p-2 md:p-3 flex items-center gap-2 flex-wrap shrink-0">
+                  <span className="text-xs font-bold text-[#7A7268] flex items-center gap-1">
+                    📌 未排定時段課程：
+                  </span>
+                  <div className="flex gap-2 flex-wrap items-center">
+                    {unscheduledCourses.map(course => (
+                      <div 
+                        key={courseKey(course)}
+                        onClick={() => setActiveModalCourse(course)}
+                        className={`px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} shadow-sm cursor-pointer transition-all hover:scale-[1.02]`}
+                      >
+                        <span className="font-semibold">{getCourseName(course)} ({course.teacher || '教師未定'})</span>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeCourse(course);
+                          }} 
+                          className="hover:text-red-600 transition-colors ml-1 font-bold text-sm leading-none"
+                          title="移出課表"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            </div>
+          </section>
+        </main>
+
+        {/* 課程詳細資訊彈窗 (Course Modal / Tooltip) */}
+        {activeModalCourse && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div 
+              className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm animate-in fade-in duration-300"
+              onClick={() => setActiveModalCourse(null)}
+            />
+            <div className="relative bg-[#FDFBF7] rounded-xl shadow-2xl border border-[#D9CFC1] p-6 w-full max-w-sm animate-in fade-in zoom-in duration-300 ease-out text-[#3A352F] z-10">
+              
+              <button 
+                onClick={() => setActiveModalCourse(null)}
+                className="absolute top-4 right-4 text-[#A89F91] hover:text-[#3A352F] transition-colors p-1"
+              >
+                <X size={20} />
+              </button>
+              
+              <div className="font-bold text-xl mb-3 pb-3 pr-6 border-b border-[#EAE3D9]">
+                {getCourseName(activeModalCourse)}
+              </div>
+
+              <div className="text-[#5C5346] text-sm md:text-base mb-6 flex flex-col gap-2.5">
+                <div className="flex gap-2">
+                  <span className="text-[#A89F91] w-12 shrink-0">教師</span> 
+                  <span className="font-medium">{activeModalCourse.teacher || activeModalCourse.teacher_name || '教師未定'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-[#A89F91] w-12 shrink-0">時間</span> 
+                  <span>{formatTimes(activeModalCourse.times)}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-[#A89F91] w-12 shrink-0">地點</span> 
+                  <span>
+                    {[...new Set(
+                      Array.isArray(activeModalCourse.times) 
+                        ? activeModalCourse.times.map(t => typeof t === 'object' ? t.room_id : '').filter(r => r && r !== '地點未定')
+                        : Object.values(activeModalCourse.roomsMap || {})
+                    )].join('、') || activeModalCourse.room || '地點未定'}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-[#A89F91] w-12 shrink-0">學分</span> 
+                  <span>{activeModalCourse.credits || activeModalCourse.credit || 0} / {activeModalCourse.type || activeModalCourse.cos_type_name || '選修'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <span className="text-[#A89F91] w-12 shrink-0">代碼</span> 
+                  <span>{activeModalCourse.baseId || activeModalCourse.cos_id} ({activeModalCourse.classCode || activeModalCourse.cos_class || 'A'})</span>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <a 
+                  href={getSyllabusLink(activeModalCourse.baseId || activeModalCourse.cos_id, activeModalCourse.classCode || activeModalCourse.cos_class)} 
+                  target="_blank" 
+                  rel="noreferrer" 
+                  className="flex-1 flex justify-center items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white py-2.5 rounded font-medium text-sm md:text-base transition-colors duration-300"
+                >
+                  <ExternalLink size={18}/> 課綱
+                </a>
+                <button 
+                  onClick={() => removeCourse(activeModalCourse)} 
+                  className="flex-1 flex justify-center items-center gap-1.5 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white py-2.5 rounded font-medium text-sm md:text-base transition-colors duration-300"
+                >
+                  <Trash2 size={18}/> 刪除
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
+
+      </div>
+    </>
+  );
+}
