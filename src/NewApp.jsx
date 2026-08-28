@@ -662,71 +662,6 @@ export default function NewApp() {
     e.target.value = null;
   };
 
-  const captureElement = async (selector, rootElement) => {
-    const element = rootElement.querySelector(selector);
-    if (!element) return null;
-    return await html2canvas(element, { 
-      scale: 1.5, 
-      useCORS: true, 
-      backgroundColor: '#FAF8F5',
-      logging: false,
-      windowWidth: 1300
-    });
-  };
-
-  const captureExportPages = async (includeDetails = true) => {
-    const container = document.createElement('div');
-    container.style.cssText = 'position: fixed; top: 0; left: 0; z-index: -9999; opacity: 0; pointer-events: none; width: 1300px;';
-    document.body.appendChild(container);
-
-    const root = createRoot(container);
-    try {
-      root.render(
-        <NewExportTemplate 
-          mySchedule={mySchedule} 
-          scheduleTitle={activeSheet.name} 
-          courseDetailsMap={courseDetailsMap}
-        />
-      );
-
-      await document.fonts.ready;
-      await new Promise(resolve => setTimeout(resolve, 400));
-
-      const page1Canvas = await captureElement('#export-page-1', container);
-      
-      let page2Canvas = null;
-      const detailPagesCanvases = [];
-
-      if (includeDetails) {
-        page2Canvas = await captureElement('#export-page-2', container);
-        await new Promise(resolve => setTimeout(resolve, 50));
-
-        for (let i = 0; i < mySchedule.length; i++) {
-          try {
-            const pageCanvas = await captureElement(`#export-page-details-${i}`, container);
-            if (pageCanvas) {
-              detailPagesCanvases.push(pageCanvas);
-            }
-          } catch (e) {
-            console.warn(`Failed to capture detail page ${i}:`, e);
-          }
-          await new Promise(resolve => setTimeout(resolve, 30));
-        }
-      }
-
-      return { page1Canvas, page2Canvas, detailPagesCanvases };
-    } finally {
-      try {
-        root.unmount();
-        if (container.parentNode) {
-          document.body.removeChild(container);
-        }
-      } catch (e) {
-        console.warn('Cleanup export container failed:', e);
-      }
-    }
-  };
-
   const exportPNG = async () => {
     setShowExportMenu(false);
     if (!mySchedule.length) {
@@ -735,11 +670,19 @@ export default function NewApp() {
     }
     const toastId = toast.loading('正在產生高畫質課表圖片...', toastStyle);
     try {
-      const { page1Canvas } = await captureExportPages(false);
-      if (!page1Canvas) throw new Error('課表圖片擷取失敗');
+      const page1 = document.getElementById('export-page-1');
+      if (!page1) throw new Error('找不到課表樣板');
+
+      const canvas = await html2canvas(page1, {
+        scale: 1.25,
+        useCORS: true,
+        backgroundColor: '#FAF8F5',
+        logging: false
+      });
+
       const link = document.createElement('a');
       link.download = `${activeSheet.name || 'YZU_課表'}.png`;
-      link.href = page1Canvas.toDataURL('image/png');
+      link.href = canvas.toDataURL('image/png');
       link.click();
       toast.success('課表圖片匯出成功！', { id: toastId, ...toastStyle });
     } catch (err) {
@@ -748,43 +691,66 @@ export default function NewApp() {
     }
   };
 
-  // 完整多頁 PDF 匯出（含課綱詳細內容）
-  const exportPDF = async () => {
+  // 匯出 PDF（支援完整大綱版與秒速精簡版）
+  const exportPDF = async (includeSyllabi = true) => {
     setShowExportMenu(false);
     if (!mySchedule.length) {
       toast.error('目前課表無任何課程可匯出 PDF', toastStyle);
       return;
     }
-    const toastId = toast.loading('正在產生完整 PDF（含課程大綱）...', toastStyle);
+    const toastId = toast.loading(includeSyllabi ? '正在產生完整 PDF（含各科課綱）...' : '正在產生精簡版 PDF...', toastStyle);
     try {
-      const { page1Canvas, page2Canvas, detailPagesCanvases } = await captureExportPages(true);
+      const page1 = document.getElementById('export-page-1');
+      const page2 = document.getElementById('export-page-2');
+      if (!page1 || !page2) throw new Error('找不到課表樣板');
 
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      // Page 1: 課表網格
-      if (page1Canvas) {
-        const p1Img = page1Canvas.toDataURL('image/jpeg', 0.92);
-        const p1Height = (page1Canvas.height * pdfWidth) / page1Canvas.width;
-        pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
-      }
+      // 1. Page 1: 課表網格
+      const canvas1 = await html2canvas(page1, {
+        scale: 1.25,
+        useCORS: true,
+        backgroundColor: '#FAF8F5',
+        logging: false
+      });
+      const p1Img = canvas1.toDataURL('image/jpeg', 0.9);
+      const p1Height = (canvas1.height * pdfWidth) / canvas1.width;
+      pdf.addImage(p1Img, 'JPEG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
 
-      // Page 2: 已選課程清單與選課代碼
-      if (page2Canvas) {
-        pdf.addPage();
-        const p2Img = page2Canvas.toDataURL('image/jpeg', 0.92);
-        const p2Height = (page2Canvas.height * pdfWidth) / page2Canvas.width;
-        pdf.addImage(p2Img, 'JPEG', 0, 0, pdfWidth, p2Height);
-      }
+      // 2. Page 2: 已選課程清單與選課代碼
+      const canvas2 = await html2canvas(page2, {
+        scale: 1.25,
+        useCORS: true,
+        backgroundColor: '#FAF8F5',
+        logging: false
+      });
+      pdf.addPage();
+      const p2Img = canvas2.toDataURL('image/jpeg', 0.9);
+      const p2Height = (canvas2.height * pdfWidth) / canvas2.width;
+      pdf.addImage(p2Img, 'JPEG', 0, 0, pdfWidth, p2Height);
 
-      // Page 3+ (各課程詳細課綱進度與評分標準)
-      if (detailPagesCanvases && detailPagesCanvases.length > 0) {
-        for (const dCanvas of detailPagesCanvases) {
-          pdf.addPage();
-          const dImg = dCanvas.toDataURL('image/jpeg', 0.92);
-          const dHeight = (dCanvas.height * pdfWidth) / dCanvas.width;
-          pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+      // 3. Page 3+: 課程大綱詳細頁（僅在完整版時匯出）
+      if (includeSyllabi) {
+        for (let i = 0; i < mySchedule.length; i++) {
+          const detailEl = document.getElementById(`export-page-details-${i}`);
+          if (detailEl) {
+            try {
+              const canvasDetail = await html2canvas(detailEl, {
+                scale: 1.15,
+                useCORS: true,
+                backgroundColor: '#FAF8F5',
+                logging: false
+              });
+              pdf.addPage();
+              const dImg = canvasDetail.toDataURL('image/jpeg', 0.88);
+              const dHeight = (canvasDetail.height * pdfWidth) / canvasDetail.width;
+              pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+            } catch (e) {
+              console.warn(`Failed to capture details ${i}:`, e);
+            }
+          }
         }
       }
 
@@ -798,11 +764,11 @@ export default function NewApp() {
       const url = URL.createObjectURL(blobWithData);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${activeSheet.name || 'YZU_115-1_課表'}.pdf`;
+      link.download = `${activeSheet.name || 'YZU_115-1_課表'}${includeSyllabi ? '_完整課綱版' : ''}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
 
-      toast.success('完整 PDF 匯出成功！', { id: toastId, ...toastStyle });
+      toast.success(includeSyllabi ? '完整 PDF 匯出成功！' : '精簡版 PDF 匯出成功！', { id: toastId, ...toastStyle });
     } catch (err) {
       console.error(err);
       toast.error('PDF 匯出失敗', { id: toastId, ...toastStyle });
@@ -988,6 +954,25 @@ export default function NewApp() {
         />
       )}
 
+      {/* 隱藏但即時同步渲染的匯出樣板（零延遲，保證截圖與 PDF 快速成功） */}
+      <div 
+        id="export-live-container" 
+        style={{ 
+          position: 'absolute', 
+          left: '-99999px', 
+          top: 0, 
+          width: '1300px', 
+          pointerEvents: 'none',
+          zIndex: -9999
+        }}
+      >
+        <NewExportTemplate 
+          mySchedule={mySchedule} 
+          scheduleTitle={activeSheet.name} 
+          courseDetailsMap={courseDetailsMap}
+        />
+      </div>
+
       <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide font-serif">
         
         {/* Header 頂部導覽 */}
@@ -1073,18 +1058,21 @@ export default function NewApp() {
               </button>
 
               {showExportMenu && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80]">
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80]">
                   <div className="py-1">
-                    <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors">
-                      <ImageIcon size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片
+                    <button onClick={exportPNG} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors">
+                      <ImageIcon size={16} className="text-[#8B7B6B]" /> 匯出為 PNG 圖片 (秒速)
                     </button>
-                    <button onClick={exportPDF} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
-                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (含完整課綱)
+                    <button onClick={() => exportPDF(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (精簡課表版)
                     </button>
-                    <button onClick={exportICS} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                    <button onClick={() => exportPDF(true)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                      <FileText size={16} className="text-[#8B7B6B]" /> 匯出為 PDF (完整課綱版)
+                    </button>
+                    <button onClick={exportICS} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
                       <Calendar size={16} className="text-[#8B7B6B]" /> 匯出至行事曆 (.ics)
                     </button>
-                    <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-3 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
+                    <button onClick={exportJSON} className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5C5346] hover:bg-[#F9F7F1] w-full text-left transition-colors border-t border-[#EAE3D9]">
                       <FileJson size={16} className="text-[#8B7B6B]" /> 匯出為 JSON 資料
                     </button>
                   </div>
