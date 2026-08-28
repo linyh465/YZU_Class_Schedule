@@ -28,9 +28,8 @@ async function fetchAPI(endpoint, payload) {
 }
 
 async function main() {
-    console.log('Starting crawler...');
+    console.log('Starting full 115-1 course crawler...');
     
-    // Create output directory
     const outDir = path.resolve(__dirname, '../public/data');
     if (!fs.existsSync(outDir)) {
         fs.mkdirSync(outDir, { recursive: true });
@@ -43,7 +42,7 @@ async function main() {
 
     for (const dept of depts) {
         for (let degree = 1; degree <= 4; degree++) {
-            await delay(150); // rate limiting
+            await delay(50);
             const courses = await fetchAPI('Get_CosListDept_DT', {
                 sYear: YEAR,
                 sSmtr: SMTR,
@@ -53,7 +52,8 @@ async function main() {
             });
 
             for (const c of courses) {
-                const key = `${c.cos_id}_${c.cos_class}`;
+                // Key includes dept_no and degree to preserve all department/grade offerings
+                const key = `${dept.dept_no}_${c.cos_id}_${c.cos_class}_${degree}`;
                 if (!uniqueCourses.has(key)) {
                     uniqueCourses.set(key, {
                         ...c,
@@ -64,57 +64,83 @@ async function main() {
                 }
             }
         }
-        console.log(`Processed dept ${dept.dept_name_s || dept.dept_no}. Unique courses so far: ${uniqueCourses.size}`);
+        console.log(`Processed [${dept.dept_no}] ${dept.dept_name_s}. Total courses collected: ${uniqueCourses.size}`);
     }
 
-    console.log(`Fetching time slots for ${uniqueCourses.size} courses...`);
-    let count = 0;
+    console.log(`\nFetching schedule times and classrooms for all ${uniqueCourses.size} courses...`);
+    const courseList = Array.from(uniqueCourses.values());
     const finalCourses = [];
 
-    for (const [key, course] of uniqueCourses.entries()) {
-        await delay(100); // rate limiting
-        const times = await fetchAPI('Get_CosTime_DT', {
-            sYear: YEAR,
-            sSmtr: SMTR,
-            sCos_id: course.cos_id,
-            sCos_class: course.cos_class
-        });
+    // Concurrency pool for fast time fetching
+    const CONCURRENCY = 6;
+    let completed = 0;
 
-        const formattedTimes = times.map(t => ({
-            schd_time: t.schd_time ? String(t.schd_time).trim() : "時間未定",
-            room_id: t.room_id ? String(t.room_id).trim() : "地點未定"
-        }));
+    async function processCourse(course) {
+        try {
+            const times = await fetchAPI('Get_CosTime_DT', {
+                sYear: YEAR,
+                sSmtr: SMTR,
+                sCos_id: course.cos_id,
+                sCos_class: course.cos_class
+            });
 
-        const finalCourse = {
-            cos_id: course.cos_id,
-            cos_class: course.cos_class,
-            cos_cname: course.cos_cname,
-            cos_ename: course.cos_ename,
-            cos_name: course.cos_name || course.cos_cname,
-            teacher_name: course.teacher_name ? String(course.teacher_name).trim() : "教師未定",
-            credit: course.credit,
-            cos_type_name: course.cos_type_name,
-            dept_no: course.dept_no,
-            dept_name_s: course.dept_name_s,
-            degree: course.degree,
-            times: formattedTimes.length > 0 ? formattedTimes : [{ schd_time: "時間未定", room_id: "地點未定" }]
-        };
+            const formattedTimes = times.map(t => ({
+                schd_time: t.schd_time ? String(t.schd_time).trim() : "時間未定",
+                room_id: t.room_id ? String(t.room_id).trim() : "地點未定"
+            }));
 
-        finalCourses.push(finalCourse);
-        count++;
-        if (count % 100 === 0) console.log(`Fetched times for ${count}/${uniqueCourses.size} courses`);
+            return {
+                cos_id: course.cos_id,
+                cos_class: course.cos_class,
+                cos_cname: course.cos_cname,
+                cos_ename: course.cos_ename,
+                cos_name: course.cos_name || course.cos_cname,
+                teacher_name: course.teacher_name ? String(course.teacher_name).trim() : "教師未定",
+                credit: course.credit,
+                cos_type_name: course.cos_type_name,
+                dept_no: course.dept_no,
+                dept_name_s: course.dept_name_s,
+                degree: course.degree,
+                times: formattedTimes.length > 0 ? formattedTimes : [{ schd_time: "時間未定", room_id: "地點未定" }]
+            };
+        } catch (e) {
+            console.error(`Error processing time for ${course.cos_id}_${course.cos_class}:`, e.message);
+            return {
+                ...course,
+                cos_name: course.cos_name || course.cos_cname,
+                teacher_name: course.teacher_name ? String(course.teacher_name).trim() : "教師未定",
+                times: [{ schd_time: "時間未定", room_id: "地點未定" }]
+            };
+        } finally {
+            completed++;
+            if (completed % 200 === 0 || completed === courseList.length) {
+                console.log(`Progress: ${completed}/${courseList.length} courses processed...`);
+            }
+        }
+    }
+
+    // Run in parallel batches
+    for (let i = 0; i < courseList.length; i += CONCURRENCY) {
+        const batch = courseList.slice(i, i + CONCURRENCY);
+        const results = await Promise.all(batch.map(processCourse));
+        finalCourses.push(...results);
+        await delay(50);
     }
 
     const outFile = path.join(outDir, 'courses_115_1.json');
     fs.writeFileSync(outFile, JSON.stringify(finalCourses, null, 2), 'utf-8');
     
     const stats = fs.statSync(outFile);
-    console.log(`\n--- SUMMARY ---`);
-    console.log(`Departments processed: ${depts.length}`);
-    console.log(`Unique courses found: ${finalCourses.length}`);
+    console.log(`\n=== CRAWL COMPLETE ===`);
+    console.log(`Total departments processed: ${depts.length}`);
+    console.log(`Total unique courses saved: ${finalCourses.length}`);
     console.log(`File size: ${(stats.size / 1024).toFixed(2)} KB`);
-    console.log(`Sample courses:`);
-    console.log(JSON.stringify(finalCourses.slice(0, 3), null, 2));
+
+    // Verify 906
+    const dept906 = finalCourses.filter(c => c.dept_no === '906');
+    const deg1 = dept906.filter(c => c.degree === '1').length;
+    const deg2 = dept906.filter(c => c.degree === '2').length;
+    console.log(`\nVerification 906 (國際語言文化中心): Total=${dept906.length} (1年級=${deg1}, 2年級=${deg2})`);
 }
 
 main().catch(console.error);
