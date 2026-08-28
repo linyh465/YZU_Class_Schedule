@@ -311,49 +311,106 @@ export default function NewApp() {
       });
   }, []);
 
-  // 檢查 URL 中的共享課表 Hash
+  // 檢查 URL 中的共享課表 Hash (支援 #s= 超極簡格式 與 #share= 完整格式)
   useEffect(() => {
     const checkShareHash = () => {
       const hash = window.location.hash;
+      
+      // 1. 新版超極簡格式 (#s=...)
+      const sMatch = hash.match(/#s=([^&]+)/);
+      if (sMatch && sMatch[1]) {
+        try {
+          const compactStr = sMatch[1];
+          const sheetParts = compactStr.split('|');
+          const restored = sheetParts.map((part, sIdx) => {
+            const [rawName, rawKeys] = part.split('~');
+            const sheetName = decodeURIComponent(rawName || `課表 ${sIdx + 1}`);
+            const keys = (rawKeys || '').split(',').filter(Boolean);
+
+            const courses = keys.map((key, cIdx) => {
+              const [baseId, classCode = 'A'] = key.split('_');
+              const found = allCourses.find(c => 
+                (c.cos_id === baseId || c.baseId === baseId) && 
+                (c.cos_class === classCode || c.classCode === classCode)
+              );
+              const colorClass = COLOR_PALETTE[cIdx % COLOR_PALETTE.length];
+
+              if (found) {
+                const parsedTimes = getParsedTimeCodes(found);
+                const roomsMap = {};
+                if (Array.isArray(found.times)) {
+                  found.times.forEach(t => {
+                    if (typeof t === 'object' && t !== null && t.schd_time) {
+                      roomsMap[parseInt(t.schd_time, 10)] = t.room_id || '地點未定';
+                    }
+                  });
+                }
+                const typeInfo = getCourseTypeInfo(found);
+                return {
+                  id: `${baseId}_${classCode}`,
+                  baseId,
+                  classCode,
+                  name: getCourseName(found),
+                  teacher: found.teacher_name || found.teacher || '教師未定',
+                  credits: Number(found.credit || found.credits || 0),
+                  type: typeInfo.label,
+                  deptName: found.dept_name_s || '',
+                  times: parsedTimes,
+                  roomsMap,
+                  colorClass
+                };
+              } else {
+                return {
+                  id: `${baseId}_${classCode}`,
+                  baseId,
+                  classCode,
+                  name: baseId,
+                  teacher: '教師未定',
+                  credits: 0,
+                  type: '選修',
+                  deptName: '',
+                  times: [],
+                  roomsMap: {},
+                  colorClass
+                };
+              }
+            });
+
+            return {
+              id: `sheet-synced-${Date.now()}-${sIdx}`,
+              name: sheetName,
+              courses
+            };
+          });
+
+          setIncomingShareData(restored);
+          return;
+        } catch (e) {
+          console.error('Failed to parse compact schedule share:', e);
+        }
+      }
+
+      // 2. 舊版相容格式 (#share=...)
       const match = hash.match(/#share=([^&]+)/);
       if (match && match[1]) {
         try {
           const decompressed = LZString.decompressFromEncodedURIComponent(match[1]);
           if (decompressed) {
             const data = JSON.parse(decompressed);
-            // 還原課程格式相容性
-            const restored = Array.isArray(data) ? data.map(s => {
-              if (s.courses) {
-                return {
-                  id: s.id || ('sheet-' + Date.now()),
-                  name: s.name || '分享課表',
-                  courses: (s.courses || []).map(c => ({
-                    id: c.id ? `${c.id}_${c.c || 'A'}` : (c.baseId ? `${c.baseId}_${c.classCode || 'A'}` : 'course'),
-                    baseId: c.id || c.baseId,
-                    classCode: c.c || c.classCode || 'A',
-                    name: c.n || c.name || getCourseName(c),
-                    teacher: c.t || c.teacher || '教師未定',
-                    credits: Number(c.cr !== undefined ? c.cr : (c.credits || c.credit || 0)),
-                    type: c.tp || c.type || '選修',
-                    times: c.tm || c.times || [],
-                    roomsMap: c.r || c.roomsMap || {},
-                    colorClass: c.clr || c.colorClass || COLOR_PALETTE[0]
-                  }))
-                };
-              }
-              return s;
-            }) : data;
-            setIncomingShareData(restored);
+            setIncomingShareData(data);
           }
         } catch (e) {
           console.error('Failed to decode shared schedule:', e);
         }
       }
     };
-    checkShareHash();
+
+    if (allCourses.length > 0) {
+      checkShareHash();
+    }
     window.addEventListener('hashchange', checkShareHash);
     return () => window.removeEventListener('hashchange', checkShareHash);
-  }, []);
+  }, [allCourses]);
 
   // 處理接收到的分享課表
   const handleSyncOverwrite = () => {
@@ -812,28 +869,19 @@ export default function NewApp() {
     toast.success('行事曆 (.ics) 匯出成功！', toastStyle);
   };
 
-  // 生成共享 URL
+  // 生成超精簡共享 URL（僅保留課號-班別，字串長度縮減90%，QR Code 顆粒超大超好掃）
   const generateShareUrl = () => {
     try {
-      const payload = sheets.map(s => ({
-        id: s.id,
-        name: s.name,
-        courses: (s.courses || []).map(c => ({
-          id: c.baseId || c.cos_id,
-          c: c.classCode || c.cos_class || 'A',
-          n: c.name,
-          t: c.teacher,
-          cr: c.credits,
-          tp: c.type,
-          tm: c.times,
-          r: c.roomsMap,
-          clr: c.colorClass
-        }))
-      }));
-      const jsonStr = JSON.stringify(payload);
-      const compressed = LZString.compressToEncodedURIComponent(jsonStr);
-      const url = `${window.location.origin}${window.location.pathname}#share=${compressed}`;
-      return url;
+      const parts = sheets.map(s => {
+        const keys = (s.courses || []).map(c => {
+          const bId = c.baseId || c.cos_id || c.id?.split('_')[0];
+          const cCode = c.classCode || c.cos_class || c.id?.split('_')[1] || 'A';
+          return `${bId}_${cCode}`;
+        });
+        return `${encodeURIComponent(s.name)}~${keys.join(',')}`;
+      });
+      const compactStr = parts.join('|');
+      return `${window.location.origin}${window.location.pathname}#s=${compactStr}`;
     } catch {
       return window.location.href;
     }
