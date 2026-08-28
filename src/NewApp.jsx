@@ -1154,19 +1154,19 @@ export default function NewApp() {
 
                             {/* 衝堂驚嘆號標示（游標懸停顯示詳細資訊） */}
                             {hasConflict && (
-                              <div className="group/alert relative inline-block shrink-0">
-                                <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center">
+                              <div className="group/alert inline-block shrink-0">
+                                <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center" title="衝堂警示">
                                   <AlertCircle size={16} />
                                 </span>
                                 
-                                {/* 懸停彈窗：靠右對齊朝左展開，完全不超出側邊欄邊界 */}
-                                <div className="absolute right-0 bottom-full mb-1.5 hidden group-hover/alert:block w-60 max-w-[240px] p-2.5 bg-[#3A352F] text-white text-xs rounded-lg shadow-xl z-50 pointer-events-none animate-in fade-in">
+                                {/* 懸停彈窗：依卡片寬度自適應展開 (left-2 right-2)，保證絕對不超出左側或右側邊界 */}
+                                <div className="absolute left-2 right-2 bottom-full mb-1.5 hidden group-hover/alert:block p-3 bg-[#3A352F] text-white text-xs rounded-xl shadow-2xl z-50 pointer-events-none animate-in fade-in">
                                   <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
-                                    <AlertTriangle size={13} /> 衝堂警示：
+                                    <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示：
                                   </div>
-                                  <div className="leading-snug">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
-                                  <div className="text-[10px] text-[#D9CFC1] mt-1.5 pt-1 border-t border-white/10">
-                                    {allowConflict ? '✓ 已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟允許衝堂或調整時段'}
+                                  <div className="leading-snug text-white font-medium">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                                  <div className="text-[11px] text-[#D9CFC1] mt-1.5 pt-1.5 border-t border-white/10">
+                                    {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
                                   </div>
                                 </div>
                               </div>
