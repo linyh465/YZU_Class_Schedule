@@ -1,0 +1,101 @@
+import React, { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import { X, Copy, Check, QrCode, Smartphone } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export default function QRCodeModal({ shareUrl, onClose, scheduleName, courseCount, totalCredits }) {
+  const canvasRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (canvasRef.current && shareUrl) {
+      QRCode.toCanvas(canvasRef.current, shareUrl, {
+        width: 240,
+        margin: 2,
+        color: {
+          dark: '#3A352F',
+          light: '#FFFFFF'
+        },
+        errorCorrectionLevel: 'M'
+      }, (error) => {
+        if (error) console.error('QR code generation error:', error);
+      });
+    }
+  }, [shareUrl]);
+
+  const copyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      toast.success('已複製課表分享連結！', {
+        style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' }
+      });
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      toast.error('複製失敗，請手動複製連結');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      <div 
+        className="absolute inset-0 bg-[#3A352F]/60 backdrop-blur-sm animate-in fade-in duration-300"
+        onClick={onClose}
+      />
+      
+      <div className="relative bg-[#FAF8F5] rounded-2xl shadow-2xl border border-[#D9CFC1] p-6 md:p-8 w-full max-w-md animate-in fade-in zoom-in-95 duration-300 text-[#3A352F] z-10 flex flex-col items-center">
+        
+        <button 
+          onClick={onClose}
+          className="absolute top-4 right-4 text-[#A89F91] hover:text-[#3A352F] transition-colors p-1.5 rounded-full hover:bg-black/5"
+        >
+          <X size={20} />
+        </button>
+
+        <div className="flex items-center gap-2 mb-1">
+          <div className="p-2 bg-[#8B7B6B] text-white rounded-lg shadow-sm">
+            <QrCode size={22} />
+          </div>
+          <h3 className="text-xl font-bold text-[#3A352F]">分享課表 QR Code</h3>
+        </div>
+
+        <p className="text-xs md:text-sm text-[#7A7268] text-center mb-4">
+          使用其他手機或裝置相機掃描，即可同步您的課表
+        </p>
+
+        {/* 課表資訊簡卡 */}
+        <div className="w-full bg-white border border-[#EAE3D9] rounded-xl p-3 mb-4 flex justify-between items-center text-xs md:text-sm">
+          <div>
+            <span className="text-[#A89F91] block text-[11px]">分享課表</span>
+            <strong className="text-[#3A352F] font-bold">{scheduleName}</strong>
+          </div>
+          <div className="text-right">
+            <span className="text-[#A89F91] block text-[11px]">課程與學分</span>
+            <strong className="text-[#8B7B6B]">{courseCount} 門課 · {totalCredits} 學分</strong>
+          </div>
+        </div>
+
+        {/* QR Code Canvas */}
+        <div className="bg-white p-3.5 rounded-2xl shadow-inner border border-[#EAE3D9] mb-4 flex items-center justify-center">
+          <canvas ref={canvasRef} className="rounded-lg max-w-full" />
+        </div>
+
+        {/* 提示步驟 */}
+        <div className="w-full bg-[#F2ECE4]/60 border border-[#EAE3D9] rounded-xl p-3 mb-4 text-xs text-[#5C5346] flex items-start gap-2">
+          <Smartphone size={18} className="text-[#8B7B6B] shrink-0 mt-0.5" />
+          <span>另一台裝置開啟後，系統會提示您選擇<strong>【覆蓋現有課表】</strong>或<strong>【新增為新工作表】</strong>。</span>
+        </div>
+
+        {/* 複製連結按鈕 */}
+        <button 
+          onClick={copyToClipboard}
+          className="w-full py-2.5 px-4 bg-[#8B7B6B] hover:bg-[#736354] text-white rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+        >
+          {copied ? <Check size={18} /> : <Copy size={18} />}
+          {copied ? '連結已複製到剪貼簿！' : '複製分享連結 (URL)'}
+        </button>
+
+      </div>
+    </div>
+  );
+}
