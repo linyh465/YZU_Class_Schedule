@@ -3300,6 +3300,33 @@
     ]
   },
   {
+    "cos_id": "CS213",
+    "cos_class": "A",
+    "cos_cname": "CS213,A,1 電子電路實驗",
+    "cos_ename": "CS213,A,1 Electronic Circuits Lab.",
+    "cos_name": "Electronic Circuits Lab.",
+    "teacher_name": "林明義",
+    "credit": 1,
+    "cos_type_name": "Required course",
+    "dept_no": "304",
+    "dept_name_s": "304 資工系",
+    "degree": "4",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "1008"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "1008"
+      },
+      {
+        "schd_time": "408",
+        "room_id": "1008"
+      }
+    ]
+  },
+  {
     "cos_id": "CS317",
     "cos_class": "A",
     "cos_cname": "CS317,A,3 ３Ｄ動畫程式設計",
@@ -7881,8 +7908,16 @@
     "degree": "1",
     "times": [
       {
-        "schd_time": "時間未定",
-        "room_id": "地點未定"
+        "schd_time": "408",
+        "room_id": "70105"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "70105"
+      },
+      {
+        "schd_time": "410",
+        "room_id": "70105"
       }
     ]
   },
@@ -36572,6 +36607,2030 @@
       {
         "schd_time": "504",
         "room_id": "1213"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL136",
+    "cos_class": "A",
+    "cos_cname": "EL136,A,2 日語（一）",
+    "cos_ename": "EL136,A,2 Japanese(I)",
+    "cos_name": "Japanese(I)",
+    "teacher_name": "余秋菊",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "2104"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "2104"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL136",
+    "cos_class": "B",
+    "cos_cname": "EL136,B,2 日語（一）",
+    "cos_ename": "EL136,B,2 Japanese(I)",
+    "cos_name": "Japanese(I)",
+    "teacher_name": "張恆如",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "1213"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "1213"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL136",
+    "cos_class": "E",
+    "cos_cname": "EL136,E,2 日語（一）",
+    "cos_ename": "EL136,E,2 Japanese(I)",
+    "cos_name": "Japanese(I)",
+    "teacher_name": "吳淑圓",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "301",
+        "room_id": "1113"
+      },
+      {
+        "schd_time": "302",
+        "room_id": "1113"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL136",
+    "cos_class": "F",
+    "cos_cname": "EL136,F,2 日語（一）",
+    "cos_ename": "EL136,F,2 Japanese(I)",
+    "cos_name": "Japanese(I)",
+    "teacher_name": "吳淑圓",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "303",
+        "room_id": "1113"
+      },
+      {
+        "schd_time": "304",
+        "room_id": "1113"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL136",
+    "cos_class": "I",
+    "cos_cname": "EL136,I,2 日語（一）",
+    "cos_ename": "EL136,I,2 Japanese(I)",
+    "cos_name": "Japanese(I)",
+    "teacher_name": "陳宗元",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "307",
+        "room_id": "1111"
+      },
+      {
+        "schd_time": "308",
+        "room_id": "1111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL138",
+    "cos_class": "E",
+    "cos_cname": "EL138,E,2 日語（三）",
+    "cos_ename": "EL138,E,2 Japanese(III)",
+    "cos_name": "Japanese(III)",
+    "teacher_name": "余秋菊",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "2104"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "2104"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL138",
+    "cos_class": "F",
+    "cos_cname": "EL138,F,2 日語（三）",
+    "cos_ename": "EL138,F,2 Japanese(III)",
+    "cos_name": "Japanese(III)",
+    "teacher_name": "張恆如",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "1213"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "1213"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL138",
+    "cos_class": "G",
+    "cos_cname": "EL138,G,2 日語（三）",
+    "cos_ename": "EL138,G,2 Japanese(III)",
+    "cos_name": "Japanese(III)",
+    "teacher_name": "張暖彗",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "70109"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "70109"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL138",
+    "cos_class": "J",
+    "cos_cname": "EL138,J,2 日語（三）",
+    "cos_ename": "EL138,J,2 Japanese(III)",
+    "cos_name": "Japanese(III)",
+    "teacher_name": "陳宗元",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "309",
+        "room_id": "1111"
+      },
+      {
+        "schd_time": "310",
+        "room_id": "1111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL161",
+    "cos_class": "C",
+    "cos_cname": "EL161,C,2 日語（五）",
+    "cos_ename": "EL161,C,2 Japanese(V)",
+    "cos_name": "Japanese(V)",
+    "teacher_name": "張暖彗",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "70109"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "70109"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL218",
+    "cos_class": "A",
+    "cos_cname": "EL218,A,2 俄文（一）",
+    "cos_ename": "EL218,A,2 Russian(I)",
+    "cos_name": "Russian(I)",
+    "teacher_name": "龔育緯",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "309",
+        "room_id": "1113"
+      },
+      {
+        "schd_time": "310",
+        "room_id": "1113"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "B",
+    "cos_cname": "EL220,B,2 影片中學英語",
+    "cos_ename": "EL220,B,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "劉加裕",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "3209"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "3209"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "C",
+    "cos_cname": "EL220,C,2 影片中學英語",
+    "cos_ename": "EL220,C,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "文天瑞(WALTER TREY DOMINIC HAIRSTON)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "3207"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "3207"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "D",
+    "cos_cname": "EL220,D,2 影片中學英語",
+    "cos_ename": "EL220,D,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "臧翎",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "3104"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "3104"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "E",
+    "cos_cname": "EL220,E,2 影片中學英語",
+    "cos_ename": "EL220,E,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "朱宇聲",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "F",
+    "cos_cname": "EL220,F,2 影片中學英語",
+    "cos_ename": "EL220,F,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "劉加裕",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "3209"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "3209"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "G",
+    "cos_cname": "EL220,G,2 影片中學英語",
+    "cos_ename": "EL220,G,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "文天瑞(WALTER TREY DOMINIC HAIRSTON)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "3207"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "3207"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL220",
+    "cos_class": "H",
+    "cos_cname": "EL220,H,2 影片中學英語",
+    "cos_ename": "EL220,H,2 Learning English Through Films",
+    "cos_name": "Learning English Through Films",
+    "teacher_name": "臧翎",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "3104"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "3104"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL221",
+    "cos_class": "C",
+    "cos_cname": "EL221,C,2 英語文學與閱讀",
+    "cos_ename": "EL221,C,2 English Through Literature & Reading",
+    "cos_name": "English Through Literature & Reading",
+    "teacher_name": "劉季音",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "1211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL221",
+    "cos_class": "G",
+    "cos_cname": "EL221,G,2 英語文學與閱讀",
+    "cos_ename": "EL221,G,2 English Through Literature & Reading",
+    "cos_name": "English Through Literature & Reading",
+    "teacher_name": "劉季音",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "1211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL222",
+    "cos_class": "D1",
+    "cos_cname": "EL222,D1,2 實用科技英文",
+    "cos_ename": "EL222,D1,2 English for Engineering & Technology",
+    "cos_name": "English for Engineering & Technology",
+    "teacher_name": "歐怡君",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "1213"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "1213"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL222",
+    "cos_class": "D2",
+    "cos_cname": "EL222,D2,2 實用科技英文",
+    "cos_ename": "EL222,D2,2 English for Engineering & Technology",
+    "cos_name": "English for Engineering & Technology",
+    "teacher_name": "曾慶宇",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "1211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL222",
+    "cos_class": "H1",
+    "cos_cname": "EL222,H1,2 實用科技英文",
+    "cos_ename": "EL222,H1,2 English for Engineering & Technology",
+    "cos_name": "English for Engineering & Technology",
+    "teacher_name": "曾慶宇",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "1211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL223",
+    "cos_class": "B",
+    "cos_cname": "EL223,B,2 媒體與新聞英文",
+    "cos_ename": "EL223,B,2 Media & News English",
+    "cos_name": "Media & News English",
+    "teacher_name": "師德霖(Sterling Thomas Swallow)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "3214"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "3214"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL223",
+    "cos_class": "C",
+    "cos_cname": "EL223,C,2 媒體與新聞英文",
+    "cos_ename": "EL223,C,2 Media & News English",
+    "cos_name": "Media & News English",
+    "teacher_name": "安琪拉(MARIA ANGELA BAUTISTA DIAZ)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL223",
+    "cos_class": "F",
+    "cos_cname": "EL223,F,2 媒體與新聞英文",
+    "cos_ename": "EL223,F,2 Media & News English",
+    "cos_name": "Media & News English",
+    "teacher_name": "饒慧琳",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "3105"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "3105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL223",
+    "cos_class": "G",
+    "cos_cname": "EL223,G,2 媒體與新聞英文",
+    "cos_ename": "EL223,G,2 Media & News English",
+    "cos_name": "Media & News English",
+    "teacher_name": "安琪拉(MARIA ANGELA BAUTISTA DIAZ)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL224",
+    "cos_class": "D",
+    "cos_cname": "EL224,D,2 環球英語",
+    "cos_ename": "EL224,D,2 English Around the World",
+    "cos_name": "English Around the World",
+    "teacher_name": "楊明憲",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL224",
+    "cos_class": "E",
+    "cos_cname": "EL224,E,2 環球英語",
+    "cos_ename": "EL224,E,2 English Around the World",
+    "cos_name": "English Around the World",
+    "teacher_name": "黃玉心",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL224",
+    "cos_class": "H",
+    "cos_cname": "EL224,H,2 環球英語",
+    "cos_ename": "EL224,H,2 English Around the World",
+    "cos_name": "English Around the World",
+    "teacher_name": "楊明憲",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL225",
+    "cos_class": "A",
+    "cos_cname": "EL225,A,2 商業英語",
+    "cos_ename": "EL225,A,2 Business English",
+    "cos_name": "Business English",
+    "teacher_name": "黃玉心",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL225",
+    "cos_class": "C",
+    "cos_cname": "EL225,C,2 商業英語",
+    "cos_ename": "EL225,C,2 Business English",
+    "cos_name": "Business English",
+    "teacher_name": "袁怡雯",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "3107"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "3107"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL225",
+    "cos_class": "D",
+    "cos_cname": "EL225,D,2 商業英語",
+    "cos_ename": "EL225,D,2 Business English",
+    "cos_name": "Business English",
+    "teacher_name": "許瑞玟",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "2425"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "2425"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL225",
+    "cos_class": "G",
+    "cos_cname": "EL225,G,2 商業英語",
+    "cos_ename": "EL225,G,2 Business English",
+    "cos_name": "Business English",
+    "teacher_name": "袁怡雯",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "3107"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "3107"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL225",
+    "cos_class": "H",
+    "cos_cname": "EL225,H,2 商業英語",
+    "cos_ename": "EL225,H,2 Business English",
+    "cos_name": "Business English",
+    "teacher_name": "許瑞玟",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "2425"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "2425"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL226",
+    "cos_class": "A",
+    "cos_cname": "EL226,A,2 網路學英語",
+    "cos_ename": "EL226,A,2 Learning English Through the Internet",
+    "cos_name": "Learning English Through the Internet",
+    "teacher_name": "龐美華",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "3214"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "3214"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL226",
+    "cos_class": "C",
+    "cos_cname": "EL226,C,2 網路學英語",
+    "cos_ename": "EL226,C,2 Learning English Through the Internet",
+    "cos_name": "Learning English Through the Internet",
+    "teacher_name": "謝欣芳",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL226",
+    "cos_class": "H",
+    "cos_cname": "EL226,H,2 網路學英語",
+    "cos_ename": "EL226,H,2 Learning English Through the Internet",
+    "cos_name": "Learning English Through the Internet",
+    "teacher_name": "朱宇聲",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL227",
+    "cos_class": "D",
+    "cos_cname": "EL227,D,2 實用英文寫作",
+    "cos_ename": "EL227,D,2 Practical English Writing",
+    "cos_name": "Practical English Writing",
+    "teacher_name": "黃雅玲",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "A",
+    "cos_cname": "EL228,A,2 口語英文溝通",
+    "cos_ename": "EL228,A,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "陳淑琦",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "B",
+    "cos_cname": "EL228,B,2 口語英文溝通",
+    "cos_ename": "EL228,B,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "饒慧琳",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "3105"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "3105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "C",
+    "cos_cname": "EL228,C,2 口語英文溝通",
+    "cos_ename": "EL228,C,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "葉凱湞",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "2112"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "2112"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "D",
+    "cos_cname": "EL228,D,2 口語英文溝通",
+    "cos_ename": "EL228,D,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "文天瑞(WALTER TREY DOMINIC HAIRSTON)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "3207"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "3207"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "F",
+    "cos_cname": "EL228,F,2 口語英文溝通",
+    "cos_ename": "EL228,F,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "湯瑪斯(Thomas Richard Thorne)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "2103"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "2103"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "G",
+    "cos_cname": "EL228,G,2 口語英文溝通",
+    "cos_ename": "EL228,G,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "葉凱湞",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "2112"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "2112"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "H",
+    "cos_cname": "EL228,H,2 口語英文溝通",
+    "cos_ename": "EL228,H,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "文天瑞(WALTER TREY DOMINIC HAIRSTON)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "3207"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "3207"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "I1",
+    "cos_cname": "EL228,I1,2 口語英文溝通",
+    "cos_ename": "EL228,I1,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "沈俞君",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "301",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "302",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "I2",
+    "cos_cname": "EL228,I2,2 口語英文溝通",
+    "cos_ename": "EL228,I2,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "安琪拉(MARIA ANGELA BAUTISTA DIAZ)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "301",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "302",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "J1",
+    "cos_cname": "EL228,J1,2 口語英文溝通",
+    "cos_ename": "EL228,J1,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "師德霖(Sterling Thomas Swallow)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "303",
+        "room_id": "3214"
+      },
+      {
+        "schd_time": "304",
+        "room_id": "3214"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL228",
+    "cos_class": "J2",
+    "cos_cname": "EL228,J2,2 口語英文溝通",
+    "cos_ename": "EL228,J2,2 Oral English Communication",
+    "cos_name": "Oral English Communication",
+    "teacher_name": "安琪拉(MARIA ANGELA BAUTISTA DIAZ)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "303",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "304",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL229",
+    "cos_class": "C1",
+    "cos_cname": "EL229,C1,2 學術英文寫作",
+    "cos_ename": "EL229,C1,2 English Academic Writing",
+    "cos_name": "English Academic Writing",
+    "teacher_name": "斯婁福(Rolf Zapparoli-Manzoni)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "3209"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "3209"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL229",
+    "cos_class": "G1",
+    "cos_cname": "EL229,G1,2 學術英文寫作",
+    "cos_ename": "EL229,G1,2 English Academic Writing",
+    "cos_name": "English Academic Writing",
+    "teacher_name": "斯婁福(Rolf Zapparoli-Manzoni)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "3209"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "3209"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL232",
+    "cos_class": "B",
+    "cos_cname": "EL232,B,2 IELTS 應試加強班",
+    "cos_ename": "EL232,B,2 IELTS Test Preparation",
+    "cos_name": "IELTS Test Preparation",
+    "teacher_name": "湯瑪斯(Thomas Richard Thorne)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "2103"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "2103"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL233",
+    "cos_class": "D",
+    "cos_cname": "EL233,D,2 英語演說技巧",
+    "cos_ename": "EL233,D,2 English Public Speaking",
+    "cos_name": "English Public Speaking",
+    "teacher_name": "湯瑪斯(Thomas Richard Thorne)",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "2103"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "2103"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL235",
+    "cos_class": "B",
+    "cos_cname": "EL235,B,2 英中基礎翻譯",
+    "cos_ename": "EL235,B,2 Introductory English-Chinese Translation",
+    "cos_name": "Introductory English-Chinese Translation",
+    "teacher_name": "彭怡婷",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "60212"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "60212"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL235",
+    "cos_class": "C",
+    "cos_cname": "EL235,C,2 英中基礎翻譯",
+    "cos_ename": "EL235,C,2 Introductory English-Chinese Translation",
+    "cos_name": "Introductory English-Chinese Translation",
+    "teacher_name": "高千文",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "60211"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "60211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL235",
+    "cos_class": "D",
+    "cos_cname": "EL235,D,2 英中基礎翻譯",
+    "cos_ename": "EL235,D,2 Introductory English-Chinese Translation",
+    "cos_name": "Introductory English-Chinese Translation",
+    "teacher_name": "溫璧錞",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "2105"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "2105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL235",
+    "cos_class": "F",
+    "cos_cname": "EL235,F,2 英中基礎翻譯",
+    "cos_ename": "EL235,F,2 Introductory English-Chinese Translation",
+    "cos_name": "Introductory English-Chinese Translation",
+    "teacher_name": "彭怡婷",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "60212"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "60212"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL238",
+    "cos_class": "G",
+    "cos_cname": "EL238,G,2 觀光英語",
+    "cos_ename": "EL238,G,2 English for Tourism",
+    "cos_name": "English for Tourism",
+    "teacher_name": "呂家茵",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "60212"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "60212"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL238",
+    "cos_class": "H",
+    "cos_cname": "EL238,H,2 觀光英語",
+    "cos_ename": "EL238,H,2 English for Tourism",
+    "cos_name": "English for Tourism",
+    "teacher_name": "歐怡君",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "1213"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "1213"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "A",
+    "cos_cname": "EL260,A,2 應試加強班",
+    "cos_ename": "EL260,A,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "梁立芳",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "1113"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "1113"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "B",
+    "cos_cname": "EL260,B,2 應試加強班",
+    "cos_ename": "EL260,B,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "倪樹金",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "70112"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "70112"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "C",
+    "cos_cname": "EL260,C,2 應試加強班",
+    "cos_ename": "EL260,C,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "歐陽雍",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "C1",
+    "cos_cname": "EL260,C1,2 應試加強班",
+    "cos_ename": "EL260,C1,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "呂家茵",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "60212"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "60212"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "D",
+    "cos_cname": "EL260,D,2 應試加強班",
+    "cos_ename": "EL260,D,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "賴美智",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "E",
+    "cos_cname": "EL260,E,2 應試加強班",
+    "cos_ename": "EL260,E,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "龐美華",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "3214"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "3214"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "F",
+    "cos_cname": "EL260,F,2 應試加強班",
+    "cos_ename": "EL260,F,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "倪樹金",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "208",
+        "room_id": "70112"
+      },
+      {
+        "schd_time": "209",
+        "room_id": "70112"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "G",
+    "cos_cname": "EL260,G,2 應試加強班",
+    "cos_ename": "EL260,G,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "謝欣芳",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "H",
+    "cos_cname": "EL260,H,2 應試加強班",
+    "cos_ename": "EL260,H,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "溫璧錞",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "2105"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "2105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL260",
+    "cos_class": "H1",
+    "cos_cname": "EL260,H1,2 應試加強班",
+    "cos_ename": "EL260,H1,2 English Testing",
+    "cos_name": "English Testing",
+    "teacher_name": "賴美智",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "1202"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "1202"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL261",
+    "cos_class": "G",
+    "cos_cname": "EL261,G,2 進階應試加強班",
+    "cos_ename": "EL261,G,2 Advanced English Testing",
+    "cos_name": "Advanced English Testing",
+    "teacher_name": "歐陽雍",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "70111"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "70111"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL281",
+    "cos_class": "A",
+    "cos_cname": "EL281,A,2 越南語（一）",
+    "cos_ename": "EL281,A,2 Vietnamese (I)",
+    "cos_name": "Vietnamese (I)",
+    "teacher_name": "王明翠(THUY VUONG)",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "70110"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "70110"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL282",
+    "cos_class": "A",
+    "cos_cname": "EL282,A,2 越南語（二）",
+    "cos_ename": "EL282,A,2 Vietnamese (II)",
+    "cos_name": "Vietnamese (II)",
+    "teacher_name": "王明翠(THUY VUONG)",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "70110"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "70110"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL303",
+    "cos_class": "A1",
+    "cos_cname": "EL303,A1,2 德語（一）",
+    "cos_ename": "EL303,A1,2 German(I)",
+    "cos_name": "German(I)",
+    "teacher_name": "趙文萱",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "206",
+        "room_id": "2105"
+      },
+      {
+        "schd_time": "207",
+        "room_id": "2105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL305",
+    "cos_class": "A1",
+    "cos_cname": "EL305,A1,2 德語（三）",
+    "cos_ename": "EL305,A1,2 German(III)",
+    "cos_name": "German(III)",
+    "teacher_name": "趙文萱",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "203",
+        "room_id": "2105"
+      },
+      {
+        "schd_time": "204",
+        "room_id": "2105"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL311",
+    "cos_class": "A",
+    "cos_cname": "EL311,A,2 法語（一）",
+    "cos_ename": "EL311,A,2 French(I)",
+    "cos_name": "French(I)",
+    "teacher_name": "游雪琴",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "2103"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "2103"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL313",
+    "cos_class": "A",
+    "cos_cname": "EL313,A,2 法語（三）",
+    "cos_ename": "EL313,A,2 French(III)",
+    "cos_name": "French(III)",
+    "teacher_name": "游雪琴",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "2103"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "2103"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL321",
+    "cos_class": "A",
+    "cos_cname": "EL321,A,2 西班牙語（一）",
+    "cos_ename": "EL321,A,2 Spanish(I)",
+    "cos_name": "Spanish(I)",
+    "teacher_name": "凃松亞",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "107",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "108",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL321",
+    "cos_class": "B",
+    "cos_cname": "EL321,B,2 西班牙語（一）",
+    "cos_ename": "EL321,B,2 Spanish(I)",
+    "cos_name": "Spanish(I)",
+    "teacher_name": "龔育緯",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "307",
+        "room_id": "1113"
+      },
+      {
+        "schd_time": "308",
+        "room_id": "1113"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL331",
+    "cos_class": "A",
+    "cos_cname": "EL331,A,2 西班牙語（三）",
+    "cos_ename": "EL331,A,2 Spanish(III)",
+    "cos_name": "Spanish(III)",
+    "teacher_name": "凃松亞",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "109",
+        "room_id": "1204"
+      },
+      {
+        "schd_time": "110",
+        "room_id": "1204"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL343",
+    "cos_class": "A",
+    "cos_cname": "EL343,A,2 韓語（一）",
+    "cos_ename": "EL343,A,2 Korean(I)",
+    "cos_name": "Korean(I)",
+    "teacher_name": "許詩韻",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "108",
+        "room_id": "2101"
+      },
+      {
+        "schd_time": "109",
+        "room_id": "2101"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL343",
+    "cos_class": "B",
+    "cos_cname": "EL343,B,2 韓語（一）",
+    "cos_ename": "EL343,B,2 Korean(I)",
+    "cos_name": "Korean(I)",
+    "teacher_name": "崔美羅(Mira Choi)",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "1109"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "1109"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL343",
+    "cos_class": "C",
+    "cos_cname": "EL343,C,2 韓語（一）",
+    "cos_ename": "EL343,C,2 Korean(I)",
+    "cos_name": "Korean(I)",
+    "teacher_name": "崔美羅(Mira Choi)",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "508",
+        "room_id": "1109"
+      },
+      {
+        "schd_time": "509",
+        "room_id": "1109"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL345",
+    "cos_class": "A",
+    "cos_cname": "EL345,A,2 韓語（三）",
+    "cos_ename": "EL345,A,2 Korean(III)",
+    "cos_name": "Korean(III)",
+    "teacher_name": "許詩韻",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "106",
+        "room_id": "2101"
+      },
+      {
+        "schd_time": "107",
+        "room_id": "2101"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL363",
+    "cos_class": "C",
+    "cos_cname": "EL363,C,2 日語會話（一）",
+    "cos_ename": "EL363,C,2 Japanese Conversation(I)",
+    "cos_name": "Japanese Conversation(I)",
+    "teacher_name": "林益泓",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "2102"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "2102"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL364",
+    "cos_class": "G",
+    "cos_cname": "EL364,G,2 日語會話（二）",
+    "cos_ename": "EL364,G,2 Japanese Conversation (II)",
+    "cos_name": "Japanese Conversation (II)",
+    "teacher_name": "林益泓",
+    "credit": 2,
+    "cos_type_name": "Elective Course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "408",
+        "room_id": "2102"
+      },
+      {
+        "schd_time": "409",
+        "room_id": "2102"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL429",
+    "cos_class": "E",
+    "cos_cname": "EL429,E,2 英語口譯（一）",
+    "cos_ename": "EL429,E,2 English Oral Interpretation(I)",
+    "cos_name": "English Oral Interpretation(I)",
+    "teacher_name": "張中倩",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "503",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "504",
+        "room_id": "1211"
+      }
+    ]
+  },
+  {
+    "cos_id": "EL431",
+    "cos_class": "A",
+    "cos_cname": "EL431,A,2 英語筆譯（一）",
+    "cos_ename": "EL431,A,2 English Translation(I)",
+    "cos_name": "English Translation(I)",
+    "teacher_name": "張中倩",
+    "credit": 2,
+    "cos_type_name": "Required course",
+    "dept_no": "906",
+    "dept_name_s": "906 國際語言文化中心",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "501",
+        "room_id": "1211"
+      },
+      {
+        "schd_time": "502",
+        "room_id": "1211"
       }
     ]
   },
