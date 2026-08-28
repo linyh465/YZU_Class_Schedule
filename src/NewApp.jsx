@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  Search, FileText, AlertCircle, Trash2, Printer, Calendar, 
+  Search, FileText, AlertCircle, Trash2, Calendar, 
   Download, Upload, ExternalLink, X, Clock, MapPin, User, ChevronDown, 
   Image as ImageIcon, FileJson, Plus, Copy, Edit2, Check, QrCode, 
   Layers, AlertTriangle, Zap, ZapOff, Smartphone
@@ -952,7 +952,7 @@ export default function NewApp() {
         />
       )}
 
-      <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide font-sans">
+      <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide font-serif">
         
         {/* Header 頂部導覽 */}
         <header className="bg-[#FAF8F5] text-[#3A352F] px-3 md:px-4 py-2.5 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70] gap-2">
@@ -1055,14 +1055,6 @@ export default function NewApp() {
                 </div>
               )}
             </div>
-
-            {/* 列印按鈕 */}
-            <button 
-              onClick={() => window.print()} 
-              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 hidden sm:flex"
-            >
-              <Printer size={16} /> <span className="hidden md:inline">列印</span>
-            </button>
 
             {/* 清空按鈕 */}
             {mySchedule.length > 0 && (

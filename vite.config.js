@@ -1,14 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// New branch config: builds only new.html with /new/ base path
+// Builds both index.html (main branch) and new.html (new branch) under /YZU_Class_Schedule/
 export default defineConfig({
-  base: '/YZU_Class_Schedule/new/',
+  base: '/YZU_Class_Schedule/',
   plugins: [react()],
   build: {
-    rolldownOptions: {
+    rollupOptions: {
       input: {
-        main: import.meta.dirname + '/new.html',
+        main: import.meta.dirname + '/index.html',
+        new: import.meta.dirname + '/new.html',
       },
     },
   },
