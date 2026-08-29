@@ -129,7 +129,7 @@ export default function NoticeModal({ isOpen, onClose }) {
 
             {/* 元智 Portal 選課系統 */}
             <a
-              href="https://portal.yzu.edu.tw/"
+              href="https://portalx.yzu.edu.tw/"
               target="_blank"
               rel="noopener noreferrer"
               className="py-2.5 px-3 bg-[#FAF8F5] hover:bg-[#EAE3D9]/60 border border-[#D9CFC1] rounded-xl text-xs font-bold text-[#5C5346] hover:text-[#3A352F] flex items-center justify-center gap-1.5 transition-all shadow-xs group"
