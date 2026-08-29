@@ -1593,8 +1593,13 @@ export default function NewApp() {
                                     key={courseKey(course)}
                                     onClick={() => setActiveModalCourse(course)}
                                     style={style}
-                                    className={`${isConflictSlot ? '' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-200 cursor-pointer hover:scale-[1.02] hover:shadow-md z-10 rounded`}
+                                    className={`${isConflictSlot ? '' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer hover:scale-[1.03] hover:shadow-lg hover:z-30 rounded group/course relative overflow-visible`}
                                   >
+                                    {/* 懸浮時的動態「點我!」提示標籤 */}
+                                    <span className="absolute -top-2 -right-1 opacity-0 group-hover/course:opacity-100 scale-75 group-hover/course:scale-100 transition-all duration-200 bg-[#3A352F] text-[#FAF8F5] text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none flex items-center gap-0.5 animate-bounce z-40 border border-white/40">
+                                      點我! ✨
+                                    </span>
+
                                     {/* 衝堂角落警示 */}
                                     {isConflictSlot && (
                                       <span className="absolute top-0.5 right-0.5 text-[#C4820A] text-[9px] font-bold" title="此時段有衝堂">
@@ -1603,7 +1608,7 @@ export default function NewApp() {
                                     )}
 
                                     {/* 課名 */}
-                                    <span className="font-bold mb-0.5 truncate w-full text-center text-xs md:text-sm">
+                                    <span className="font-bold mb-0.5 truncate w-full text-center text-xs md:text-sm group-hover/course:text-[#8B7B6B] transition-colors">
                                       {getCourseName(course)}
                                     </span>
                                     
@@ -1639,9 +1644,13 @@ export default function NewApp() {
                       <div 
                         key={courseKey(course)}
                         onClick={() => setActiveModalCourse(course)}
-                        className={`px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} shadow-sm cursor-pointer transition-all hover:scale-[1.02]`}
+                        className={`group/unscheduled relative px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} shadow-sm cursor-pointer transition-all hover:scale-[1.03] hover:shadow-md`}
                       >
-                        <span className="font-semibold">{getCourseName(course)} ({course.teacher || '教師未定'})</span>
+                        {/* 懸浮時的動態「點我!」提示標籤 */}
+                        <span className="absolute -top-2 -right-1 opacity-0 group-hover/unscheduled:opacity-100 scale-75 group-hover/unscheduled:scale-100 transition-all duration-200 bg-[#3A352F] text-[#FAF8F5] text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none flex items-center gap-0.5 animate-bounce z-40 border border-white/40">
+                          點我! ✨
+                        </span>
+                        <span className="font-semibold group-hover/unscheduled:text-[#8B7B6B] transition-colors">{getCourseName(course)} ({course.teacher || '教師未定'})</span>
                         <button 
                           onClick={(e) => {
                             e.stopPropagation();
