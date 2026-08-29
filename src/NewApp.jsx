@@ -3,7 +3,7 @@ import {
   Search, FileText, AlertCircle, Trash2, Calendar, 
   Download, Upload, ExternalLink, X, Clock, MapPin, User, ChevronDown, 
   Image as ImageIcon, FileJson, Plus, Copy, Edit2, Check, QrCode, 
-  Layers, AlertTriangle, Zap, ZapOff, Smartphone
+  Layers, AlertTriangle, Zap, ZapOff, Smartphone, Info
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import html2canvas from 'html2canvas';
@@ -15,6 +15,7 @@ import IconLogo from './components/IconLogo';
 import QRCodeModal from './components/QRCodeModal';
 import SyncImportModal from './components/SyncImportModal';
 import NewExportTemplate from './components/NewExportTemplate';
+import NoticeModal from './components/NoticeModal';
 
 const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
 const STORAGE_OLD_KEY = 'yzu_new_schedule';
@@ -199,6 +200,7 @@ export default function NewApp() {
   const [activeModalCourse, setActiveModalCourse] = useState(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
+  const [showNoticeModal, setShowNoticeModal] = useState(true);
   const [incomingShareData, setIncomingShareData] = useState(null);
 
   // 允許衝堂開關
@@ -1051,6 +1053,12 @@ export default function NewApp() {
         style={{ display: 'none' }} 
       />
 
+      {/* 注意事項與系統聲明公告彈窗（每次進入預設開啟） */}
+      <NoticeModal 
+        isOpen={showNoticeModal} 
+        onClose={() => setShowNoticeModal(false)} 
+      />
+
       {/* 共享 QR Code 彈窗 */}
       {showQRModal && (
         <QRCodeModal 
@@ -1146,6 +1154,15 @@ export default function NewApp() {
               title="生成跨裝置同步 QR Code"
             >
               <QrCode size={16} /> <span className="hidden lg:inline">分享課表</span>
+            </button>
+
+            {/* 注意事項按鈕 */}
+            <button 
+              onClick={() => setShowNoticeModal(true)}
+              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+              title="查看注意事項與系統聲明"
+            >
+              <Info size={16} /> <span className="hidden sm:inline">注意事項</span>
             </button>
 
             {/* 時間表連結 */}
