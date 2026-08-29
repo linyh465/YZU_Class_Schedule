@@ -625,7 +625,6 @@ export default function NewApp() {
 
   // --- 匯出功能 ---
   const exportJSON = () => {
-    setShowExportMenu(false);
     if (hasCurrentConflicts) {
       toast.error(`課表上有衝堂之課程（${conflictCourseNames.join('、')}），禁止匯出資料！請先移出衝堂課程。`, { duration: 5000, ...toastStyle });
       return;
@@ -698,7 +697,6 @@ export default function NewApp() {
   };
 
   const exportPNG = async () => {
-    setShowExportMenu(false);
     if (!mySchedule.length) {
       toast.error('目前課表無任何課程可匯出圖片', toastStyle);
       return;
@@ -768,7 +766,6 @@ export default function NewApp() {
 
   // 匯出 PDF（支援完整大綱版與秒速精簡版）
   const exportPDF = async (includeSyllabi = true) => {
-    setShowExportMenu(false);
     if (!mySchedule.length) {
       toast.error('目前課表無任何課程可匯出 PDF', toastStyle);
       return;
@@ -898,7 +895,6 @@ export default function NewApp() {
 
   // 匯出行事曆 ICS
   const exportICS = () => {
-    setShowExportMenu(false);
     if (mySchedule.length === 0) {
       toast.error('目前課表無任何課程可匯出。', toastStyle);
       return;
