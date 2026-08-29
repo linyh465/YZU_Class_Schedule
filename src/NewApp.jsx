@@ -1248,11 +1248,11 @@ export default function NewApp() {
               )}
             </div>
 
-            {/* 清空按鈕 */}
+            {/* 桌面版清空按鈕 */}
             {mySchedule.length > 0 && (
               <button 
                 onClick={clearSchedule} 
-                className="flex items-center gap-1.5 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
+                className="hidden lg:flex items-center gap-1.5 bg-transparent border border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
                 title="清空目前課表"
               >
                 <Trash2 size={16} /> <span className="hidden md:inline">清空</span>
@@ -1346,20 +1346,34 @@ export default function NewApp() {
           </button>
         </div>
 
-        {/* 行動版頁籤切換 */}
-        <div className="lg:hidden flex border-b border-[#EAE3D9] bg-white shrink-0">
-          <button 
-            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'courses' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
-            onClick={() => setMobileTab('courses')}
-          >
-            待選課程 ({filteredCourses.length})
-          </button>
-          <button 
-            className={`flex-1 py-2.5 text-center text-sm font-bold transition-colors ${mobileTab === 'timetable' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
-            onClick={() => setMobileTab('timetable')}
-          >
-            {activeSheet.name} ({mySchedule.length})
-          </button>
+        {/* 行動版頁籤切換與清空按鈕 */}
+        <div className="lg:hidden flex items-center justify-between border-b border-[#EAE3D9] bg-white shrink-0 pr-2.5">
+          <div className="flex flex-1">
+            <button 
+              className={`flex-1 py-2.5 text-center text-xs sm:text-sm font-bold transition-colors ${mobileTab === 'courses' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+              onClick={() => setMobileTab('courses')}
+            >
+              待選課程 ({filteredCourses.length})
+            </button>
+            <button 
+              className={`flex-1 py-2.5 text-center text-xs sm:text-sm font-bold transition-colors ${mobileTab === 'timetable' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
+              onClick={() => setMobileTab('timetable')}
+            >
+              {activeSheet.name} ({mySchedule.length})
+            </button>
+          </div>
+
+          {/* 手機版專屬清空按鈕（位於標籤旁邊） */}
+          {mySchedule.length > 0 && (
+            <button
+              onClick={clearSchedule}
+              className="ml-2 px-2.5 py-1.5 bg-[#FAF8F5] hover:bg-[#FDEDED] text-[#9C5A5A] border border-[#E8C4C4] rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 transition-colors shadow-2xs"
+              title="清空目前課表"
+            >
+              <Trash2 size={13} />
+              <span>清空</span>
+            </button>
+          )}
         </div>
 
         {/* 主工作區 */}
