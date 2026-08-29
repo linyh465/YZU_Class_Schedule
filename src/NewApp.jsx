@@ -180,12 +180,6 @@ function getCourseTypeInfo(course) {
   if (rawType.includes('Elective') || rawType === '選修' || rawType.includes('選修')) {
     return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
   }
-  if (deptNo === '904' || cosId.startsWith('PL')) {
-    return { label: '體育', className: 'bg-[#DFE7ED] text-[#2A435C] border-[#93AFCD]' };
-  }
-  if (deptNo === '903' || cosId.startsWith('MT')) {
-    return { label: '軍訓', className: 'bg-[#FAF8F5] text-[#5C5346] border-[#EAE3D9]' };
-  }
   if (rawType) {
     return { label: rawType, className: 'bg-[#F9F7F1] text-[#5C5346] border-[#EAE3D9]' };
   }
@@ -1395,8 +1389,6 @@ export default function NewApp() {
                   <option value="選修">選修</option>
                   <option value="通識">通識</option>
                   <option value="必選修">必選修</option>
-                  <option value="體育">體育</option>
-                  <option value="軍訓">軍訓</option>
                 </select>
               </div>
 

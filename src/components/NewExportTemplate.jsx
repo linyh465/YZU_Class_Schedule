@@ -98,12 +98,6 @@ function getCourseTypeInfo(course) {
   if (typeStr.includes('通識') || typeStr.includes('General')) {
     return { label: '通識', bg: 'bg-[#F2EDF7]', text: 'text-[#6D5577]', border: 'border-[#D4C3DF]' };
   }
-  if (typeStr.includes('體育') || typeStr.includes('Physical')) {
-    return { label: '體育', bg: 'bg-[#EBF0F5]', text: 'text-[#4A6785]', border: 'border-[#BFD3E6]' };
-  }
-  if (typeStr.includes('軍訓') || typeStr.includes('Military')) {
-    return { label: '軍訓', bg: 'bg-[#F5EFE6]', text: 'text-[#7D6346]', border: 'border-[#DECFBC]' };
-  }
 
   return { label: typeStr || '選修', bg: 'bg-[#F2ECE4]', text: 'text-[#5C5346]', border: 'border-[#EAE3D9]' };
 }
