@@ -22,53 +22,28 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      # 1. Build main branch
-      - name: Checkout main branch
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: main
       
-      - name: Set up Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
           
-      - name: Install dependencies (main)
+      - name: Install dependencies
         run: npm ci
         
-      - name: Build main
+      - name: Build project (main & new)
         run: npm run build
 
-      # 2. Build new branch into dist/new/
-      - name: Checkout new branch
-        uses: actions/checkout@v4
-        with:
-          ref: new
-          path: new-branch
-      
-      - name: Install dependencies (new)
-        run: npm ci
-        working-directory: new-branch
-        
-      - name: Build new branch
-        run: npm run build
-        working-directory: new-branch
-      
-      - name: Merge and copy new branch build to dist
+      - name: Setup directory routing for /new/
         run: |
-          # Copy all assets and html files into root dist
-          cp -r new-branch/dist/* dist/
-          # Ensure /new/ directory has index.html for directory routing
           mkdir -p dist/new
-          if [ -f new-branch/dist/new.html ]; then
-            cp new-branch/dist/new.html dist/new/index.html
-            cp new-branch/dist/new.html dist/new.html
-          elif [ -f dist/new.html ]; then
+          if [ -f dist/new.html ]; then
             cp dist/new.html dist/new/index.html
           fi
         
-      # 3. Deploy combined output
       - name: Setup Pages
         uses: actions/configure-pages@v4
         
@@ -80,3 +55,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
