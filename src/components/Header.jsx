@@ -319,17 +319,6 @@ export default function Header({ onClear, mySchedule, importSchedule }) {
       </div>
       
       <div className="flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
-        
-        {/* Course Schedule Link */}
-        <a 
-          href="https://www.yzu.edu.tw/admin/aa/files/Curriculum/115-1%E9%81%B8%E8%AA%B2%E6%99%82%E9%96%93%E8%A1%A8.pdf"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
-          title="選課時間表"
-        >
-          <Calendar size={16} /> <span className="hidden md:inline">時間表</span>
-        </a>
 
         {/* Import Button */}
         <div>

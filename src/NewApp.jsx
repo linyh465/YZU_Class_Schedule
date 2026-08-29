@@ -247,7 +247,6 @@ export default function NewApp() {
   const [editingName, setEditingName] = useState('');
 
   const timetableRef = useRef(null);
-  const fileInputRef = useRef(null);
 
   // 保存工作表至 localStorage
   useEffect(() => {
@@ -640,8 +639,16 @@ export default function NewApp() {
   };
 
   const handleImportFile = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
+
+    const isMobile = window.innerWidth < 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (isMobile && !file.name.endsWith('.pdf')) {
+      toast.error('手機版僅支援上傳包含課表之 PDF 檔案，若需匯入 JSON 請使用電腦版。', { duration: 4500, ...toastStyle });
+      e.target.value = null;
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
@@ -1045,15 +1052,6 @@ export default function NewApp() {
     <>
       <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
       
-      {/* 隱藏的檔案上傳輸入 */}
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        onChange={handleImportFile} 
-        accept=".json,.pdf" 
-        style={{ display: 'none' }} 
-      />
-
       {/* 注意事項與系統聲明公告彈窗（每次進入預設開啟） */}
       <NoticeModal 
         isOpen={showNoticeModal} 

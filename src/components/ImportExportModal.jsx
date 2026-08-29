@@ -18,6 +18,16 @@ export default function ImportExportModal({
   onImportFile
 }) {
   const fileInputRef = useRef(null);
+  const [isMobile, setIsMobile] = React.useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -52,12 +62,12 @@ export default function ImportExportModal({
         className="relative bg-[#FAF8F5] rounded-3xl shadow-2xl border border-[#D9CFC1] p-5 sm:p-7 md:p-8 w-full max-w-xl text-[#3A352F] z-10 flex flex-col my-auto transition-all duration-300 animate-in zoom-in-95 fade-in"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 隱藏的檔案輸入框 */}
+        {/* 隱藏的檔案輸入框（手機版僅允許 PDF） */}
         <input 
           type="file" 
           ref={fileInputRef} 
           onChange={handleFileChange} 
-          accept=".json,.pdf" 
+          accept={isMobile ? ".pdf" : ".json,.pdf"} 
           className="hidden" 
         />
 
@@ -218,7 +228,9 @@ export default function ImportExportModal({
                 <FileUp size={17} className="text-[#6B8B7B]" />
                 <h3 className="text-xs sm:text-sm font-bold text-[#3A352F]">匯入現有課表</h3>
               </div>
-              <span className="text-[11px] text-[#A89F91]">JSON / PDF</span>
+              <span className="text-[11px] text-[#A89F91] font-semibold">
+                {isMobile ? '僅支援 PDF' : 'JSON / PDF'}
+              </span>
             </div>
 
             <button
@@ -231,8 +243,12 @@ export default function ImportExportModal({
               <div className="text-xs font-bold text-[#5C5346] group-hover:text-[#3A352F]">
                 點擊選取檔案進行匯入
               </div>
-              <div className="text-[10px] text-[#A89F91]">
-                支援由本系統產出之 <code className="bg-white px-1 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">.json</code> 或 <code className="bg-white px-1 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">.pdf</code> 檔案
+              <div className="text-[10px] text-[#A89F91] text-center px-2">
+                {isMobile ? (
+                  <span>手機版僅支援上傳由本系統產出之 <code className="bg-white px-1 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">.pdf</code> 檔案（若需匯入 JSON 請使用電腦版）</span>
+                ) : (
+                  <span>支援由本系統產出之 <code className="bg-white px-1 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">.json</code> 或 <code className="bg-white px-1 py-0.5 rounded border border-[#EAE3D9] text-[#5C5346]">.pdf</code> 檔案</span>
+                )}
               </div>
             </button>
           </div>
