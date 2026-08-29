@@ -1600,7 +1600,7 @@ export default function NewApp() {
                                     key={courseKey(course)}
                                     onClick={() => setActiveModalCourse(course)}
                                     style={style}
-                                    className={`${isConflictSlot ? '' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer hover:scale-[1.03] hover:shadow-lg hover:z-30 rounded group/course relative overflow-visible`}
+                                    className={`${isConflictSlot ? 'relative' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer hover:scale-[1.03] hover:shadow-lg hover:z-30 rounded group/course overflow-visible`}
                                   >
                                     {/* 懸浮時的動態「點我!」提示標籤 */}
                                     <span className="absolute -top-2 -right-1 opacity-0 group-hover/course:opacity-100 scale-75 group-hover/course:scale-100 transition-all duration-200 bg-[#3A352F] text-[#FAF8F5] text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none flex items-center gap-0.5 animate-bounce z-40 border border-white/40">
