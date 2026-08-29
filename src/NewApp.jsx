@@ -3,7 +3,7 @@ import {
   Search, FileText, AlertCircle, Trash2, Calendar, 
   Download, Upload, ExternalLink, X, Clock, MapPin, User, ChevronDown, 
   Image as ImageIcon, FileJson, Plus, Copy, Edit2, Check, QrCode, 
-  Layers, AlertTriangle, Zap, ZapOff, Smartphone, Info
+  Layers, AlertTriangle, Zap, ZapOff, Smartphone, Info, ArrowUpDown
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import html2canvas from 'html2canvas';
@@ -16,6 +16,7 @@ import QRCodeModal from './components/QRCodeModal';
 import SyncImportModal from './components/SyncImportModal';
 import NewExportTemplate from './components/NewExportTemplate';
 import NoticeModal from './components/NoticeModal';
+import ImportExportModal from './components/ImportExportModal';
 
 const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
 const STORAGE_OLD_KEY = 'yzu_new_schedule';
@@ -198,7 +199,7 @@ export default function NewApp() {
   const [loading, setLoading] = useState(true);
   const [mobileTab, setMobileTab] = useState('courses');
   const [activeModalCourse, setActiveModalCourse] = useState(null);
-  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [showNoticeModal, setShowNoticeModal] = useState(true);
   const [incomingShareData, setIncomingShareData] = useState(null);
@@ -1059,6 +1060,21 @@ export default function NewApp() {
         onClose={() => setShowNoticeModal(false)} 
       />
 
+      {/* 課表匯入與匯出彈窗 */}
+      <ImportExportModal 
+        isOpen={showImportExportModal}
+        onClose={() => setShowImportExportModal(false)}
+        hasConflicts={hasCurrentConflicts}
+        conflictCourseNames={conflictCourseNames}
+        courseCount={mySchedule.length}
+        onExportPNG={exportPNG}
+        onExportPDFSimple={() => exportPDF(false)}
+        onExportPDFDetailed={() => exportPDF(true)}
+        onExportICS={exportICS}
+        onExportJSON={exportJSON}
+        onImportFile={handleImportFile}
+      />
+
       {/* 共享 QR Code 彈窗 */}
       {showQRModal && (
         <QRCodeModal 
@@ -1165,88 +1181,22 @@ export default function NewApp() {
               <Info size={16} /> <span className="hidden sm:inline">注意事項</span>
             </button>
 
-            {/* 時間表連結 */}
-            <a 
-              href="https://www.yzu.edu.tw/admin/aa/files/Curriculum/115-1%E9%81%B8%E8%AA%B2%E6%99%82%E9%96%93%E8%A1%A8.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
-              title="選課時間表"
-            >
-              <Calendar size={16} /> <span className="hidden md:inline">時間表</span>
-            </a>
-
-            {/* 匯入按鈕 */}
+            {/* 匯入 / 匯出 整合彈窗按鈕 */}
             <button 
-              onClick={() => fileInputRef.current?.click()} 
-              className="flex items-center gap-1.5 bg-transparent border border-[#6B8B7B] text-[#6B8B7B] hover:bg-[#6B8B7B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
-              title="匯入課表 (支援 JSON / PDF)"
+              onClick={() => setShowImportExportModal(true)}
+              className={`flex items-center gap-1.5 bg-transparent border ${
+                hasCurrentConflicts 
+                  ? 'border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white' 
+                  : 'border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white'
+              } p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 cursor-pointer`}
+              title={hasCurrentConflicts ? `課表內有衝堂課程（${conflictCourseNames.join('、')}），匯出已鎖定` : "匯入與匯出課表"}
             >
-              <Upload size={16} /> <span className="hidden lg:inline">匯入</span>
-            </button>
-
-            {/* 匯出下拉選單 */}
-            <div className="relative">
-              <button 
-                onClick={() => setShowExportMenu(!showExportMenu)} 
-                className={`flex items-center gap-1.5 bg-transparent border ${
-                  hasCurrentConflicts 
-                    ? 'border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white' 
-                    : 'border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white'
-                } p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300`}
-                title={hasCurrentConflicts ? `課表內有衝堂課程（${conflictCourseNames.join('、')}），禁止匯出` : "匯出課表"}
-              >
-                {hasCurrentConflicts ? <AlertTriangle size={16} className="text-[#9C5A5A]" /> : <Download size={16} />}
-                <span className="hidden lg:inline">匯出</span>
-                {hasCurrentConflicts && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9C5A5A] animate-pulse"></span>
-                )}
-                <ChevronDown size={14} className="hidden md:block" />
-              </button>
-
-              {showExportMenu && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-md shadow-xl border border-[#EAE3D9] z-[80] overflow-hidden">
-                  {hasCurrentConflicts && (
-                    <div className="px-3.5 py-2.5 bg-[#FDEDED] border-b border-[#E8C4C4] text-xs text-[#9C5A5A] font-bold flex items-center gap-2">
-                      <AlertTriangle size={15} className="shrink-0 text-[#9C5A5A]" />
-                      <span>課表存在衝堂，禁止匯出</span>
-                    </div>
-                  )}
-                  <div className="py-1">
-                    <button 
-                      onClick={exportPNG} 
-                      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${hasCurrentConflicts ? 'text-[#A89F91] cursor-not-allowed bg-[#FAF8F5]/50' : 'text-[#5C5346] hover:bg-[#F9F7F1]'} w-full text-left transition-colors whitespace-nowrap`}
-                    >
-                      <ImageIcon size={16} className={hasCurrentConflicts ? "text-[#A89F91]" : "text-[#8B7B6B]"} /> 匯出為 PNG 圖片
-                    </button>
-                    <button 
-                      onClick={() => exportPDF(false)} 
-                      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${hasCurrentConflicts ? 'text-[#A89F91] cursor-not-allowed bg-[#FAF8F5]/50' : 'text-[#5C5346] hover:bg-[#F9F7F1]'} w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap`}
-                    >
-                      <FileText size={16} className={hasCurrentConflicts ? "text-[#A89F91]" : "text-[#8B7B6B]"} /> 匯出為 PDF (精簡課表)
-                    </button>
-                    <button 
-                      onClick={() => exportPDF(true)} 
-                      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${hasCurrentConflicts ? 'text-[#A89F91] cursor-not-allowed bg-[#FAF8F5]/50' : 'text-[#5C5346] hover:bg-[#F9F7F1]'} w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap`}
-                    >
-                      <FileText size={16} className={hasCurrentConflicts ? "text-[#A89F91]" : "text-[#8B7B6B]"} /> 匯出為 PDF (完整課綱)
-                    </button>
-                    <button 
-                      onClick={exportICS} 
-                      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${hasCurrentConflicts ? 'text-[#A89F91] cursor-not-allowed bg-[#FAF8F5]/50' : 'text-[#5C5346] hover:bg-[#F9F7F1]'} w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap`}
-                    >
-                      <Calendar size={16} className={hasCurrentConflicts ? "text-[#A89F91]" : "text-[#8B7B6B]"} /> 匯出至行事曆 (.ics)
-                    </button>
-                    <button 
-                      onClick={exportJSON} 
-                      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${hasCurrentConflicts ? 'text-[#A89F91] cursor-not-allowed bg-[#FAF8F5]/50' : 'text-[#5C5346] hover:bg-[#F9F7F1]'} w-full text-left transition-colors border-t border-[#EAE3D9] whitespace-nowrap`}
-                    >
-                      <FileJson size={16} className={hasCurrentConflicts ? "text-[#A89F91]" : "text-[#8B7B6B]"} /> 匯出為 JSON 資料
-                    </button>
-                  </div>
-                </div>
+              {hasCurrentConflicts ? <AlertTriangle size={16} className="text-[#9C5A5A]" /> : <ArrowUpDown size={15} />}
+              <span className="hidden sm:inline">匯入 / 匯出</span>
+              {hasCurrentConflicts && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9C5A5A] animate-pulse"></span>
               )}
-            </div>
+            </button>
 
             {/* 桌面版清空按鈕 */}
             {mySchedule.length > 0 && (
