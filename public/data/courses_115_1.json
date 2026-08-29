@@ -39878,5 +39878,28 @@
         "room_id": "2620"
       }
     ]
+  },
+  {
+    "cos_id": "EXF102",
+    "cos_class": "A",
+    "cos_cname": "EXF102,A,1 烹飪化學",
+    "cos_ename": "EXF102,A,1 Chemistry in Cooking Science",
+    "cos_name": "Chemistry in Cooking Science",
+    "teacher_name": "BABASAHEB MANSUB MATSAGAR(馬誠)",
+    "credit": 1,
+    "cos_type_name": "Elective Course",
+    "dept_no": "909",
+    "dept_name_s": "909 探索跨域",
+    "degree": "2",
+    "times": [
+      {
+        "schd_time": "506",
+        "room_id": "3114"
+      },
+      {
+        "schd_time": "507",
+        "room_id": "3114"
+      }
+    ]
   }
 ]

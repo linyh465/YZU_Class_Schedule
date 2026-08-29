@@ -187980,5 +187980,47 @@
       }
     ],
     "customGrading": []
+  },
+  "EXF102_A": {
+    "id": "EXF102_A",
+    "baseId": "EXF102",
+    "classCode": "A",
+    "name": "EXF102,A,1 烹飪化學",
+    "teacher": "BABASAHEB MANSUB MATSAGAR(馬誠)",
+    "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=EXF102&c=A",
+    "deptClass": "探索跨域2年級 1151",
+    "schedule": [
+      {
+        "week": "1",
+        "content": "Introduction to Cooking Science & Chemistry"
+      }
+    ],
+    "fixedGrading": [
+      {
+        "no": "1",
+        "item": "作業成績",
+        "midtermWeight": "0%",
+        "finalWeight": "0%"
+      },
+      {
+        "no": "2",
+        "item": "平時成績",
+        "midtermWeight": "0%",
+        "finalWeight": "0%"
+      },
+      {
+        "no": "3",
+        "item": "期中考",
+        "midtermWeight": "0%",
+        "finalWeight": "0%"
+      },
+      {
+        "no": "4",
+        "item": "期末考",
+        "midtermWeight": "",
+        "finalWeight": "0%"
+      }
+    ],
+    "customGrading": []
   }
 }
