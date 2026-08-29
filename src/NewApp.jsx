@@ -638,54 +638,60 @@ export default function NewApp() {
     toast.success('已匯出完整課表 JSON 資料', toastStyle);
   };
 
+  const handleImportContent = (content) => {
+    try {
+      if (!content || typeof content !== 'string') {
+        toast.error('未讀取到有效的課表內容', toastStyle);
+        return false;
+      }
+      // 1. PDF 內嵌資料辨識
+      const startMarker = "###YZU_SCHEDULE_DATA###";
+      const endMarker = "###YZU_SCHEDULE_DATA_END###";
+      const startIndex = content.lastIndexOf(startMarker);
+      const endIndex = content.lastIndexOf(endMarker);
+
+      if (startIndex !== -1 && endIndex !== -1 && startIndex < endIndex) {
+        const jsonStr = content.substring(startIndex + startMarker.length, endIndex).trim();
+        const data = JSON.parse(jsonStr);
+        if (Array.isArray(data)) {
+          updateCurrentSchedule(data);
+          toast.success(`成功從 PDF 匯入 ${data.length} 門課程！`, toastStyle);
+          return true;
+        }
+      }
+
+      // 2. 直接 JSON 格式解析
+      const data = JSON.parse(content.trim());
+      if (Array.isArray(data)) {
+        if (data.length > 0 && data[0].courses !== undefined) {
+          setSheets(data);
+          setActiveSheetId(data[0].id);
+          toast.success(`成功匯入 ${data.length} 個工作表！`, toastStyle);
+          return true;
+        } else {
+          updateCurrentSchedule(data);
+          toast.success(`成功匯入 ${data.length} 門課程！`, toastStyle);
+          return true;
+        }
+      } else {
+        toast.error('無效的課表資料格式', toastStyle);
+        return false;
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('解析檔案失敗，請確認是否為本系統匯出之 JSON 或 PDF 檔案', toastStyle);
+      return false;
+    }
+  };
+
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const isMobile = window.innerWidth < 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    if (isMobile && !file.name.endsWith('.pdf')) {
-      toast.error('手機版僅支援上傳包含課表之 PDF 檔案，若需匯入 JSON 請使用電腦版。', { duration: 4500, ...toastStyle });
-      e.target.value = null;
-      return;
-    }
-
     const reader = new FileReader();
     reader.onload = (event) => {
-      try {
-        let content = event.target.result;
-        if (file.name.endsWith('.pdf')) {
-          const startMarker = "###YZU_SCHEDULE_DATA###";
-          const endMarker = "###YZU_SCHEDULE_DATA_END###";
-          const startIndex = content.lastIndexOf(startMarker);
-          const endIndex = content.lastIndexOf(endMarker);
-          if (startIndex !== -1 && endIndex !== -1 && startIndex < endIndex) {
-            const jsonStr = content.substring(startIndex + startMarker.length, endIndex).trim();
-            const data = JSON.parse(jsonStr);
-            if (Array.isArray(data)) {
-              updateCurrentSchedule(data);
-              toast.success(`成功從 PDF 匯入 ${data.length} 門課程！`, toastStyle);
-            }
-          } else {
-            toast.error('此 PDF 檔案不包含可識別的課表資料。', toastStyle);
-          }
-        } else {
-          const data = JSON.parse(content);
-          if (Array.isArray(data)) {
-            if (data.length > 0 && data[0].courses !== undefined) {
-              setSheets(data);
-              setActiveSheetId(data[0].id);
-              toast.success(`成功匯入 ${data.length} 個工作表！`, toastStyle);
-            } else {
-              updateCurrentSchedule(data);
-              toast.success(`成功匯入 ${data.length} 門課程！`, toastStyle);
-            }
-          } else {
-            toast.error('無效的課表檔案格式', toastStyle);
-          }
-        }
-      } catch {
-        toast.error('解析檔案失敗，請確認檔案格式', toastStyle);
-      }
+      const content = event.target.result;
+      handleImportContent(content);
     };
     reader.readAsText(file);
     e.target.value = null;
@@ -1071,6 +1077,7 @@ export default function NewApp() {
         onExportICS={exportICS}
         onExportJSON={exportJSON}
         onImportFile={handleImportFile}
+        onImportJsonText={handleImportContent}
       />
 
       {/* 共享 QR Code 彈窗 */}
