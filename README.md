@@ -45,7 +45,9 @@
   - **完整課綱版**：額外附帶所有課程之 18 週大綱與評分比重明細。
   - **PDF 雙向還原**：PDF 內嵌 JSON Metadata，可將 PDF 直接拖入系統匯入課表。
 - **📆 行事曆 (.ics)**：可直接匯入 Google Calendar、Apple 行事曆、Outlook。
-- **📦 JSON 備份檔**：匯出與匯入完整工作表資料。
+- **📦 JSON 備份檔**：匯出與匯入完整工作表資料，包含格式版本、匯出時間與學期資訊。
+- **📡 資料異動中心**：顯示課程資料版本、產製時間、未排定課程與最近一次新增／異動／停開比對結果。
+- **📲 可安裝 PWA**：可由瀏覽器安裝至裝置；已瀏覽過的網站與課程資料可離線檢視。
 
 ---
 
@@ -92,12 +94,27 @@
 若需更新當學期課程或課綱資料，可執行內建爬蟲腳本：
 
 ```bash
-# 1. 爬取全校系所課程資料與時間教室
-node scripts/crawl_all.js
+# 1. 爬取全校系所課程資料與時間教室（可指定學年與學期）
+npm run data:courses -- --year 115 --semester 1 --activate
 
 # 2. 爬取所有課程之 18 週大綱與成績評量比重
-node scripts/crawl_syllabi.js
+npm run data:syllabi -- --year 115 --semester 1
+
+# 3. 只重新產製目前資料的 metadata；若有前一份課程 JSON 可產生異動報告
+npm run data:metadata -- --year 115 --semester 1 --previous path/to/previous-courses.json
 ```
+
+爬蟲會保留既有資料直到新結果達到基本筆數門檻，並針對 API 失敗自動重試三次。每次成功更新後，會同步產生 `course_metadata_<學年>_<學期>.json` 與 `course_changes_<學年>_<學期>.json`；加上 `--activate` 才會更新網站目前使用的 `current_term.json`。
+
+## ✅ 品質檢查與發布
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+目前產品版本為 `1.0.0`。發布新版本時，請在完成檢查並建立 Git commit 後，以對應的 Git tag（例如 `v1.0.1`）標記發布點。
 
 ---
 
