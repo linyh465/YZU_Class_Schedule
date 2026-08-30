@@ -1,0 +1,87 @@
+const CACHE_VERSION = 'yzu-class-schedule-v1.0.0';
+const APP_CACHE = `${CACHE_VERSION}-app`;
+const DATA_CACHE = `${CACHE_VERSION}-data`;
+
+function appUrl(path = '') {
+  return new URL(path, self.registration.scope).toString();
+}
+
+async function preCacheApp() {
+  const cache = await caches.open(APP_CACHE);
+  await cache.addAll([
+    appUrl(),
+    appUrl('new/'),
+    appUrl('manifest.webmanifest'),
+    appUrl('data/current_term.json'),
+  ]);
+
+  const termResponse = await fetch(appUrl('data/current_term.json'));
+  if (!termResponse.ok) return;
+  const term = await termResponse.json();
+  if (!/^\d{3}$/.test(String(term.academicYear)) || !/^[1-3]$/.test(String(term.semester))) return;
+  const suffix = `${term.academicYear}_${term.semester}`;
+  await cache.addAll([
+    appUrl(`data/courses_${suffix}.json`),
+    appUrl(`data/course_metadata_${suffix}.json`),
+    appUrl(`data/course_changes_${suffix}.json`),
+  ]);
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(preCacheApp().then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys
+        .filter((key) => key.startsWith('yzu-class-schedule-') && !key.startsWith(CACHE_VERSION))
+        .map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function networkFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw new Error('Network and cache are unavailable');
+  }
+}
+
+async function staleWhileRevalidate(request) {
+  const cache = await caches.open(APP_CACHE);
+  const cached = await cache.match(request);
+  const network = fetch(request)
+    .then((response) => {
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    })
+    .catch(() => null);
+  return cached || network;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl('new/'))));
+    return;
+  }
+
+  if (url.pathname.includes('/data/')) {
+    event.respondWith(networkFirst(request, DATA_CACHE));
+    return;
+  }
+
+  event.respondWith(staleWhileRevalidate(request));
+});

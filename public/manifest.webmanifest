@@ -1,0 +1,19 @@
+{
+  "name": "元智大學模擬排課系統",
+  "short_name": "元智排課",
+  "description": "元智大學 115-1 全校課程查詢與模擬排課工具",
+  "lang": "zh-Hant",
+  "start_url": "./new/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#8B7B6B",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
