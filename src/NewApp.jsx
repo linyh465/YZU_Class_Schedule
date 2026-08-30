@@ -34,6 +34,25 @@ function termFileName(prefix, term) {
   return `${prefix}_${term.academicYear}_${term.semester}.json`;
 }
 
+function normalizeDataDirectory(directory) {
+  return String(directory || 'data').replace(/^\/+|\/+$/g, '') || 'data';
+}
+
+function dataFileUrl(directory, file) {
+  const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/';
+  return `${base}${normalizeDataDirectory(directory)}/${file}`;
+}
+
+function scopedStorageKey(namespace, key) {
+  return namespace ? `${namespace}:${key}` : key;
+}
+
+function getSelectionMessage(course) {
+  return String(course?.selection_message || course?.selectionMessage || '')
+    .replace(/^選課訊息\s*[：:]\s*/, '')
+    .trim();
+}
+
 const DAYS = ['一', '二', '三', '四', '五', '六'];
 
 // 1~13 節對應的開始時間
@@ -200,7 +219,16 @@ function getCourseTypeInfo(course) {
   return { label: '選修', className: 'bg-[#E4F2E4] text-[#2F4D2F] border-[#D9EAD9]' };
 }
 
-export default function NewApp() {
+export default function NewApp({
+  dataDirectory = 'data',
+  courseDetailsDirectory = dataDirectory,
+  storageNamespace = '',
+  releaseLabel = '',
+} = {}) {
+  const normalizedDataDirectory = normalizeDataDirectory(dataDirectory);
+  const normalizedCourseDetailsDirectory = normalizeDataDirectory(courseDetailsDirectory);
+  const allowConflictStorageKey = scopedStorageKey(storageNamespace, STORAGE_ALLOW_CONFLICT_KEY);
+  const termSchedulesStorageKey = scopedStorageKey(storageNamespace, TERM_SCHEDULES_STORAGE_KEY);
   const [allCourses, setAllCourses] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [courseDetailsMap, setCourseDetailsMap] = useState({});
@@ -220,6 +248,7 @@ export default function NewApp() {
   const [incomingShareTerm, setIncomingShareTerm] = useState(null);
   const [courseDataMeta, setCourseDataMeta] = useState(null);
   const [courseChanges, setCourseChanges] = useState(null);
+  const [expandedSelectionMessageKey, setExpandedSelectionMessageKey] = useState(null);
   const [courseTerm, setCourseTerm] = useState(DEFAULT_TERM);
   const [availableTerms, setAvailableTerms] = useState([DEFAULT_TERM]);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
@@ -229,15 +258,15 @@ export default function NewApp() {
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
     try {
-      return localStorage.getItem(STORAGE_ALLOW_CONFLICT_KEY) === 'true';
+      return localStorage.getItem(allowConflictStorageKey) === 'true';
     } catch {
       return false;
     }
   });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_ALLOW_CONFLICT_KEY, String(allowConflict));
-  }, [allowConflict]);
+    localStorage.setItem(allowConflictStorageKey, String(allowConflict));
+  }, [allowConflict, allowConflictStorageKey]);
 
   const toggleAllowConflict = () => {
     setAllowConflict((current) => {
@@ -267,9 +296,11 @@ export default function NewApp() {
   const [termScheduleState, setTermScheduleState] = useState(() => {
     try {
       return loadTermScheduleState({
-        storedValue: localStorage.getItem(TERM_SCHEDULES_STORAGE_KEY),
-        legacySheetsValue: localStorage.getItem(LEGACY_SHEETS_STORAGE_KEY),
-        legacyScheduleValue: localStorage.getItem(LEGACY_SCHEDULE_STORAGE_KEY),
+        storedValue: localStorage.getItem(termSchedulesStorageKey),
+        // The test route intentionally has its own blank workspace instead of
+        // migrating a visitor's production schedule into the review build.
+        legacySheetsValue: storageNamespace ? null : localStorage.getItem(LEGACY_SHEETS_STORAGE_KEY),
+        legacyScheduleValue: storageNamespace ? null : localStorage.getItem(LEGACY_SCHEDULE_STORAGE_KEY),
       }).state;
     } catch {
       return loadTermScheduleState().state;
@@ -284,11 +315,11 @@ export default function NewApp() {
   // 保存依學期隔離的工作表至 localStorage，保留舊 key 作為回復來源而不再覆寫。
   useEffect(() => {
     try {
-      localStorage.setItem(TERM_SCHEDULES_STORAGE_KEY, JSON.stringify(termScheduleState));
+      localStorage.setItem(termSchedulesStorageKey, JSON.stringify(termScheduleState));
     } catch (e) {
       console.error('Save term schedules failed:', e);
     }
-  }, [termScheduleState]);
+  }, [termScheduleState, termSchedulesStorageKey]);
 
   const activeWorkspace = useMemo(
     () => getWorkspace(termScheduleState, courseTerm),
@@ -337,9 +368,8 @@ export default function NewApp() {
 
   // 讀取可使用的學期與網站預設學期；使用者可切換，但預設 115-1 不會被歷史資料覆寫。
   useEffect(() => {
-    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
     const controller = new AbortController();
-    const loadJson = (file) => fetch(`${base}data/${file}`, { signal: controller.signal })
+    const loadJson = (file) => fetch(dataFileUrl(normalizedDataDirectory, file), { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`無法載入 ${file}（HTTP ${response.status}）`);
         return response.json();
@@ -383,13 +413,12 @@ export default function NewApp() {
 
     loadTerms();
     return () => controller.abort();
-  }, []);
+  }, [normalizedDataDirectory]);
 
   // 載入目前選擇學期的課程資料與資料版本資訊。完整課綱在使用者匯出時才按需載入，避免首屏多下載 5MB 以上資料。
   useEffect(() => {
-    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
     const controller = new AbortController();
-    const loadJson = (file) => fetch(`${base}data/${file}`, { signal: controller.signal })
+    const loadJson = (file) => fetch(dataFileUrl(normalizedDataDirectory, file), { signal: controller.signal })
       .then(r => {
         if (!r.ok) throw new Error(`無法載入 ${file}（HTTP ${r.status}）`);
         return r.json();
@@ -438,15 +467,14 @@ export default function NewApp() {
     loadCourseData();
 
     return () => controller.abort();
-  }, [courseTerm]);
+  }, [courseTerm, normalizedDataDirectory]);
 
   const loadCourseDetails = async () => {
     if (Object.keys(courseDetailsMap).length > 0) return courseDetailsMap;
     if (courseDetailsPromiseRef.current) return courseDetailsPromiseRef.current;
 
-    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
     const requestTermKey = getTermKey(courseTerm);
-    courseDetailsPromiseRef.current = fetch(`${base}data/${termFileName('allCourseDetails', courseTerm)}`)
+    courseDetailsPromiseRef.current = fetch(dataFileUrl(normalizedCourseDetailsDirectory, termFileName('allCourseDetails', courseTerm)))
       .then(r => {
         if (!r.ok) throw new Error(`無法載入課綱資料（HTTP ${r.status}）`);
         return r.json();
@@ -1404,6 +1432,11 @@ export default function NewApp() {
                 <span className="text-xs ml-2 bg-[#EAE3D9]/60 text-[#5C5346] px-2 py-0.5 rounded font-normal hidden sm:inline border border-[#D9CFC1]">
                   {courseDataMeta ? `${courseDataMeta.academicYear}-${courseDataMeta.semester} 全校版` : `${courseTerm.academicYear}-${courseTerm.semester} 資料載入中`}
                 </span>
+                {releaseLabel && (
+                  <span className="text-xs ml-1.5 bg-[#FDF3D7] text-[#8A651C] px-2 py-0.5 rounded font-bold hidden sm:inline border border-[#E6C687]">
+                    {releaseLabel}
+                  </span>
+                )}
               </span>
             </h1>
 
@@ -1736,6 +1769,7 @@ export default function NewApp() {
                   const hasConflict = conflicts.length > 0;
                   const syllabusUrl = syllabusLink(course.cos_id, course.cos_class);
                   const typeInfo = getCourseTypeInfo(course);
+                  const selectionMessage = getSelectionMessage(course);
 
                   return (
                     <div 
@@ -1749,7 +1783,7 @@ export default function NewApp() {
                       <div className="flex justify-between items-start gap-2.5">
                         <div className="flex-1 min-w-0">
                           
-                          {/* 課名、課綱、衝堂驚嘆號標示 */}
+                          {/* 課名、課綱、選課訊息標示 */}
                           <div className="font-bold text-sm md:text-base text-[#3A352F] flex items-center gap-1.5 mb-1.5">
                             <span className="truncate">{getCourseName(course)}</span>
                             
@@ -1764,22 +1798,31 @@ export default function NewApp() {
                               <FileText size={15} />
                             </a>
 
-                            {/* 衝堂驚嘆號標示（游標懸停顯示詳細資訊） */}
-                            {hasConflict && (
-                              <div className="group/alert inline-block shrink-0">
-                                <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center" title="衝堂警示">
+                            {selectionMessage && (
+                              <div className="group/message relative inline-flex shrink-0">
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center p-0.5 text-[#C4820A] transition-colors hover:text-[#995B00]"
+                                  title="選課訊息"
+                                  aria-label="查看選課訊息"
+                                  aria-expanded={expandedSelectionMessageKey === key}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setExpandedSelectionMessageKey((current) => current === key ? null : key);
+                                  }}
+                                >
                                   <AlertCircle size={16} />
-                                </span>
-                                
-                                {/* 懸停彈窗：於卡片內自適應展開 (top-8 left-2 right-2)，完全在卡片可見範圍內，絕不超出頂部或左右邊界 */}
-                                <div className="absolute left-2 right-2 top-8 hidden group-hover/alert:block p-3 bg-[#3A352F] text-white text-xs rounded-xl shadow-2xl z-50 pointer-events-none animate-in fade-in border border-white/15">
-                                  <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
-                                    <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示：
+                                </button>
+                                <div
+                                  role="tooltip"
+                                  className={`absolute left-0 top-7 z-50 w-72 rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in ${
+                                    expandedSelectionMessageKey === key ? 'block' : 'hidden group-hover/message:block group-focus-within/message:block'
+                                  }`}
+                                >
+                                  <div className="mb-1 flex items-center gap-1 font-bold text-[#E6C687]">
+                                    <AlertCircle size={14} className="text-[#E6C687]" /> 選課訊息
                                   </div>
-                                  <div className="leading-snug text-white font-medium">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
-                                  <div className="text-[11px] text-[#D9CFC1] mt-1.5 pt-1.5 border-t border-white/10">
-                                    {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
-                                  </div>
+                                  <p className="leading-relaxed break-words">{selectionMessage}</p>
                                 </div>
                               </div>
                             )}
@@ -1825,19 +1868,36 @@ export default function NewApp() {
                           )}
                         </div>
 
-                        {/* 加選按鈕 */}
-                        <button 
-                          disabled={isSelected || (hasConflict && !allowConflict)} 
-                          onClick={() => addCourse(course)} 
-                          className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
-                            isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
-                            hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
-                            hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
-                            'bg-[#8B7B6B] hover:bg-[#736354] text-white'
-                          }`}
-                        >
-                          {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
-                        </button>
+                        {/* 衝堂提示與加選操作維持在同一個按鈕旁，避免與選課訊息混淆。 */}
+                        <div className={hasConflict ? 'group/conflict relative shrink-0' : 'relative shrink-0'} tabIndex={hasConflict ? 0 : undefined}>
+                          <button
+                            disabled={isSelected || (hasConflict && !allowConflict)}
+                            onClick={() => addCourse(course)}
+                            className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                              isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
+                              hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
+                              hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
+                              'bg-[#8B7B6B] hover:bg-[#736354] text-white'
+                            }`}
+                          >
+                            {hasConflict && <AlertCircle size={14} aria-hidden="true" />}
+                            {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
+                          </button>
+                          {hasConflict && (
+                            <div
+                              role="tooltip"
+                              className="pointer-events-none absolute right-0 top-full z-50 mt-2 hidden w-64 rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in group-hover/conflict:block group-focus-within/conflict:block"
+                            >
+                              <div className="mb-1 flex items-center gap-1 font-bold text-[#E6C687]">
+                                <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示
+                              </div>
+                              <div className="font-medium leading-snug">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                              <div className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] text-[#D9CFC1]">
+                                {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

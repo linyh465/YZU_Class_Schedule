@@ -29,6 +29,7 @@ function comparableCourse(course) {
     department: String(course.dept_no || course.deptName || '').trim(),
     degree: String(course.degree || '').trim(),
     times: normalizedTimes(course),
+    selectionMessage: String(course.selection_message || course.selectionMessage || '').trim(),
   };
 }
 
@@ -41,6 +42,7 @@ function changedFields(before, after) {
     department: '開課單位',
     degree: '年級',
     times: '時間／教室',
+    selectionMessage: '選課訊息',
   };
   return Object.keys(labels).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])).map((key) => labels[key]);
 }
@@ -109,6 +111,7 @@ export function buildCourseMetadata({ academicYear, semester, courses, syllabusC
   const unscheduledCourseCount = safeCourses.filter((course) => !Array.isArray(course.times)
     || course.times.length === 0
     || course.times.some((time) => String(typeof time === 'object' ? time.schd_time : time).trim() === '時間未定')).length;
+  const selectionMessageCount = safeCourses.filter((course) => String(course.selection_message || course.selectionMessage || '').trim()).length;
   const fingerprint = safeCourses
     .map((course) => `${courseKey(course)}|${JSON.stringify(comparableCourse(course))}`)
     .sort()
@@ -127,6 +130,7 @@ export function buildCourseMetadata({ academicYear, semester, courses, syllabusC
       departmentCount,
       syllabusCount,
       unscheduledCourseCount,
+      selectionMessageCount,
     },
   };
 }

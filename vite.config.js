@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: import.meta.dirname + '/index.html',
         new: import.meta.dirname + '/new.html',
+        test: import.meta.dirname + '/test.html',
       },
     },
   },

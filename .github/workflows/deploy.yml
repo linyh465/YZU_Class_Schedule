@@ -43,11 +43,15 @@ jobs:
       - name: Build project (main & new)
         run: npm run build
 
-      - name: Setup directory routing for /new/
+      - name: Setup directory routing for /new/ and /test/
         run: |
           mkdir -p dist/new
           if [ -f dist/new.html ]; then
             cp dist/new.html dist/new/index.html
+          fi
+          mkdir -p dist/test
+          if [ -f dist/test.html ]; then
+            cp dist/test.html dist/test/index.html
           fi
         
       - name: Setup Pages

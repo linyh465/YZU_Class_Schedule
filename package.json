@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "data:courses": "node scripts/crawl_all.js",
     "data:syllabi": "node scripts/crawl_syllabi.js",
-    "data:metadata": "node scripts/generate_data_metadata.js"
+    "data:metadata": "node scripts/generate_data_metadata.js",
+    "data:messages": "node scripts/crawl_course_messages.js"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

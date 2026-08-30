@@ -19,6 +19,15 @@ const changeType = {
 
 export default function DataStatusModal({ metadata, changes, isOnline, onClose }) {
   const statistics = metadata?.statistics || {};
+  const statCards = [
+    ['學期', metadata ? `${metadata.academicYear}-${metadata.semester}` : '載入中'],
+    ['課程', statistics.courseCount ?? '—'],
+    ['系所', statistics.departmentCount ?? '—'],
+    ['課綱', statistics.syllabusCount ?? '—'],
+  ];
+  if (statistics.selectionMessageCount !== undefined) {
+    statCards.push(['選課訊息', statistics.selectionMessageCount]);
+  }
   const summary = changes?.summary || {};
   const samples = Array.isArray(changes?.changes) ? changes.changes.slice(0, 8) : [];
   const hasComparison = Boolean(changes?.comparedTo);
@@ -47,12 +56,7 @@ export default function DataStatusModal({ metadata, changes, isOnline, onClose }
         )}
 
         <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-          {[
-            ['學期', metadata ? `${metadata.academicYear}-${metadata.semester}` : '載入中'],
-            ['課程', statistics.courseCount ?? '—'],
-            ['系所', statistics.departmentCount ?? '—'],
-            ['課綱', statistics.syllabusCount ?? '—'],
-          ].map(([label, value]) => (
+          {statCards.map(([label, value]) => (
             <div key={label} className="rounded-xl border border-[#EAE3D9] bg-white p-3">
               <div className="text-[#A89F91]">{label}</div>
               <div className="mt-1 font-bold text-[#5C5346]">{value}</div>
