@@ -219,7 +219,10 @@ export default function NewExportTemplate({
         <div className="bg-white border border-[#EAE3D9] rounded-lg p-8 shadow-sm min-h-[900px] flex flex-col justify-between">
           <div>
             <h2 className="text-2xl font-bold mb-6 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center justify-between">
-              <span>已選課程清單 ({mySchedule.length} 門)</span>
+              <span className="flex items-center gap-3">
+                <IconLogo className="shrink-0 text-[#8B7B6B]" style={{ width: '32px', height: '32px' }} />
+                <span>已選課程清單 ({mySchedule.length} 門)</span>
+              </span>
               <span className="text-lg font-bold text-[#8B7B6B]">總學分：{totalCredits}</span>
             </h2>
             
@@ -310,8 +313,9 @@ export default function NewExportTemplate({
           <div key={`details-${courseKey}`} id={`export-page-details-${idx}`} className="bg-[#FAF8F5] p-12">
             <div className="bg-white border border-[#EAE3D9] rounded-lg p-8 shadow-sm min-h-[1400px] flex flex-col gap-6">
               
-              <div className="border-b-2 border-[#8B7B6B] pb-4">
-                <div className="flex justify-between items-start">
+              <div className="border-b-2 border-[#8B7B6B] pb-4 flex items-start gap-3">
+                <IconLogo className="shrink-0 text-[#8B7B6B]" style={{ width: '36px', height: '36px' }} />
+                <div className="flex-1 flex justify-between items-start gap-4">
                   <div>
                     <h2 className="text-2xl font-bold text-[#5C5346] mb-1">
                       {course.name} 
@@ -323,7 +327,7 @@ export default function NewExportTemplate({
                       {details.deptClass || course.deptName || ''} | 授課教師：{course.teacher || '教師未定'} | 學分：{course.credits || course.credit || 0}
                     </p>
                   </div>
-                  <span className="text-xs bg-[#F2ECE4] text-[#5C5346] px-2.5 py-1 rounded border border-[#EAE3D9] font-medium">
+                  <span className="text-xs bg-[#F2ECE4] text-[#5C5346] px-2.5 py-1 rounded border border-[#EAE3D9] font-medium shrink-0">
                     課程大綱詳細內容
                   </span>
                 </div>

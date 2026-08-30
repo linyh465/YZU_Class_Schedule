@@ -73,9 +73,10 @@ export default function ExportTemplate({ mySchedule }) {
       <div id="export-page-2" className="bg-[#FAF8F5] p-12">
         <div className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1000px]">
           <h2 className="text-xl font-bold mb-4 text-[#5C5346] border-l-4 border-[#8B7B6B] pl-3 flex items-center">
-          <span>已選課程明細 ({mySchedule.length} 門)</span>
-          <span className="ml-4">總學分 : {mySchedule.reduce((sum, c) => sum + (c.credits || 0), 0)}</span>
-        </h2>
+            <IconLogo className="mr-3 shrink-0 text-[#8B7B6B]" style={{ width: '28px', height: '28px' }} />
+            <span>已選課程明細 ({mySchedule.length} 門)</span>
+            <span className="ml-4">總學分 : {mySchedule.reduce((sum, c) => sum + (c.credits || 0), 0)}</span>
+          </h2>
         <div className="grid grid-cols-2 gap-4">
           {mySchedule.map(course => (
             <div key={course.id} className="flex flex-col p-3 border border-[#EAE3D9] rounded bg-[#FDFBF7]">
@@ -115,10 +116,13 @@ export default function ExportTemplate({ mySchedule }) {
         return (
           <div key={`details-${course.id}`} id={`export-page-details-${idx}`} className="bg-[#FAF8F5] p-12">
             <div className="bg-white border border-[#EAE3D9] rounded-lg p-6 shadow-sm min-h-[1600px] flex flex-col gap-6">
-              <div className="border-b-2 border-[#8B7B6B] pb-4">
-              <h2 className="text-2xl font-bold text-[#5C5346] mb-1">{course.name} <span className="text-lg text-[#8B7B6B] font-normal ml-2">{course.baseId}{course.classCode ? ` (${course.classCode})` : ''}</span></h2>
-              <p className="text-md text-[#5C5346]">{details.deptClass} | 授課教師：{course.teacher}</p>
-            </div>
+              <div className="border-b-2 border-[#8B7B6B] pb-4 flex items-start gap-3">
+                <IconLogo className="shrink-0 text-[#8B7B6B]" style={{ width: '36px', height: '36px' }} />
+                <div>
+                  <h2 className="text-2xl font-bold text-[#5C5346] mb-1">{course.name} <span className="text-lg text-[#8B7B6B] font-normal ml-2">{course.baseId}{course.classCode ? ` (${course.classCode})` : ''}</span></h2>
+                  <p className="text-md text-[#5C5346]">{details.deptClass} | 授課教師：{course.teacher}</p>
+                </div>
+              </div>
             
             <div className="grid grid-cols-2 gap-6 items-start">
               {/* Left Column: Schedule */}
