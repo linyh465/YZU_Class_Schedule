@@ -1,0 +1,109 @@
+import { AlertTriangle, Database, Minus, Pencil, Plus, WifiOff, X } from 'lucide-react';
+
+function formatDate(value) {
+  if (!value) return '尚未提供';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('zh-TW', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hour12: false,
+  }).format(date);
+}
+
+const changeType = {
+  added: { label: '新增', icon: Plus, className: 'text-[#557760] bg-[#E7F1E9] border-[#C8DEC9]' },
+  removed: { label: '停開／移除', icon: Minus, className: 'text-[#9C5A5A] bg-[#F9E9E9] border-[#E8C4C4]' },
+  updated: { label: '異動', icon: Pencil, className: 'text-[#8A651C] bg-[#F8F0D8] border-[#E5D4A6]' },
+};
+
+export default function DataStatusModal({ metadata, changes, isOnline, onClose }) {
+  const statistics = metadata?.statistics || {};
+  const summary = changes?.summary || {};
+  const samples = Array.isArray(changes?.changes) ? changes.changes.slice(0, 8) : [];
+  const hasComparison = Boolean(changes?.comparedTo);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm" onClick={onClose} />
+      <section className="relative z-10 w-full max-w-lg max-h-[min(720px,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-[#D9CFC1] bg-[#FDFBF7] p-5 shadow-2xl text-[#3A352F]">
+        <button onClick={onClose} className="absolute right-4 top-4 p-1 text-[#A89F91] hover:text-[#3A352F]" aria-label="關閉資料狀態">
+          <X size={20} />
+        </button>
+
+        <div className="mb-5 pr-8">
+          <div className="flex items-center gap-2 text-[#8B7B6B]">
+            <Database size={21} />
+            <h2 className="text-lg font-bold">課程資料與異動中心</h2>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-[#7A7268]">資料僅供模擬排課，實際開課資訊請以校方公告與選課系統為準。</p>
+        </div>
+
+        {!isOnline && (
+          <div className="mb-4 flex gap-2 rounded-xl border border-[#E5D4A6] bg-[#F8F0D8] p-3 text-xs text-[#72571D]">
+            <WifiOff size={16} className="shrink-0" />
+            <span>目前離線：可使用已快取的資料，但無法取得下一次更新。</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          {[
+            ['學期', metadata ? `${metadata.academicYear}-${metadata.semester}` : '載入中'],
+            ['課程', statistics.courseCount ?? '—'],
+            ['系所', statistics.departmentCount ?? '—'],
+            ['課綱', statistics.syllabusCount ?? '—'],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-[#EAE3D9] bg-white p-3">
+              <div className="text-[#A89F91]">{label}</div>
+              <div className="mt-1 font-bold text-[#5C5346]">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 rounded-xl border border-[#EAE3D9] bg-white p-3 text-xs">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[#7A7268]">資料產製時間</span>
+            <strong className="text-right text-[#5C5346]">{formatDate(metadata?.generatedAt)}</strong>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-4">
+            <span className="text-[#7A7268]">未排定時間課程</span>
+            <strong className="text-[#8A651C]">{statistics.unscheduledCourseCount ?? '—'} 門</strong>
+          </div>
+          {metadata?.dataVersion && <div className="mt-2 break-all text-[10px] text-[#A89F91]">資料版本：{metadata.dataVersion}</div>}
+        </div>
+
+        <div className="mt-5">
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold"><AlertTriangle size={16} className="text-[#8A651C]" />最近一次比對</h3>
+          {hasComparison ? (
+            <>
+              <div className="mb-3 grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-lg bg-[#E7F1E9] p-2 text-center text-[#557760]">新增 {summary.added || 0}</div>
+                <div className="rounded-lg bg-[#F8F0D8] p-2 text-center text-[#8A651C]">異動 {summary.updated || 0}</div>
+                <div className="rounded-lg bg-[#F9E9E9] p-2 text-center text-[#9C5A5A]">停開／移除 {summary.removed || 0}</div>
+              </div>
+              {samples.length > 0 ? (
+                <div className="space-y-2">
+                  {samples.map((change, index) => {
+                    const style = changeType[change.type] || changeType.updated;
+                    const Icon = style.icon;
+                    return (
+                      <div key={`${change.course?.id || 'course'}-${index}`} className="flex items-start gap-2 rounded-lg border border-[#EAE3D9] bg-white p-2.5 text-xs">
+                        <span className={`mt-0.5 rounded p-1 ${style.className}`}><Icon size={12} /></span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#5C5346]">{change.course?.name || change.course?.id || '未命名課程'}</div>
+                          <div className="mt-0.5 text-[#7A7268]">{style.label}{change.fields?.length ? `：${change.fields.join('、')}` : ''}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <p className="text-xs text-[#7A7268]">此次更新沒有偵測到課程異動。</p>}
+            </>
+          ) : (
+            <p className="rounded-xl border border-dashed border-[#D9CFC1] bg-[#FAF8F5] p-3 text-xs leading-relaxed text-[#7A7268]">目前沒有前一版資料可比對。下次以爬蟲更新同學期資料後，系統會自動列出新增、移除及時間／教師／教室等異動。</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

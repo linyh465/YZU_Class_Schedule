@@ -1,5 +1,5 @@
 import React from 'react';
-import { Smartphone, Layers, RefreshCw, PlusCircle, X, CheckCircle } from 'lucide-react';
+import { Smartphone, Layers, RefreshCw, PlusCircle, X } from 'lucide-react';
 
 export default function SyncImportModal({ incomingData, onOverwrite, onMerge, onCancel }) {
   if (!incomingData) return null;

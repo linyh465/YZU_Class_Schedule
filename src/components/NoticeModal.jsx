@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { 
   AlertTriangle, ShieldCheck, Calendar, ExternalLink, 
-  ArrowRight, CheckCircle2, Info, BookOpen, UserCheck, X
+  ArrowRight, CheckCircle2, BookOpen, UserCheck, X
 } from 'lucide-react';
 import IconLogo from './IconLogo';
 

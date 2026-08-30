@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  Search, FileText, AlertCircle, Trash2, Calendar, 
-  Download, Upload, ExternalLink, X, Clock, MapPin, User, ChevronDown, 
-  Image as ImageIcon, FileJson, Plus, Copy, Edit2, Check, QrCode, 
-  Layers, AlertTriangle, Zap, ZapOff, Smartphone, Info, ArrowUpDown
+  Search, FileText, AlertCircle, Trash2, Database,
+  ExternalLink, X, Clock, MapPin, User, Plus, Copy, Edit2, Check, QrCode,
+  AlertTriangle, Zap, ZapOff, WifiOff, Info, ArrowUpDown
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import LZString from 'lz-string';
-import { createRoot } from 'react-dom/client';
 
 import IconLogo from './components/IconLogo';
 import QRCodeModal from './components/QRCodeModal';
@@ -17,10 +13,17 @@ import SyncImportModal from './components/SyncImportModal';
 import NewExportTemplate from './components/NewExportTemplate';
 import NoticeModal from './components/NoticeModal';
 import ImportExportModal from './components/ImportExportModal';
+import DataStatusModal from './components/DataStatusModal';
+import { createScheduleBackup, parseScheduleBackup } from './lib/scheduleBackup';
 
 const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
 const STORAGE_OLD_KEY = 'yzu_new_schedule';
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
+const DEFAULT_TERM = { academicYear: '115', semester: '1' };
+
+function termFileName(prefix, term) {
+  return `${prefix}_${term.academicYear}_${term.semester}.json`;
+}
 
 const DAYS = ['一', '二', '三', '四', '五', '六'];
 
@@ -64,9 +67,9 @@ function getCourseName(course) {
   return cname.replace(/^[^,]+,[^,]+,[^ ]+\s*/, '').trim() || course.cos_id || '未命名課程';
 }
 
-function getSyllabusLink(baseId, classCode) {
+function getSyllabusLink(baseId, classCode, academicYear = DEFAULT_TERM.academicYear, semester = DEFAULT_TERM.semester) {
   const c = classCode === 'AB' ? 'A' : (classCode || 'A');
-  return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=${baseId}&c=${c}`;
+  return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=${academicYear}&s=${semester}&id=${baseId}&c=${c}`;
 }
 
 function formatTimes(times) {
@@ -202,7 +205,13 @@ export default function NewApp() {
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [showNoticeModal, setShowNoticeModal] = useState(true);
+  const [showDataStatus, setShowDataStatus] = useState(false);
   const [incomingShareData, setIncomingShareData] = useState(null);
+  const [courseDataMeta, setCourseDataMeta] = useState(null);
+  const [courseChanges, setCourseChanges] = useState(null);
+  const [courseTerm, setCourseTerm] = useState(DEFAULT_TERM);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const courseDetailsPromiseRef = useRef(null);
 
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
@@ -216,6 +225,17 @@ export default function NewApp() {
   useEffect(() => {
     localStorage.setItem(STORAGE_ALLOW_CONFLICT_KEY, String(allowConflict));
   }, [allowConflict]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // 多工作表管理 (Sheets)
   const [sheets, setSheets] = useState(() => {
@@ -258,8 +278,11 @@ export default function NewApp() {
   }, [sheets]);
 
   // 目前使用中的工作表
-  const activeSheet = sheets.find(s => s.id === activeSheetId) || sheets[0] || { id: 'sheet-default', name: '主要課表', courses: [] };
-  const mySchedule = activeSheet.courses || [];
+  const activeSheet = useMemo(
+    () => sheets.find(s => s.id === activeSheetId) || sheets[0] || { id: 'sheet-default', name: '主要課表', courses: [] },
+    [sheets, activeSheetId],
+  );
+  const mySchedule = useMemo(() => activeSheet.courses || [], [activeSheet]);
 
   const updateCurrentSchedule = (newCourses) => {
     setSheets(prev => prev.map(s => {
@@ -270,42 +293,93 @@ export default function NewApp() {
     }));
   };
 
-  // 載入 115-1 課程資料庫與課綱資料
+  // 載入課程資料與資料版本資訊。完整課綱在使用者匯出時才按需載入，避免首屏多下載 5MB 以上資料。
   useEffect(() => {
     const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
-    
-    // 1. 載入全校課程
-    fetch(`${base}data/courses_115_1.json`)
-      .then(r => r.json())
-      .then(data => {
-        setAllCourses(data);
-        const deptMap = new Map();
-        data.forEach(c => {
-          if (c.dept_name_s && !deptMap.has(c.dept_no)) {
-            deptMap.set(c.dept_no, c.dept_name_s);
-          }
-        });
-        const depts = Array.from(deptMap.entries())
-          .map(([no, name]) => ({ dept_no: no, dept_name_s: name }))
-          .sort((a, b) => a.dept_no.localeCompare(b.dept_no));
-        setDepartments(depts);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Failed to load courses:', err);
-        setLoading(false);
+    const controller = new AbortController();
+    const loadJson = (file) => fetch(`${base}data/${file}`, { signal: controller.signal })
+      .then(r => {
+        if (!r.ok) throw new Error(`無法載入 ${file}（HTTP ${r.status}）`);
+        return r.json();
       });
 
-    // 2. 載入全校課綱詳細資料（用於 PDF 匯出）
-    fetch(`${base}data/allCourseDetails_115_1.json`)
-      .then(r => r.json())
-      .then(details => {
-        setCourseDetailsMap(details);
-      })
-      .catch(() => {
-        // 嘗試從備用路徑讀取
+    const isValidTerm = (term) => term
+      && /^\d{3}$/.test(String(term.academicYear))
+      && /^[1-3]$/.test(String(term.semester));
+
+    const loadCourseData = async () => {
+      let term = DEFAULT_TERM;
+      try {
+        const configuredTerm = await loadJson('current_term.json');
+        if (isValidTerm(configuredTerm)) {
+          term = {
+            academicYear: String(configuredTerm.academicYear),
+            semester: String(configuredTerm.semester),
+          };
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') console.warn('Failed to load current term; using fallback term.', err);
+      }
+      if (controller.signal.aborted) return;
+      setCourseTerm(term);
+
+      loadJson(termFileName('courses', term))
+        .then(data => {
+          if (!Array.isArray(data)) throw new Error('課程資料格式錯誤');
+          setAllCourses(data);
+          const deptMap = new Map();
+          data.forEach(c => {
+            if (c.dept_name_s && !deptMap.has(c.dept_no)) {
+              deptMap.set(c.dept_no, c.dept_name_s);
+            }
+          });
+          const depts = Array.from(deptMap.entries())
+            .map(([no, name]) => ({ dept_no: no, dept_name_s: name }))
+            .sort((a, b) => a.dept_no.localeCompare(b.dept_no));
+          setDepartments(depts);
+          setLoading(false);
+        })
+        .catch(err => {
+          if (err.name === 'AbortError') return;
+          console.error('Failed to load courses:', err);
+          setLoading(false);
+        });
+
+      loadJson(termFileName('course_metadata', term)).then(setCourseDataMeta).catch(err => {
+        if (err.name !== 'AbortError') console.warn('Failed to load course metadata:', err);
       });
+      loadJson(termFileName('course_changes', term)).then(setCourseChanges).catch(err => {
+        if (err.name !== 'AbortError') console.warn('Failed to load course changes:', err);
+      });
+    };
+
+    loadCourseData();
+
+    return () => controller.abort();
   }, []);
+
+  const loadCourseDetails = async () => {
+    if (Object.keys(courseDetailsMap).length > 0) return courseDetailsMap;
+    if (courseDetailsPromiseRef.current) return courseDetailsPromiseRef.current;
+
+    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
+    courseDetailsPromiseRef.current = fetch(`${base}data/${termFileName('allCourseDetails', courseTerm)}`)
+      .then(r => {
+        if (!r.ok) throw new Error(`無法載入課綱資料（HTTP ${r.status}）`);
+        return r.json();
+      })
+      .then(details => {
+        if (!details || Array.isArray(details)) throw new Error('課綱資料格式錯誤');
+        setCourseDetailsMap(details);
+        return details;
+      })
+      .finally(() => {
+        courseDetailsPromiseRef.current = null;
+      });
+    return courseDetailsPromiseRef.current;
+  };
+
+  const syllabusLink = (baseId, classCode) => getSyllabusLink(baseId, classCode, courseTerm.academicYear, courseTerm.semester);
 
   // 檢查 URL 中的共享課表 Hash (支援 #s= 超極簡格式 與 #share= 完整格式)
   useEffect(() => {
@@ -474,7 +548,7 @@ export default function NewApp() {
 
   // 檢查目前課表是否存在任何衝堂課程（禁止匯出之判定條件）
   const hasCurrentConflicts = useMemo(() => {
-    for (const [code, courses] of selectedTimeSlots.entries()) {
+    for (const courses of selectedTimeSlots.values()) {
       if (courses.length > 1) {
         return true;
       }
@@ -485,7 +559,7 @@ export default function NewApp() {
   // 取得目前衝堂的課程名稱清單
   const conflictCourseNames = useMemo(() => {
     const set = new Set();
-    for (const [code, courses] of selectedTimeSlots.entries()) {
+    for (const courses of selectedTimeSlots.values()) {
       if (courses.length > 1) {
         courses.forEach(c => set.add(getCourseName(c)));
       }
@@ -629,10 +703,14 @@ export default function NewApp() {
       toast.error(`課表上有衝堂之課程（${conflictCourseNames.join('、')}），禁止匯出資料！請先移出衝堂課程。`, { duration: 5000, ...toastStyle });
       return;
     }
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(sheets, null, 2));
+    const backup = createScheduleBackup(sheets, {
+      academicYear: courseDataMeta?.academicYear || courseTerm.academicYear,
+      semester: courseDataMeta?.semester || courseTerm.semester,
+    });
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backup, null, 2));
     const dlAnchor = document.createElement('a');
     dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", `YZU_115-1_課表群組.json`);
+    dlAnchor.setAttribute("download", `YZU_${courseDataMeta?.academicYear || courseTerm.academicYear}-${courseDataMeta?.semester || courseTerm.semester}_課表備份.json`);
     dlAnchor.click();
     toast.success('已匯出完整課表 JSON 資料', toastStyle);
   };
@@ -661,21 +739,23 @@ export default function NewApp() {
 
       // 2. 直接 JSON 格式解析
       const data = JSON.parse(content.trim());
-      if (Array.isArray(data)) {
-        if (data.length > 0 && data[0].courses !== undefined) {
-          setSheets(data);
-          setActiveSheetId(data[0].id);
-          toast.success(`成功匯入 ${data.length} 個工作表！`, toastStyle);
-          return true;
-        } else {
-          updateCurrentSchedule(data);
-          toast.success(`成功匯入 ${data.length} 門課程！`, toastStyle);
-          return true;
-        }
-      } else {
-        toast.error('無效的課表資料格式', toastStyle);
+      const isSingleScheduleArray = Array.isArray(data) && (data.length === 0 || data[0]?.courses === undefined);
+      const imported = parseScheduleBackup(data);
+      if (isSingleScheduleArray) {
+        const courses = imported.sheets[0]?.courses || [];
+        updateCurrentSchedule(courses);
+        toast.success(`成功匯入 ${courses.length} 門課程！`, toastStyle);
+        return true;
+      }
+
+      if (imported.sheets.length === 0) {
+        toast.error('備份中沒有可匯入的工作表', toastStyle);
         return false;
       }
+      setSheets(imported.sheets);
+      setActiveSheetId(imported.sheets[0].id);
+      toast.success(`成功匯入 ${imported.sheets.length} 個工作表！`, toastStyle);
+      return true;
     } catch (err) {
       console.error(err);
       toast.error('解析檔案失敗，請確認是否為本系統匯出之 JSON 或 PDF 檔案', toastStyle);
@@ -718,6 +798,7 @@ export default function NewApp() {
     document.body.appendChild(iframe);
 
     try {
+      const { default: html2canvas } = await import('html2canvas');
       const doc = iframe.contentWindow.document;
       doc.open();
       const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(el => el.outerHTML).join('\n');
@@ -776,6 +857,18 @@ export default function NewApp() {
     }
     const toastId = toast.loading(includeSyllabi ? '正在產生完整 PDF（含各科課綱）...' : '正在產生精簡版 PDF...', toastStyle);
 
+    if (includeSyllabi && Object.keys(courseDetailsMap).length === 0) {
+      try {
+        await loadCourseDetails();
+        // 等待 React 將按需載入的課綱渲染至隱藏的匯出樣板。
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      } catch (err) {
+        console.error(err);
+        toast.error('完整課綱資料載入失敗，請確認網路後重試', { id: toastId, ...toastStyle });
+        return;
+      }
+    }
+
     const p1El = document.getElementById('export-page-1');
     const p2El = document.getElementById('export-page-2');
     if (!p1El || !p2El) {
@@ -788,6 +881,10 @@ export default function NewApp() {
     document.body.appendChild(iframe);
 
     try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
       const doc = iframe.contentWindow.document;
       doc.open();
       const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(el => el.outerHTML).join('\n');
@@ -1060,6 +1157,15 @@ export default function NewApp() {
         onClose={() => setShowNoticeModal(false)} 
       />
 
+      {showDataStatus && (
+        <DataStatusModal
+          metadata={courseDataMeta}
+          changes={courseChanges}
+          isOnline={isOnline}
+          onClose={() => setShowDataStatus(false)}
+        />
+      )}
+
       {/* 課表匯入與匯出彈窗 */}
       <ImportExportModal 
         isOpen={showImportExportModal}
@@ -1129,7 +1235,7 @@ export default function NewApp() {
               <span className="leading-tight md:leading-normal whitespace-nowrap">
                 元智大學 模擬排課系統
                 <span className="text-xs ml-2 bg-[#EAE3D9]/60 text-[#5C5346] px-2 py-0.5 rounded font-normal hidden sm:inline border border-[#D9CFC1]">
-                  115-1 全校版
+                  {courseDataMeta ? `${courseDataMeta.academicYear}-${courseDataMeta.semester} 全校版` : `${courseTerm.academicYear}-${courseTerm.semester} 資料載入中`}
                 </span>
               </span>
             </h1>
@@ -1171,6 +1277,20 @@ export default function NewApp() {
               title="生成跨裝置同步 QR Code"
             >
               <QrCode size={16} /> <span className="hidden lg:inline">分享課表</span>
+            </button>
+
+            {/* 課程資料版本與異動 */}
+            <button
+              onClick={() => setShowDataStatus(true)}
+              className={`flex items-center gap-1.5 bg-transparent border p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 ${
+                isOnline
+                  ? 'border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white'
+                  : 'border-[#8A651C] text-[#8A651C] hover:bg-[#8A651C] hover:text-white'
+              }`}
+              title="查看課程資料版本與最近異動"
+            >
+              {isOnline ? <Database size={16} /> : <WifiOff size={16} />}
+              <span className="hidden lg:inline">資料狀態</span>
             </button>
 
             {/* 注意事項按鈕 */}
@@ -1407,7 +1527,7 @@ export default function NewApp() {
                   const isSelected = mySchedule.some(c => courseKey(c) === key);
                   const conflicts = isSelected ? [] : checkConflicts(course);
                   const hasConflict = conflicts.length > 0;
-                  const syllabusUrl = getSyllabusLink(course.cos_id, course.cos_class);
+                  const syllabusUrl = syllabusLink(course.cos_id, course.cos_class);
                   const typeInfo = getCourseTypeInfo(course);
 
                   return (
@@ -1726,7 +1846,7 @@ export default function NewApp() {
 
               <div className="flex gap-3">
                 <a 
-                  href={getSyllabusLink(activeModalCourse.baseId || activeModalCourse.cos_id, activeModalCourse.classCode || activeModalCourse.cos_class)} 
+                  href={syllabusLink(activeModalCourse.baseId || activeModalCourse.cos_id, activeModalCourse.classCode || activeModalCourse.cos_class)}
                   target="_blank" 
                   rel="noreferrer" 
                   className="flex-1 flex justify-center items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white py-2.5 rounded font-medium text-sm md:text-base transition-colors duration-300"

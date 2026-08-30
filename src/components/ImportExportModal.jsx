@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Upload, Download, Image as ImageIcon, FileText, 
-  Calendar, FileJson, AlertTriangle, FileUp, Clipboard, Check, ArrowRight
+  Calendar, FileJson, AlertTriangle, FileUp, Clipboard, Check
 } from 'lucide-react';
 
 export default function ImportExportModal({

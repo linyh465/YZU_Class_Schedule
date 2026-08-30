@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { X, Copy, Check, QrCode, Smartphone, Loader2, Zap } from 'lucide-react';
+import { X, Copy, Check, QrCode, Smartphone, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function QRCodeModal({ shareUrl, onClose, scheduleName, courseCount, totalCredits }) {
