@@ -224,6 +224,7 @@ export default function NewApp({
   courseDetailsDirectory = dataDirectory,
   storageNamespace = '',
   releaseLabel = '',
+  enableCourseMessageReview = false,
 } = {}) {
   const normalizedDataDirectory = normalizeDataDirectory(dataDirectory);
   const normalizedCourseDetailsDirectory = normalizeDataDirectory(courseDetailsDirectory);
@@ -1798,7 +1799,7 @@ export default function NewApp({
                               <FileText size={15} />
                             </a>
 
-                            {selectionMessage && (
+                            {enableCourseMessageReview && selectionMessage && (
                               <div className="group/message relative inline-flex shrink-0">
                                 <button
                                   type="button"
@@ -1823,6 +1824,22 @@ export default function NewApp({
                                     <AlertCircle size={14} className="text-[#E6C687]" /> 選課訊息
                                   </div>
                                   <p className="leading-relaxed break-words">{selectionMessage}</p>
+                                </div>
+                              </div>
+                            )}
+                            {!enableCourseMessageReview && hasConflict && (
+                              <div className="group/alert inline-block shrink-0">
+                                <span className="cursor-pointer text-[#C4820A] hover:text-[#995B00] transition-colors p-0.5 inline-flex items-center" title="衝堂警示">
+                                  <AlertCircle size={16} />
+                                </span>
+                                <div className="absolute left-2 right-2 top-8 hidden group-hover/alert:block p-3 bg-[#3A352F] text-white text-xs rounded-xl shadow-2xl z-50 pointer-events-none animate-in fade-in border border-white/15">
+                                  <div className="font-bold text-[#E6C687] mb-1 flex items-center gap-1">
+                                    <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示：
+                                  </div>
+                                  <div className="leading-snug text-white font-medium">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                                  <div className="text-[11px] text-[#D9CFC1] mt-1.5 pt-1.5 border-t border-white/10">
+                                    {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -1868,36 +1885,51 @@ export default function NewApp({
                           )}
                         </div>
 
-                        {/* 衝堂提示與加選操作維持在同一個按鈕旁，避免與選課訊息混淆。 */}
-                        <div className={hasConflict ? 'group/conflict relative shrink-0' : 'relative shrink-0'} tabIndex={hasConflict ? 0 : undefined}>
+                        {enableCourseMessageReview ? (
+                          /* 衝堂提示與加選操作維持在同一個按鈕旁，避免與選課訊息混淆。 */
+                          <div className={hasConflict ? 'group/conflict relative shrink-0' : 'relative shrink-0'} tabIndex={hasConflict ? 0 : undefined}>
+                            <button
+                              disabled={isSelected || (hasConflict && !allowConflict)}
+                              onClick={() => addCourse(course)}
+                              className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                                isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
+                                hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
+                                hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
+                                'bg-[#8B7B6B] hover:bg-[#736354] text-white'
+                              }`}
+                            >
+                              {hasConflict && <AlertCircle size={14} aria-hidden="true" />}
+                              {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
+                            </button>
+                            {hasConflict && (
+                              <div
+                                role="tooltip"
+                                className="pointer-events-none absolute right-0 top-full z-50 mt-2 hidden w-64 rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in group-hover/conflict:block group-focus-within/conflict:block"
+                              >
+                                <div className="mb-1 flex items-center gap-1 font-bold text-[#E6C687]">
+                                  <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示
+                                </div>
+                                <div className="font-medium leading-snug">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
+                                <div className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] text-[#D9CFC1]">
+                                  {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
                           <button
                             disabled={isSelected || (hasConflict && !allowConflict)}
                             onClick={() => addCourse(course)}
-                            className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                            className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
                               isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
                               hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
                               hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
                               'bg-[#8B7B6B] hover:bg-[#736354] text-white'
                             }`}
                           >
-                            {hasConflict && <AlertCircle size={14} aria-hidden="true" />}
                             {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
                           </button>
-                          {hasConflict && (
-                            <div
-                              role="tooltip"
-                              className="pointer-events-none absolute right-0 top-full z-50 mt-2 hidden w-64 rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in group-hover/conflict:block group-focus-within/conflict:block"
-                            >
-                              <div className="mb-1 flex items-center gap-1 font-bold text-[#E6C687]">
-                                <AlertTriangle size={14} className="text-[#E6C687]" /> 衝堂警示
-                              </div>
-                              <div className="font-medium leading-snug">與【{getCourseName(conflicts[0].course)}】時段衝突</div>
-                              <div className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px] text-[#D9CFC1]">
-                                {allowConflict ? '✓ 目前已開啟允許衝堂，可直接加選' : '✕ 目前禁止衝堂，請開啟「允許衝堂」後即可加選'}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
                   );

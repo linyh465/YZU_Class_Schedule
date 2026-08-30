@@ -9,6 +9,7 @@ export default function TestApp() {
       courseDetailsDirectory="data"
       storageNamespace="yzu-course-message-test"
       releaseLabel="選課訊息測試版"
+      enableCourseMessageReview
     />
   );
 }
