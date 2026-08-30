@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildCourseChangeReport, buildCourseMetadata } from './courseDataVersioning.js';
+import { buildAvailableTermCatalog } from './termCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,6 +59,7 @@ async function main() {
     const metadataFile = path.join(outDir, `course_metadata_${suffix}.json`);
     const changesFile = path.join(outDir, `course_changes_${suffix}.json`);
     const currentTermFile = path.join(outDir, 'current_term.json');
+    const termCatalogFile = path.join(outDir, 'available_terms.json');
     let previousCourses = [];
     let previousMetadata = null;
     let previousModifiedAt = null;
@@ -216,6 +218,22 @@ async function main() {
     });
     fs.writeFileSync(metadataFile, JSON.stringify(metadata, null, 2) + '\n', 'utf-8');
     fs.writeFileSync(changesFile, JSON.stringify(changes, null, 2) + '\n', 'utf-8');
+    let existingTermCatalog = {};
+    if (fs.existsSync(termCatalogFile)) {
+        try {
+            existingTermCatalog = JSON.parse(fs.readFileSync(termCatalogFile, 'utf-8'));
+        } catch (error) {
+            console.warn('Existing term catalog could not be read; rebuilding it from course files.', error.message);
+        }
+    }
+    const activeTerm = process.argv.includes('--activate')
+        ? { academicYear: YEAR, semester: SMTR }
+        : existingTermCatalog.defaultTerm;
+    fs.writeFileSync(termCatalogFile, JSON.stringify(buildAvailableTermCatalog({
+        existingCatalog: existingTermCatalog,
+        courseFileNames: fs.readdirSync(outDir),
+        defaultTerm: activeTerm,
+    }), null, 2) + '\n', 'utf-8');
     if (process.argv.includes('--activate')) {
         fs.writeFileSync(currentTermFile, JSON.stringify({
             academicYear: YEAR,

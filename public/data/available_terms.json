@@ -7,7 +7,17 @@
     {
       "academicYear": "115",
       "semester": "1",
-      "label": "115-1（選課訊息測試資料）"
+      "label": "115-1"
+    },
+    {
+      "academicYear": "114",
+      "semester": "2",
+      "label": "114-2"
+    },
+    {
+      "academicYear": "114",
+      "semester": "1",
+      "label": "114-1"
     }
   ]
 }

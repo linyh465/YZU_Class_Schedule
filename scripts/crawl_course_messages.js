@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as cheerio from 'cheerio';
 import { buildCourseChangeReport, buildCourseMetadata, courseKey } from './courseDataVersioning.js';
+import { buildAvailableTermCatalog } from './termCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -322,10 +323,12 @@ async function main() {
     semester: String(semester),
     activatedAt: generatedAt,
   });
-  writeJson(path.join(outputDir, 'available_terms.json'), {
+  const catalogFile = path.join(outputDir, 'available_terms.json');
+  writeJson(catalogFile, buildAvailableTermCatalog({
+    existingCatalog: readJson(catalogFile, {}),
+    courseFileNames: fs.readdirSync(outputDir),
     defaultTerm: { academicYear: String(year), semester: String(semester) },
-    terms: [{ academicYear: String(year), semester: String(semester), label: `${year}-${semester}（選課訊息測試資料）` }],
-  });
+  }));
   console.log(`已更新${promote ? '正式' : '測試'}資料：${outputDir}`);
 }
 
