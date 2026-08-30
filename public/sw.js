@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'yzu-class-schedule-v1.1.0';
+const CACHE_VERSION = 'yzu-class-schedule-v1.1.1';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -10,7 +10,6 @@ async function preCacheApp() {
   const cache = await caches.open(APP_CACHE);
   await cache.addAll([
     appUrl(),
-    appUrl('new/'),
     appUrl('manifest.webmanifest'),
     appUrl('data/current_term.json'),
     appUrl('data/available_terms.json'),
@@ -93,7 +92,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl('new/'))));
+    event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl())));
     return;
   }
 

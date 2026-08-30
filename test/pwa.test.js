@@ -24,12 +24,15 @@ test('PWA manifest includes standard install icons and opens the main app', () =
   }
 });
 
-test('both application entry pages link to the PWA manifest', () => {
-  for (const file of ['index.html', 'new.html']) {
-    const html = fs.readFileSync(path.join(root, file), 'utf-8');
-    assert.match(html, /rel="manifest" href="%BASE_URL%manifest\.webmanifest"/);
-    assert.match(html, /rel="apple-touch-icon" href="%BASE_URL%icons\/pwa-192\.png"/);
-  }
+test('only the canonical home page can install the PWA', () => {
+  const home = fs.readFileSync(path.join(root, 'index.html'), 'utf-8');
+  const legacy = fs.readFileSync(path.join(root, 'new.html'), 'utf-8');
+  const legacyEntry = fs.readFileSync(path.join(root, 'src/new-main.jsx'), 'utf-8');
+
+  assert.match(home, /rel="manifest" href="%BASE_URL%manifest\.webmanifest"/);
+  assert.match(home, /rel="apple-touch-icon" href="%BASE_URL%icons\/pwa-192\.png"/);
+  assert.doesNotMatch(legacy, /rel="manifest"/);
+  assert.match(legacyEntry, /window\.location\.replace/);
 });
 
 test('service worker precaches every configured course catalog', () => {
@@ -37,4 +40,6 @@ test('service worker precaches every configured course catalog', () => {
   assert.match(serviceWorker, /data\/available_terms\.json/);
   assert.match(serviceWorker, /termCatalog\?\.terms/);
   assert.match(serviceWorker, /data\/courses_\$\{suffix\}\.json/);
+  assert.doesNotMatch(serviceWorker, /appUrl\('new\/'\)/);
+  assert.match(serviceWorker, /caches\.match\(appUrl\(\)\)/);
 });
