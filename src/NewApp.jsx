@@ -1782,7 +1782,7 @@ export default function NewApp({
                       }`}
                     >
                       <div className="flex justify-between items-start gap-2.5">
-                        <div className="flex-1 min-w-0">
+                        <div className="relative flex-1 min-w-0">
                           
                           {/* 課名、課綱、選課訊息標示 */}
                           <div className="font-bold text-sm md:text-base text-[#3A352F] flex items-center gap-1.5 mb-1.5">
@@ -1800,7 +1800,7 @@ export default function NewApp({
                             </a>
 
                             {enableCourseMessageReview && selectionMessage && (
-                              <div className="group/message relative inline-flex shrink-0">
+                              <div className="group/message inline-flex shrink-0">
                                 <button
                                   type="button"
                                   className="inline-flex items-center p-0.5 text-[#C4820A] transition-colors hover:text-[#995B00]"
@@ -1816,7 +1816,7 @@ export default function NewApp({
                                 </button>
                                 <div
                                   role="tooltip"
-                                  className={`absolute left-0 top-7 z-50 w-72 rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in ${
+                                  className={`absolute inset-x-0 top-7 z-50 max-h-48 overflow-y-auto rounded-xl border border-white/15 bg-[#3A352F] p-3 text-xs text-white shadow-2xl animate-in fade-in ${
                                     expandedSelectionMessageKey === key ? 'block' : 'hidden group-hover/message:block group-focus-within/message:block'
                                   }`}
                                 >
