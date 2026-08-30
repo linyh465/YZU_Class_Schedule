@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { courseDatabase_115, getSyllabusLink, formatTimes, colorPalette, getGradeClassLabel } from '../data';
-import { Search, AlertCircle, FileText } from 'lucide-react';
+import { Search, AlertCircle, Clock, FileText, Lightbulb } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function Sidebar({ mySchedule, addCourse, setMySchedule }) {
@@ -171,12 +171,14 @@ export default function Sidebar({ mySchedule, addCourse, setMySchedule }) {
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.teacher}</span>
                       <span className="bg-[#F9F7F1] px-1.5 py-0.5 rounded border border-[#EAE3D9]">{course.credits}學分</span>
                     </div>
-                    <div className="text-xs text-[#5C5346] font-medium mt-1.5 opacity-80">
-                      🕒 {formatTimes(course.times) || '時段未排定 (待查/代表隊)'}
+                    <div className="text-xs text-[#5C5346] font-medium mt-1.5 opacity-80 flex items-center gap-1">
+                      <Clock size={13} className="text-[#8B7B6B] shrink-0" />
+                      <span>{formatTimes(course.times) || '時段未排定 (待查/代表隊)'}</span>
                     </div>
                     {course.notes && (
-                      <div className="text-[11px] text-[#8B7B6B] mt-1 line-clamp-1 opacity-90" title={course.notes}>
-                        💡 {course.notes.replace(/^選課訊息：/, '')}
+                      <div className="text-[11px] text-[#8B7B6B] mt-1 line-clamp-1 opacity-90 flex items-center gap-1" title={course.notes}>
+                        <Lightbulb size={12} className="shrink-0" />
+                        <span className="truncate">{course.notes.replace(/^選課訊息：/, '')}</span>
                       </div>
                     )}
                     {hasConflict && !isSelected && (

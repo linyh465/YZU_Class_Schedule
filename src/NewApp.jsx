@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Search, FileText, AlertCircle, Trash2, Database,
   ExternalLink, X, Clock, MapPin, User, Plus, Copy, Edit2, Check, QrCode,
-  AlertTriangle, Zap, ZapOff, WifiOff, Info, ArrowUpDown
+  AlertTriangle, CircleSlash, Menu, MousePointerClick, Zap, ZapOff, WifiOff, Info, ArrowUpDown
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import LZString from 'lz-string';
@@ -14,6 +14,7 @@ import NewExportTemplate from './components/NewExportTemplate';
 import NoticeModal from './components/NoticeModal';
 import ImportExportModal from './components/ImportExportModal';
 import DataStatusModal from './components/DataStatusModal';
+import MobileToolsDrawer from './components/MobileToolsDrawer';
 import { createScheduleBackup, parseScheduleBackup } from './lib/scheduleBackup';
 
 const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
@@ -206,6 +207,7 @@ export default function NewApp() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [showNoticeModal, setShowNoticeModal] = useState(true);
   const [showDataStatus, setShowDataStatus] = useState(false);
+  const [showMobileTools, setShowMobileTools] = useState(false);
   const [incomingShareData, setIncomingShareData] = useState(null);
   const [courseDataMeta, setCourseDataMeta] = useState(null);
   const [courseChanges, setCourseChanges] = useState(null);
@@ -225,6 +227,19 @@ export default function NewApp() {
   useEffect(() => {
     localStorage.setItem(STORAGE_ALLOW_CONFLICT_KEY, String(allowConflict));
   }, [allowConflict]);
+
+  const toggleAllowConflict = () => {
+    setAllowConflict((current) => {
+      const next = !current;
+      toast(next ? '已開啟允許衝堂功能' : '已關閉允許衝堂', {
+        icon: next
+          ? <Zap size={18} className="text-[#C4820A]" />
+          : <CircleSlash size={18} className="text-[#8B7B6B]" />,
+        ...toastStyle
+      });
+      return next;
+    });
+  };
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -618,7 +633,10 @@ export default function NewApp() {
 
     updateCurrentSchedule(prev => [...prev, newCourse]);
     if (conflicts.length > 0) {
-      toast(`已排入衝堂課程【${getCourseName(course)}】`, { icon: '⚠️', ...toastStyle });
+      toast(`已排入衝堂課程【${getCourseName(course)}】`, {
+        icon: <AlertTriangle size={18} className="text-[#C4820A]" />,
+        ...toastStyle
+      });
     } else {
       toast.success(`已將【${getCourseName(course)}】排入課表`, toastStyle);
     }
@@ -1182,6 +1200,20 @@ export default function NewApp() {
         onImportJsonText={handleImportContent}
       />
 
+      <MobileToolsDrawer
+        isOpen={showMobileTools}
+        onClose={() => setShowMobileTools(false)}
+        allowConflict={allowConflict}
+        hasConflicts={hasCurrentConflicts}
+        isOnline={isOnline}
+        hasCourses={mySchedule.length > 0}
+        onToggleConflict={toggleAllowConflict}
+        onOpenQRCode={() => setShowQRModal(true)}
+        onOpenDataStatus={() => setShowDataStatus(true)}
+        onOpenImportExport={() => setShowImportExportModal(true)}
+        onClear={clearSchedule}
+      />
+
       {/* 共享 QR Code 彈窗 */}
       {showQRModal && (
         <QRCodeModal 
@@ -1233,7 +1265,8 @@ export default function NewApp() {
             <h1 className="text-base md:text-xl font-bold flex items-center gap-1.5 md:gap-2">
               <IconLogo className="h-6 w-6 md:h-7 md:w-7 text-[#8B7B6B] shrink-0" />
               <span className="leading-tight md:leading-normal whitespace-nowrap">
-                元智大學 模擬排課系統
+                <span className="sm:hidden">元智排課</span>
+                <span className="hidden sm:inline">元智大學 模擬排課系統</span>
                 <span className="text-xs ml-2 bg-[#EAE3D9]/60 text-[#5C5346] px-2 py-0.5 rounded font-normal hidden sm:inline border border-[#D9CFC1]">
                   {courseDataMeta ? `${courseDataMeta.academicYear}-${courseDataMeta.semester} 全校版` : `${courseTerm.academicYear}-${courseTerm.semester} 資料載入中`}
                 </span>
@@ -1247,18 +1280,12 @@ export default function NewApp() {
             </div>
           </div>
 
-          {/* 右側操作按鈕區 */}
-          <div className="flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
+          {/* 桌面版右側操作按鈕區 */}
+          <div className="hidden lg:flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
             
             {/* 允許衝堂開關 */}
             <button 
-              onClick={() => {
-                setAllowConflict(!allowConflict);
-                toast(allowConflict ? '已關閉允許衝堂' : '已開啟允許衝堂功能', {
-                  icon: allowConflict ? '🚫' : '⚡',
-                  ...toastStyle
-                });
-              }}
+              onClick={toggleAllowConflict}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs md:text-sm border transition-all duration-300 ${
                 allowConflict 
                   ? 'bg-[#EAE1C8] border-[#BFA875] text-[#5C481A] font-bold shadow-sm' 
@@ -1329,6 +1356,36 @@ export default function NewApp() {
                 <Trash2 size={16} /> <span className="hidden md:inline">清空</span>
               </button>
             )}
+          </div>
+
+          {/* 手機版僅保留獨立注意事項與整合功能選單 */}
+          <div className="flex lg:hidden items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowNoticeModal(true)}
+              className="flex items-center justify-center rounded border border-[#8B7B6B] p-2 text-[#8B7B6B] transition-colors hover:bg-[#8B7B6B] hover:text-white"
+              title="查看注意事項與系統聲明"
+              aria-label="注意事項"
+            >
+              <Info size={16} />
+              <span className="text-xs font-bold sm:hidden">注意</span>
+              <span className="hidden text-sm font-bold sm:inline">注意事項</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMobileTools(true)}
+              className={`relative flex items-center justify-center rounded border p-2 transition-colors ${
+                hasCurrentConflicts
+                  ? 'border-[#9C5A5A] text-[#9C5A5A] hover:bg-[#9C5A5A] hover:text-white'
+                  : 'border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white'
+              }`}
+              title="開啟功能選單"
+              aria-label="開啟功能選單"
+              aria-expanded={showMobileTools}
+            >
+              <Menu size={18} />
+              {hasCurrentConflicts && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#9C5A5A] ring-2 ring-[#FAF8F5]" />}
+            </button>
           </div>
         </header>
 
@@ -1417,8 +1474,8 @@ export default function NewApp() {
           </button>
         </div>
 
-        {/* 行動版頁籤切換與清空按鈕 */}
-        <div className="lg:hidden flex items-center justify-between border-b border-[#EAE3D9] bg-white shrink-0 pr-2.5">
+        {/* 行動版頁籤切換 */}
+        <div className="lg:hidden flex items-center justify-between border-b border-[#EAE3D9] bg-white shrink-0">
           <div className="flex flex-1">
             <button 
               className={`flex-1 py-2.5 text-center text-xs sm:text-sm font-bold transition-colors ${mobileTab === 'courses' ? 'text-[#8B7B6B] border-b-2 border-[#8B7B6B] bg-[#F9F7F1]' : 'text-[#A89F91]'}`} 
@@ -1434,17 +1491,6 @@ export default function NewApp() {
             </button>
           </div>
 
-          {/* 手機版專屬清空按鈕（位於標籤旁邊） */}
-          {mySchedule.length > 0 && (
-            <button
-              onClick={clearSchedule}
-              className="ml-2 px-2.5 py-1.5 bg-[#FAF8F5] hover:bg-[#FDEDED] text-[#9C5A5A] border border-[#E8C4C4] rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 transition-colors shadow-2xs"
-              title="清空目前課表"
-            >
-              <Trash2 size={13} />
-              <span>清空</span>
-            </button>
-          )}
         </div>
 
         {/* 主工作區 */}
@@ -1507,7 +1553,12 @@ export default function NewApp() {
 
               <div className="flex justify-between items-center text-xs text-[#A89F91] px-1">
                 <span>共找到 <strong>{filteredCourses.length}</strong> 門課程</span>
-                <span>{allowConflict ? '⚡ 衝堂可加選' : '🚫 衝堂不可加選'}</span>
+                <span className="inline-flex items-center gap-1">
+                  {allowConflict
+                    ? <Zap size={13} className="text-[#C4820A]" />
+                    : <CircleSlash size={13} className="text-[#8B7B6B]" />}
+                  {allowConflict ? '衝堂可加選' : '衝堂不可加選'}
+                </span>
               </div>
             </div>
 
@@ -1720,13 +1771,14 @@ export default function NewApp() {
                                   >
                                     {/* 懸浮時的動態「點我!」提示標籤 */}
                                     <span className="absolute -top-2 -right-1 opacity-0 group-hover/course:opacity-100 scale-75 group-hover/course:scale-100 transition-all duration-200 bg-[#3A352F] text-[#FAF8F5] text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none flex items-center gap-0.5 animate-bounce z-40 border border-white/40">
-                                      點我! ✨
+                                      <MousePointerClick size={11} />
+                                      點我
                                     </span>
 
                                     {/* 衝堂角落警示 */}
                                     {isConflictSlot && (
-                                      <span className="absolute top-0.5 right-0.5 text-[#C4820A] text-[9px] font-bold" title="此時段有衝堂">
-                                        ⚠️
+                                      <span className="absolute top-0.5 right-0.5 text-[#C4820A]" title="此時段有衝堂">
+                                        <AlertTriangle size={12} strokeWidth={2.5} />
                                       </span>
                                     )}
 

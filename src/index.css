@@ -7,6 +7,31 @@ body {
     background-color: #FAF8F5; /* 高雅米白底色 */
     color: #3A352F;
 }
+
+/* 統一系統小圖示的筆觸與互動節奏，保留功能顏色以維持狀態辨識。 */
+svg.lucide {
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+button svg.lucide {
+    transition: transform 160ms ease, opacity 160ms ease;
+}
+
+button:hover:not(:disabled) svg.lucide {
+    transform: translateY(-0.5px) scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button svg.lucide {
+        transition: none;
+    }
+
+    button:hover:not(:disabled) svg.lucide {
+        transform: none;
+    }
+}
 /* 隱藏原生滾動條以美化版面，但保留滾動功能 */
 .no-scrollbar::-webkit-scrollbar {
     display: none;
