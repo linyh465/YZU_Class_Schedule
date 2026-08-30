@@ -224,7 +224,7 @@ export default function NewApp({
   courseDetailsDirectory = dataDirectory,
   storageNamespace = '',
   releaseLabel = '',
-  enableCourseMessageReview = false,
+  enableCourseMessageReview = true,
 } = {}) {
   const normalizedDataDirectory = normalizeDataDirectory(dataDirectory);
   const normalizedCourseDetailsDirectory = normalizeDataDirectory(courseDetailsDirectory);

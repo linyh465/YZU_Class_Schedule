@@ -2,12 +2,2213 @@
   "schemaVersion": 1,
   "academicYear": "115",
   "semester": "1",
-  "generatedAt": "2026-08-30T02:00:53.272Z",
+  "generatedAt": "2026-08-30T08:04:19.355Z",
   "comparedTo": null,
   "summary": {
     "added": 0,
-    "updated": 0,
+    "updated": 1393,
     "removed": 0
   },
-  "changes": []
+  "changes": [
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG011_A",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG011_B",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG011_C",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG012_A",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG012_B",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG013_A",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EG013_B",
+        "name": "Fundamentals of AI Programming (I)",
+        "department": "300 工學院"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME105_A",
+        "name": "Calculus (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME115_A",
+        "name": "Engineering Materials",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME119_A",
+        "name": "Engineering Drawing",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME119_B",
+        "name": "Engineering Drawing",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME125_A",
+        "name": "Workshop Practice (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME125_B",
+        "name": "Workshop Practice (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME127_A",
+        "name": "Introduction to Mechanical Engineering",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME128_B1",
+        "name": "Applied Mechanics Statics",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME202_A",
+        "name": "Engineering Mathematics (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME202_B",
+        "name": "Engineering Mathematics (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME206_A",
+        "name": "Thermodynamics (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME206_B",
+        "name": "Thermodynamics (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME214_A",
+        "name": "Applied Mechanics Dynamics",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME224_A",
+        "name": "Introduction to Electric Circuits and_Electronics",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME303_A",
+        "name": "Introduction to Manufacturing Processes",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME384_A",
+        "name": "Introduction to Artificial Intelligence",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME384_B",
+        "name": "Introduction to Artificial Intelligence",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME305_A",
+        "name": "Fluid Mechanics",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME306_A",
+        "name": "Mechanical Design (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME307_A",
+        "name": "Mechanical Engineering Lab.(I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME307_B",
+        "name": "Mechanical Engineering Lab.(I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_A",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_B",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_C",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_D",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_E",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME311_F",
+        "name": "Research Project (I)",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME318_A",
+        "name": "Computer Aided Engineering Analysis",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "ME453_A",
+        "name": "Advanced Field Study",
+        "department": "302 機械系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH103_A",
+        "name": "General Chemistry",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH103_B",
+        "name": "General Chemistry",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH105_A",
+        "name": "General Chemistry & Analysis Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH105_B",
+        "name": "General Chemistry & Analysis Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH125_A",
+        "name": "Introduction to Chemical Engineering and_Materials Science",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH128_A",
+        "name": "General Physics(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH130_A",
+        "name": "Calculus(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH130_B",
+        "name": "Calculus(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH213_A",
+        "name": "Material & Energy Balance",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH226_A",
+        "name": "Organic Chemistry & Materials Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH226_B",
+        "name": "Organic Chemistry & Materials Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH227_A",
+        "name": "Physical Chemistry & Materials Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH227_B",
+        "name": "Physical Chemistry & Materials Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH228_A",
+        "name": "Cell Biology(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH230_A",
+        "name": "Organic Chemistry(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH230_B",
+        "name": "Organic Chemistry(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH232_A",
+        "name": "Engineering Mathematics(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH232_B",
+        "name": "Engineering Mathematics(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH234_A",
+        "name": "Physical Chemistry(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH234_B",
+        "name": "Physical Chemistry(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH443_A",
+        "name": "Damage Prevention for Chemical Engineering",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH211_A",
+        "name": "Instrumental Analysis Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH211_B",
+        "name": "Instrumental Analysis Laboratory",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH301_A",
+        "name": "Transport Phenomena and_Unit Operations(II)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH301_B",
+        "name": "Transport Phenomena and_Unit Operations(II)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH304_A",
+        "name": "Chemical Engineering Thermodynamics",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH333_A",
+        "name": "Biochemical Engineering",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH334_A",
+        "name": "Semiconductor Processing",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH335_A",
+        "name": "Research Project(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH335_B",
+        "name": "Research Project(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH344_A",
+        "name": "Applied Biochemistry",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH348_A",
+        "name": "Instrumental Analysis",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH353_A",
+        "name": "Chemical Engineering & Materials Laboratory(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH353_B",
+        "name": "Chemical Engineering & Materials Laboratory(I)",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH358_A",
+        "name": "Introduction of medicinal chemistry and_pharmacology",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH359_A",
+        "name": "Engineering Economics",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH364_A",
+        "name": "Semiconductor Physics and_Devices",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH421_A",
+        "name": "Composite Materials",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH446_A",
+        "name": "Plant Practice",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH465_A",
+        "name": "Sustainable Energy Technologies",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH305_A",
+        "name": "Process Control",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH340_A",
+        "name": "Printed Circuit Board Processing",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH404_A",
+        "name": "Innovative Engineering System and_Component Design",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH420_A",
+        "name": "Polymer Processing",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH440_A",
+        "name": "Engineering Management",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH456_A",
+        "name": "Applied Electrochemistry",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CH460_A",
+        "name": "Nanotechnologies",
+        "department": "303 化材系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS106_A",
+        "name": "Computer Programming(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS106_B",
+        "name": "Computer Programming(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS140_A",
+        "name": "Introduction to Computer Science",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS140_B",
+        "name": "Introduction to Computer Science",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS147_A",
+        "name": "Calculus(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS152_A",
+        "name": "General Physics",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS154_A",
+        "name": "Introduction to Medical Engineering(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS380_A",
+        "name": "Web Programming",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS380_B",
+        "name": "Web Programming",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS203_A",
+        "name": "Data Structures",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS203_B",
+        "name": "Data Structures",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS204_A",
+        "name": "Digital System Design",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS204_B",
+        "name": "Digital System Design",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS206_A",
+        "name": "Digital Systems Design and_Practice",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS206_B",
+        "name": "Digital Systems Design and_Practice",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS229_A",
+        "name": "Introduction to Data Communications",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS233_A",
+        "name": "Linear Algebra",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS233_B",
+        "name": "Linear Algebra",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS226_A",
+        "name": "Probability and_Statistics",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS305_A",
+        "name": "Introduction to Operating System",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS311_A",
+        "name": "Introduction to Computer Networks",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS314_A",
+        "name": "Introduction to Computer Graphics",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS321_A",
+        "name": "Introduction to Compiler",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS321_B",
+        "name": "Introduction to Compiler",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS322_A",
+        "name": "Mobile Application Programming",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS328_A",
+        "name": "Next Generation Networking",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS349_A",
+        "name": "Artificial Intelligence of Things",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS378_A",
+        "name": "Introduction to VLSI Design",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS379_A",
+        "name": "Embedded System Design and_Practice",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS213_A",
+        "name": "Electronic Circuits Lab.",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS352_A",
+        "name": "Introduction to Database System",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS400_A",
+        "name": "Practical Training(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS412_A",
+        "name": "Data Mining",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS415_A",
+        "name": "Practical Training(II)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS416_A",
+        "name": "Special Project(I)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS417_A",
+        "name": "Special Project(II)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS417_B",
+        "name": "Special Project(II)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS417_C",
+        "name": "Special Project(II)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS426_A",
+        "name": "Practical Training(III)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS426_B",
+        "name": "Practical Training(III)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS426_C",
+        "name": "Practical Training(III)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS427_A",
+        "name": "Practical Training(IV)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS427_B",
+        "name": "Practical Training(IV)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS427_C",
+        "name": "Practical Training(IV)",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS429_A",
+        "name": "Smart Manufacturing",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS431_A",
+        "name": "Introduction to Generative AI",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "CS432_A",
+        "name": "Introduction to Intelligent Robotics",
+        "department": "304 資工系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE101_A",
+        "name": "Introduction to Industrial Engineering",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE109_A",
+        "name": "Calculus(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE109_B",
+        "name": "Calculus(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE123_A",
+        "name": "Introduction to Information Technology and_Artificial Intelligence",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE123_B",
+        "name": "Introduction to Information Technology and_Artificial Intelligence",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE232_A",
+        "name": "Creative Problem Solving",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE232_B",
+        "name": "Creative Problem Solving",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE232_C",
+        "name": "Creative Problem Solving",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE232_D",
+        "name": "Creative Problem Solving",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE203_A",
+        "name": "Engineering Statistics",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE203_B",
+        "name": "Engineering Statistics",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE204_A",
+        "name": "Engineering Statistics(II)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE209_A",
+        "name": "Manufacturing Processes",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE209_B",
+        "name": "Manufacturing Processes",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE220_A",
+        "name": "Human Factors(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE220_B",
+        "name": "Human Factors(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE406_A",
+        "name": "Database Management Systems",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE406_B",
+        "name": "Database Management Systems",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE303_A",
+        "name": "Operations Research",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE303_B",
+        "name": "Operations Research",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE304_A",
+        "name": "Applied Statistical Analysis",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE335_A",
+        "name": "Production Planning and_Control(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE335_B",
+        "name": "Production Planning and_Control(I)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE350_A",
+        "name": "Quality Control (Lab)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE350_B",
+        "name": "Quality Control (Lab)",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE439_A",
+        "name": "Graduation Project",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE439_B",
+        "name": "Graduation Project",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE439_C",
+        "name": "Graduation Project",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE439_D",
+        "name": "Graduation Project",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "IE439_E",
+        "name": "Graduation Project",
+        "department": "305 工管系"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE101_A",
+        "name": "Calculus (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE106_A",
+        "name": "Introduction to Industrial Engineering",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE107_A1",
+        "name": "General Chemistry",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE113_A",
+        "name": "Engineering Science",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE206_A",
+        "name": "Applied Statistics",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE208_A",
+        "name": "Fundamentals of Semiconductors",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE212_A",
+        "name": "Engineering Mathematics (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE213_A",
+        "name": "Thermodynamics (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE219_A1",
+        "name": "Applied Mechanics Statics",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE232_A",
+        "name": "Organic Chemistry (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE232_B",
+        "name": "Organic Chemistry (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE233_A",
+        "name": "Physical Chemistry (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE233_B",
+        "name": "Physical Chemistry (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE234_A",
+        "name": "Material & Energy Balance",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE251_A",
+        "name": "Human Factors (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE353_A",
+        "name": "Production Planning and_Control (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE353_B",
+        "name": "Production Planning and_Control (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE311_A",
+        "name": "Mechanical Design (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE312_A",
+        "name": "Fluid Mechanics",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE315_A",
+        "name": "Research Project (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE331_A",
+        "name": "Transport Phenomena and_Unit Operations (II)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE331_B",
+        "name": "Transport Phenomena and_Unit Operations (II)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE351_A",
+        "name": "Operations Research (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE351_B",
+        "name": "Operations Research (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE431_A",
+        "name": "Innovative Engineering System and_Component Design",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "DE451_A",
+        "name": "Graduation Project (I)",
+        "department": "309 工程英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI101_A",
+        "name": "Calculus(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI103_A",
+        "name": "General Physics(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI103_B",
+        "name": "General Physics(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI105_A",
+        "name": "Introduction to Computer Science",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI106_A",
+        "name": "General Physics Lab.",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI109_A",
+        "name": "Programming Language Labs(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI111_A",
+        "name": "Science and_Technology English Conversation",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI115_A",
+        "name": "Linear Algebra",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI201_A",
+        "name": "Electronics(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI203_A",
+        "name": "Engineering Mathematics(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI205_A",
+        "name": "Circuit Theory",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI207_A",
+        "name": "Electronic Circuits Experiments(I)",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI209_A",
+        "name": "Science and_Technology English Writing",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    },
+    {
+      "type": "updated",
+      "course": {
+        "id": "EI211_A",
+        "name": "Probability for Engineers",
+        "department": "310 電通英專"
+      },
+      "fields": [
+        "選課訊息"
+      ]
+    }
+  ]
 }
