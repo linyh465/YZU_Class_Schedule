@@ -1,13 +1,17 @@
 {
   "name": "yzu-class-schedule",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "node --test",
+    "preview": "vite preview",
+    "data:courses": "node scripts/crawl_all.js",
+    "data:syllabi": "node scripts/crawl_syllabi.js",
+    "data:metadata": "node scripts/generate_data_metadata.js"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

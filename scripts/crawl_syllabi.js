@@ -2,17 +2,31 @@ import fs from 'fs';
 import path from 'path';
 import * as cheerio from 'cheerio';
 import { fileURLToPath } from 'url';
+import { buildCourseMetadata } from './courseDataVersioning.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const coursesPath = path.join(__dirname, '..', 'public', 'data', 'courses_115_1.json');
-const outPath = path.join(__dirname, '..', 'public', 'data', 'allCourseDetails_115_1.json');
-const srcOutPath = path.join(__dirname, '..', 'src', 'allCourseDetails.json');
+function getOption(name, fallback) {
+  const equalPrefix = `--${name}=`;
+  const equalArg = process.argv.find(arg => arg.startsWith(equalPrefix));
+  if (equalArg) return equalArg.slice(equalPrefix.length);
+  const index = process.argv.indexOf(`--${name}`);
+  if (index >= 0 && process.argv[index + 1] && !process.argv[index + 1].startsWith('--')) return process.argv[index + 1];
+  return fallback;
+}
+
+const YEAR = getOption('year', process.env.YZU_YEAR || '115');
+const SMTR = getOption('semester', process.env.YZU_SEMESTER || '1');
+const suffix = `${YEAR}_${SMTR}`;
+const dataDir = path.join(__dirname, '..', 'public', 'data');
+const coursesPath = path.join(dataDir, `courses_${suffix}.json`);
+const outPath = path.join(dataDir, `allCourseDetails_${suffix}.json`);
+const metadataPath = path.join(dataDir, `course_metadata_${suffix}.json`);
 
 function getSyllabusLink(baseId, classCode) {
   const c = classCode === 'AB' ? 'A' : (classCode || 'A');
-  return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=${baseId}&c=${c}`;
+  return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=${YEAR}&s=${SMTR}&id=${baseId}&c=${c}`;
 }
 
 async function crawlCourse(course) {
@@ -98,7 +112,7 @@ async function crawlCourse(course) {
       fixedGrading,
       customGrading
     };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -111,7 +125,7 @@ async function main() {
 
   const raw = fs.readFileSync(coursesPath, 'utf-8');
   const courses = JSON.parse(raw);
-  console.log(`Starting syllabus crawler for ${courses.length} courses...`);
+  console.log(`Starting ${YEAR}-${SMTR} syllabus crawler for ${courses.length} courses...`);
 
   // 讀取既有快取 (若已有部分抓好的資料，直接保留免重複抓)
   let results = {};
@@ -138,7 +152,7 @@ async function main() {
       const batchPromises = toFetch.map(c => crawlCourse(c));
       const batchResults = await Promise.all(batchPromises);
 
-      batchResults.forEach((res, idx) => {
+      batchResults.forEach((res) => {
         if (res) {
           results[res.id] = res;
           successCount++;
@@ -156,9 +170,17 @@ async function main() {
   }
 
   fs.writeFileSync(outPath, JSON.stringify(results, null, 2), 'utf-8');
-  try {
-    fs.writeFileSync(srcOutPath, JSON.stringify(results, null, 2), 'utf-8');
-  } catch {}
+  const metadata = buildCourseMetadata({
+    academicYear: YEAR,
+    semester: SMTR,
+    courses,
+    syllabusCount: Object.keys(results).length,
+    source: {
+      courseApi: 'https://yzcourse.mhy.app/api/yzu',
+      syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/'
+    }
+  });
+  fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + '\n', 'utf-8');
   
   console.log(`\nSyllabus crawling complete! Total ${Object.keys(results).length} syllabi saved to ${outPath}`);
 }
