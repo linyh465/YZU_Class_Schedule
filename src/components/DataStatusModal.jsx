@@ -1,4 +1,4 @@
-import { AlertTriangle, Database, Minus, Pencil, Plus, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, Database, Minus, Pencil, Plus, RefreshCw, WifiOff, X } from 'lucide-react';
 
 function formatDate(value) {
   if (!value) return '尚未提供';
@@ -17,7 +17,19 @@ const changeType = {
   updated: { label: '異動', icon: Pencil, className: 'text-[#8A651C] bg-[#F8F0D8] border-[#E5D4A6]' },
 };
 
-export default function DataStatusModal({ metadata, changes, isOnline, onClose }) {
+export default function DataStatusModal({
+  metadata,
+  changes,
+  isOnline,
+  currentAppVersion,
+  latestAppDeployment,
+  isCheckingAppVersion,
+  appVersionCheckError,
+  isAppUpdateAvailable,
+  onCheckAppVersion,
+  onApplyAppUpdate,
+  onClose,
+}) {
   const statistics = metadata?.statistics || {};
   const statCards = [
     ['學期', metadata ? `${metadata.academicYear}-${metadata.semester}` : '載入中'],
@@ -74,6 +86,50 @@ export default function DataStatusModal({ metadata, changes, isOnline, onClose }
             <strong className="text-[#8A651C]">{statistics.unscheduledCourseCount ?? '—'} 門</strong>
           </div>
           {metadata?.dataVersion && <div className="mt-2 break-all text-[10px] text-[#A89F91]">資料版本：{metadata.dataVersion}</div>}
+        </div>
+
+        <div className={`mt-4 rounded-xl border p-3 text-xs ${
+          isAppUpdateAvailable
+            ? 'border-[#E6C687] bg-[#FDF3D7]'
+            : 'border-[#EAE3D9] bg-white'
+        }`}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 font-bold text-[#5C5346]">
+              <RefreshCw size={15} className={isCheckingAppVersion ? 'animate-spin text-[#8A651C]' : 'text-[#8B7B6B]'} />
+              系統更新
+            </div>
+            <button
+              type="button"
+              onClick={onCheckAppVersion}
+              disabled={isCheckingAppVersion || !isOnline}
+              className="rounded-md border border-[#D9CFC1] bg-white px-2 py-1 text-[11px] font-bold text-[#5C5346] transition-colors hover:bg-[#F9F7F1] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isCheckingAppVersion ? '檢查中…' : '檢查更新'}
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
+            <span className="text-[#7A7268]">目前版本</span>
+            <strong className="text-right text-[#5C5346]">{currentAppVersion || '開發版'}</strong>
+            <span className="text-[#7A7268]">最新版本</span>
+            <strong className="text-right text-[#5C5346]">{latestAppDeployment?.version || (isCheckingAppVersion ? '檢查中…' : '尚未取得')}</strong>
+            <span className="text-[#7A7268]">最新更新時間</span>
+            <strong className="text-right text-[#5C5346]">{formatDate(latestAppDeployment?.publishedAt)}</strong>
+          </div>
+          {appVersionCheckError && (
+            <p className="mt-2 text-[11px] text-[#9C5A5A]">{appVersionCheckError}</p>
+          )}
+          {isAppUpdateAvailable && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6C687] pt-3">
+              <span className="font-medium text-[#72571D]">已偵測到新版本，可安全重新載入。</span>
+              <button
+                type="button"
+                onClick={onApplyAppUpdate}
+                className="rounded-md bg-[#8A651C] px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#72571D]"
+              >
+                立即更新
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="mt-5">

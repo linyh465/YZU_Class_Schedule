@@ -1,4 +1,6 @@
-const CACHE_VERSION = 'yzu-class-schedule-v1.1.2';
+// The deployment workflow replaces this token on every push, which makes the
+// browser install a fresh worker and removes stale application/data caches.
+const CACHE_VERSION = 'yzu-class-schedule-__DEPLOY_VERSION__';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -11,6 +13,7 @@ async function preCacheApp() {
   await cache.addAll([
     appUrl(),
     appUrl('manifest.webmanifest'),
+    appUrl('version.json'),
     appUrl('data/current_term.json'),
     appUrl('data/available_terms.json'),
   ]);
@@ -59,6 +62,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 async function networkFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   try {
@@ -93,6 +100,13 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl())));
+    return;
+  }
+
+  // Version checks must reach the network whenever it is available.  The
+  // cached response is only a fallback for offline use.
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(networkFirst(request, APP_CACHE));
     return;
   }
 

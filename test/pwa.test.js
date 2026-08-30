@@ -38,6 +38,9 @@ test('only the canonical home page can install the PWA', () => {
 test('service worker precaches every configured course catalog', () => {
   const serviceWorker = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf-8');
   assert.match(serviceWorker, /data\/available_terms\.json/);
+  assert.match(serviceWorker, /version\.json/);
+  assert.match(serviceWorker, /__DEPLOY_VERSION__/);
+  assert.match(serviceWorker, /url\.pathname\.endsWith\('\/version\.json'\)/);
   assert.match(serviceWorker, /termCatalog\?\.terms/);
   assert.match(serviceWorker, /data\/courses_\$\{suffix\}\.json/);
   assert.doesNotMatch(serviceWorker, /appUrl\('new\/'\)/);

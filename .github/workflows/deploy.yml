@@ -41,7 +41,17 @@ jobs:
         run: npm test
         
       - name: Build project (main & new)
+        env:
+          VITE_APP_VERSION: v${{ github.run_number }}
+          VITE_APP_BUILD_NUMBER: ${{ github.run_number }}
         run: npm run build
+
+      - name: Generate deployment version
+        env:
+          DEPLOY_VERSION: v${{ github.run_number }}
+          DEPLOY_BUILD_NUMBER: ${{ github.run_number }}
+          DEPLOY_COMMIT: ${{ github.sha }}
+        run: node scripts/generate_deployment_version.js
 
       - name: Setup directory routing for /new/ and /test/
         run: |

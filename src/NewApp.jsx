@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { 
   Search, FileText, AlertCircle, Trash2, Database,
   ExternalLink, X, Clock, MapPin, User, Plus, Copy, Edit2, Check, QrCode,
-  AlertTriangle, CircleSlash, Menu, MousePointerClick, Zap, ZapOff, WifiOff, Info, ArrowUpDown
+  AlertTriangle, CircleSlash, Menu, MousePointerClick, Zap, ZapOff, WifiOff, Info, ArrowUpDown, RefreshCw
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import LZString from 'lz-string';
@@ -26,6 +26,13 @@ import {
   termKey as getTermKey,
   updateWorkspace,
 } from './lib/termScheduleStore';
+import {
+  appVersionUrl,
+  currentAppBuildNumber,
+  currentAppVersion,
+  isNewerDeployment,
+  normalizeDeploymentVersion,
+} from './lib/appVersion';
 
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
 const DEFAULT_TERM = { academicYear: '115', semester: '1' };
@@ -51,6 +58,17 @@ function getSelectionMessage(course) {
   return String(course?.selection_message || course?.selectionMessage || '')
     .replace(/^選課訊息\s*[：:]\s*/, '')
     .trim();
+}
+
+function formatAppVersionTime(value) {
+  if (!value) return '更新時間未提供';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('zh-TW', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hour12: false,
+  }).format(date);
 }
 
 const DAYS = ['一', '二', '三', '四', '五', '六'];
@@ -250,11 +268,75 @@ export default function NewApp({
   const [courseDataMeta, setCourseDataMeta] = useState(null);
   const [courseChanges, setCourseChanges] = useState(null);
   const [expandedSelectionMessageKey, setExpandedSelectionMessageKey] = useState(null);
+  const [latestAppDeployment, setLatestAppDeployment] = useState(null);
+  const [isCheckingAppVersion, setIsCheckingAppVersion] = useState(false);
+  const [appVersionCheckError, setAppVersionCheckError] = useState(null);
   const [courseTerm, setCourseTerm] = useState(DEFAULT_TERM);
   const [availableTerms, setAvailableTerms] = useState([DEFAULT_TERM]);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const courseDetailsPromiseRef = useRef(null);
   const courseTermKeyRef = useRef(getTermKey(DEFAULT_TERM));
+
+  const checkForAppUpdate = useCallback(async () => {
+    if (typeof window === 'undefined' || !navigator.onLine) return null;
+
+    setIsCheckingAppVersion(true);
+    setAppVersionCheckError(null);
+    try {
+      const response = await fetch(appVersionUrl(), {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (!response.ok) throw new Error(`版本資訊載入失敗（HTTP ${response.status}）`);
+      const deployment = normalizeDeploymentVersion(await response.json());
+      if (!deployment) throw new Error('版本資訊格式無效。');
+      setLatestAppDeployment(deployment);
+
+      // Prompt the browser to inspect sw.js as soon as a newer manifest is
+      // discovered; the worker itself uses a different cache key per deploy.
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration()
+          .then((registration) => registration?.update())
+          .catch(() => {});
+      }
+      return deployment;
+    } catch (error) {
+      setAppVersionCheckError(error.message || '無法檢查版本。');
+      return null;
+    } finally {
+      setIsCheckingAppVersion(false);
+    }
+  }, []);
+
+  const applyAppUpdate = useCallback(async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+        registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+      }
+    } catch (error) {
+      console.warn('Failed to activate application update:', error);
+    }
+    window.location.reload();
+  }, []);
+
+  useEffect(() => {
+    checkForAppUpdate();
+    const intervalId = window.setInterval(checkForAppUpdate, 5 * 60 * 1000);
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') checkForAppUpdate();
+    };
+    window.addEventListener('online', checkForAppUpdate);
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('online', checkForAppUpdate);
+      document.removeEventListener('visibilitychange', checkWhenVisible);
+    };
+  }, [checkForAppUpdate]);
+
+  const isAppUpdateAvailable = isNewerDeployment(currentAppBuildNumber, latestAppDeployment);
 
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
@@ -1342,6 +1424,13 @@ export default function NewApp({
           metadata={courseDataMeta}
           changes={courseChanges}
           isOnline={isOnline}
+          currentAppVersion={currentAppVersion}
+          latestAppDeployment={latestAppDeployment}
+          isCheckingAppVersion={isCheckingAppVersion}
+          appVersionCheckError={appVersionCheckError}
+          isAppUpdateAvailable={isAppUpdateAvailable}
+          onCheckAppVersion={checkForAppUpdate}
+          onApplyAppUpdate={applyAppUpdate}
           onClose={() => setShowDataStatus(false)}
         />
       )}
@@ -1472,6 +1561,22 @@ export default function NewApp({
 
           {/* 桌面版右側操作按鈕區 */}
           <div className="hidden lg:flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
+            <button
+              type="button"
+              onClick={() => setShowDataStatus(true)}
+              className={`hidden xl:flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition-colors duration-300 ${
+                isAppUpdateAvailable
+                  ? 'border-[#C4820A] bg-[#FDF3D7] text-[#8A651C] hover:bg-[#EAE1C8]'
+                  : 'border-[#EAE3D9] bg-white text-[#7A7268] hover:border-[#BCA88F] hover:bg-[#F9F7F1]'
+              }`}
+              title={latestAppDeployment
+                ? `目前 ${currentAppVersion}；最新 ${latestAppDeployment.version}，${formatAppVersionTime(latestAppDeployment.publishedAt)}`
+                : '檢查系統版本'}
+            >
+              <RefreshCw size={14} className={isCheckingAppVersion ? 'animate-spin' : ''} />
+              <span>目前 {currentAppVersion}</span>
+              <span className="text-[10px] opacity-80">最新 {latestAppDeployment?.version || '檢查中'}</span>
+            </button>
             
             {/* 允許衝堂開關 */}
             <button 
@@ -1578,6 +1683,21 @@ export default function NewApp({
             </button>
           </div>
         </header>
+
+        {isAppUpdateAvailable && (
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-[#E6C687] bg-[#FDF3D7] px-3 py-2 text-xs text-[#72571D]" role="status">
+            <span>
+              偵測到新版：目前 {currentAppVersion}，最新 {latestAppDeployment.version}（{formatAppVersionTime(latestAppDeployment.publishedAt)}）
+            </span>
+            <button
+              type="button"
+              onClick={applyAppUpdate}
+              className="rounded-md bg-[#8A651C] px-2.5 py-1 font-bold text-white transition-colors hover:bg-[#72571D]"
+            >
+              立即更新
+            </button>
+          </div>
+        )}
 
         {/* 多工作表 Sheet 頁籤列 */}
         <div className="bg-[#F2ECE4]/70 border-b border-[#EAE3D9] px-3 py-1 flex items-center gap-1.5 overflow-x-auto shrink-0 no-scrollbar">
