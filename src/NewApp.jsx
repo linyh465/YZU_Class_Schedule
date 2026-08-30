@@ -2072,17 +2072,17 @@ export default function NewApp({
                           /* 衝堂提示與加選操作維持在同一個按鈕旁，避免與選課訊息混淆。 */
                           <div className={hasConflict ? 'group/conflict relative shrink-0' : 'relative shrink-0'} tabIndex={hasConflict ? 0 : undefined}>
                             <button
-                              disabled={isSelected || (hasConflict && !allowConflict)}
-                              onClick={(event) => handleAddCourse(course, event)}
+                              disabled={!isSelected && hasConflict && !allowConflict}
+                              onClick={isSelected ? () => removeCourse(course) : (event) => handleAddCourse(course, event)}
                               className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm active:scale-95 ${
-                                isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
+                                isSelected ? 'bg-[#9C5A5A] hover:bg-[#834747] text-white' :
                                 hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
                                 hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
                                 'bg-[#8B7B6B] hover:bg-[#736354] text-white'
                               }`}
                             >
                               {hasConflict && <AlertCircle size={14} aria-hidden="true" />}
-                              {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
+                              {isSelected ? '刪除' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
                             </button>
                             {hasConflict && (
                               <div
@@ -2101,16 +2101,16 @@ export default function NewApp({
                           </div>
                         ) : (
                           <button
-                            disabled={isSelected || (hasConflict && !allowConflict)}
-                            onClick={(event) => handleAddCourse(course, event)}
+                            disabled={!isSelected && hasConflict && !allowConflict}
+                            onClick={isSelected ? () => removeCourse(course) : (event) => handleAddCourse(course, event)}
                             className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm active:scale-95 ${
-                              isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
+                              isSelected ? 'bg-[#9C5A5A] hover:bg-[#834747] text-white' :
                               hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
                               hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
                               'bg-[#8B7B6B] hover:bg-[#736354] text-white'
                             }`}
                           >
-                            {isSelected ? '已排' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
+                            {isSelected ? '刪除' : hasConflict ? (allowConflict ? '衝堂加選' : '衝堂') : '加選'}
                           </button>
                         )}
                       </div>
