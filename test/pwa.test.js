@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const root = path.resolve('.');
+
+function pngDimensions(file) {
+  const data = fs.readFileSync(file);
+  assert.equal(data.subarray(1, 4).toString('ascii'), 'PNG');
+  return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+}
+
+test('PWA manifest includes standard install icons and opens the main app', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf-8'));
+  assert.equal(manifest.start_url, './');
+
+  const icons = new Map(manifest.icons.map((icon) => [icon.sizes, icon]));
+  for (const size of ['192x192', '512x512']) {
+    const icon = icons.get(size);
+    assert.equal(icon?.type, 'image/png');
+    const dimensions = pngDimensions(path.join(root, 'public', icon.src.replace(/^\.\//, '')));
+    assert.deepEqual(dimensions, { width: Number.parseInt(size, 10), height: Number.parseInt(size, 10) });
+  }
+});
+
+test('both application entry pages link to the PWA manifest', () => {
+  for (const file of ['index.html', 'new.html']) {
+    const html = fs.readFileSync(path.join(root, file), 'utf-8');
+    assert.match(html, /rel="manifest" href="%BASE_URL%manifest\.webmanifest"/);
+    assert.match(html, /rel="apple-touch-icon" href="%BASE_URL%icons\/pwa-192\.png"/);
+  }
+});

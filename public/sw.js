@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'yzu-class-schedule-v1.0.0';
+const CACHE_VERSION = 'yzu-class-schedule-v1.0.1';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
