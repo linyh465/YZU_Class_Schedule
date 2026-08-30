@@ -258,13 +258,18 @@ async function main() {
   const limit = toPositiveInteger(getOption('limit', '0'), 0);
   const departmentValue = getOption('department', '');
   const dryRun = process.argv.includes('--dry-run');
-  const outputDir = path.resolve(getOption('output-dir', path.join(__dirname, '../public/test-data')));
   const sourceDir = path.resolve(getOption('source-dir', path.join(__dirname, '../public/data')));
+  const promote = process.argv.includes('--promote');
+  const defaultOutputDir = promote ? sourceDir : path.join(__dirname, '../public/test-data');
+  const outputDir = path.resolve(getOption('output-dir', defaultOutputDir));
   const suffix = `${year}_${semester}`;
   const sourceCourseFile = path.join(sourceDir, `courses_${suffix}.json`);
   const sourceCourses = readJson(sourceCourseFile);
   if (!Array.isArray(sourceCourses) || sourceCourses.length === 0) {
     throw new Error(`找不到可擴充的課程資料：${sourceCourseFile}`);
+  }
+  if (promote && (limit > 0 || departmentValue)) {
+    throw new Error('不可用部分系所結果更新正式資料；請移除 --limit／--department 後再使用 --promote。');
   }
 
   console.log(`開始擷取 ${year}-${semester} 官方選課訊息（每系所間隔 ${delayMs}ms）。`);
@@ -321,7 +326,7 @@ async function main() {
     defaultTerm: { academicYear: String(year), semester: String(semester) },
     terms: [{ academicYear: String(year), semester: String(semester), label: `${year}-${semester}（選課訊息測試資料）` }],
   });
-  console.log(`已更新測試資料：${outputDir}`);
+  console.log(`已更新${promote ? '正式' : '測試'}資料：${outputDir}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

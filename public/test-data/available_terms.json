@@ -1,0 +1,13 @@
+{
+  "defaultTerm": {
+    "academicYear": "115",
+    "semester": "1"
+  },
+  "terms": [
+    {
+      "academicYear": "115",
+      "semester": "1",
+      "label": "115-1（選課訊息測試資料）"
+    }
+  ]
+}

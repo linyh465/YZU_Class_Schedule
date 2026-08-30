@@ -102,9 +102,14 @@ npm run data:syllabi -- --year 115 --semester 1
 
 # 3. 只重新產製目前資料的 metadata；若有前一份課程 JSON 可產生異動報告
 npm run data:metadata -- --year 115 --semester 1 --previous path/to/previous-courses.json
+
+# 4. 擷取官方「選課訊息」並寫入 /test 專用資料（預設每系所間隔 1 秒）
+npm run data:messages -- --year 115 --semester 1
 ```
 
 爬蟲會保留既有資料直到新結果達到基本筆數門檻，並針對 API 失敗自動重試三次。每次成功更新後，會同步產生 `course_metadata_<學年>_<學期>.json` 與 `course_changes_<學年>_<學期>.json`；加上 `--activate` 才會更新網站目前使用的 `current_term.json`。
+
+`data:messages` 預設只更新 `public/test-data/`，供 `/test/` 測試站使用，避免影響正式首頁。審核通過後，才以完整結果明確執行 `npm run data:messages -- --year 115 --semester 1 --promote` 將訊息欄位寫入正式資料。
 
 ## ✅ 品質檢查與發布
 

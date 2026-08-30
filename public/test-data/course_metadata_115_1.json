@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "academicYear": "115",
+  "semester": "1",
+  "generatedAt": "2026-08-30T07:21:31.293Z",
+  "dataVersion": "115-1-b59a530fa064",
+  "source": {
+    "courseApi": "https://yzcourse.mhy.app/api/yzu",
+    "syllabusBaseUrl": "https://portalfun.yzu.edu.tw/cosSelect/",
+    "selectionMessageSource": "https://portalfun.yzu.edu.tw/cosSelect/index.aspx?D=G",
+    "selectionMessageFetchedAt": "2026-08-30T07:21:31.293Z",
+    "selectionMessageDepartmentCount": 77
+  },
+  "statistics": {
+    "courseCount": 1589,
+    "departmentCount": 53,
+    "syllabusCount": 1589,
+    "unscheduledCourseCount": 119,
+    "selectionMessageCount": 1393
+  }
+}
