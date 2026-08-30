@@ -16,9 +16,17 @@ import ImportExportModal from './components/ImportExportModal';
 import DataStatusModal from './components/DataStatusModal';
 import MobileToolsDrawer from './components/MobileToolsDrawer';
 import { createScheduleBackup, parseScheduleBackup } from './lib/scheduleBackup';
+import {
+  LEGACY_SCHEDULE_STORAGE_KEY,
+  LEGACY_SHEETS_STORAGE_KEY,
+  TERM_SCHEDULES_STORAGE_KEY,
+  getWorkspace,
+  isValidTerm,
+  loadTermScheduleState,
+  termKey as getTermKey,
+  updateWorkspace,
+} from './lib/termScheduleStore';
 
-const STORAGE_SHEETS_KEY = 'yzu_new_schedules_sheets_v2';
-const STORAGE_OLD_KEY = 'yzu_new_schedule';
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
 const DEFAULT_TERM = { academicYear: '115', semester: '1' };
 
@@ -209,11 +217,14 @@ export default function NewApp() {
   const [showDataStatus, setShowDataStatus] = useState(false);
   const [showMobileTools, setShowMobileTools] = useState(false);
   const [incomingShareData, setIncomingShareData] = useState(null);
+  const [incomingShareTerm, setIncomingShareTerm] = useState(null);
   const [courseDataMeta, setCourseDataMeta] = useState(null);
   const [courseChanges, setCourseChanges] = useState(null);
   const [courseTerm, setCourseTerm] = useState(DEFAULT_TERM);
+  const [availableTerms, setAvailableTerms] = useState([DEFAULT_TERM]);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const courseDetailsPromiseRef = useRef(null);
+  const courseTermKeyRef = useRef(getTermKey(DEFAULT_TERM));
 
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
@@ -252,30 +263,17 @@ export default function NewApp() {
     };
   }, []);
 
-  // 多工作表管理 (Sheets)
-  const [sheets, setSheets] = useState(() => {
+  // 每一學期使用獨立的工作表工作區。既有資料只遷移到 115-1，避免歷史資料混入目前課表。
+  const [termScheduleState, setTermScheduleState] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_SHEETS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      // 舊版單一課表遷移
-      const oldSaved = localStorage.getItem(STORAGE_OLD_KEY);
-      if (oldSaved) {
-        const parsedOld = JSON.parse(oldSaved);
-        if (Array.isArray(parsedOld) && parsedOld.length > 0) {
-          return [{ id: 'sheet-default', name: '主要課表', courses: parsedOld }];
-        }
-      }
-      return [{ id: 'sheet-default', name: '主要課表', courses: [] }];
+      return loadTermScheduleState({
+        storedValue: localStorage.getItem(TERM_SCHEDULES_STORAGE_KEY),
+        legacySheetsValue: localStorage.getItem(LEGACY_SHEETS_STORAGE_KEY),
+        legacyScheduleValue: localStorage.getItem(LEGACY_SCHEDULE_STORAGE_KEY),
+      }).state;
     } catch {
-      return [{ id: 'sheet-default', name: '主要課表', courses: [] }];
+      return loadTermScheduleState().state;
     }
-  });
-
-  const [activeSheetId, setActiveSheetId] = useState(() => {
-    return sheets[0]?.id || 'sheet-default';
   });
 
   const [editingSheetId, setEditingSheetId] = useState(null);
@@ -283,14 +281,43 @@ export default function NewApp() {
 
   const timetableRef = useRef(null);
 
-  // 保存工作表至 localStorage
+  // 保存依學期隔離的工作表至 localStorage，保留舊 key 作為回復來源而不再覆寫。
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_SHEETS_KEY, JSON.stringify(sheets));
+      localStorage.setItem(TERM_SCHEDULES_STORAGE_KEY, JSON.stringify(termScheduleState));
     } catch (e) {
-      console.error('Save sheets failed:', e);
+      console.error('Save term schedules failed:', e);
     }
-  }, [sheets]);
+  }, [termScheduleState]);
+
+  const activeWorkspace = useMemo(
+    () => getWorkspace(termScheduleState, courseTerm),
+    [termScheduleState, courseTerm],
+  );
+  const sheets = activeWorkspace.sheets;
+  const activeSheetId = activeWorkspace.activeSheetId;
+
+  const setSheets = (nextSheets) => {
+    setTermScheduleState((previous) => updateWorkspace(previous, courseTerm, (workspace) => {
+      const sheetsForTerm = typeof nextSheets === 'function'
+        ? nextSheets(workspace.sheets)
+        : nextSheets;
+      const activeSheet = sheetsForTerm.find((sheet) => sheet.id === workspace.activeSheetId);
+      return {
+        sheets: sheetsForTerm,
+        activeSheetId: activeSheet ? activeSheet.id : sheetsForTerm[0]?.id,
+      };
+    }));
+  };
+
+  const setActiveSheetId = (sheetId) => {
+    setTermScheduleState((previous) => updateWorkspace(previous, courseTerm, (workspace) => ({
+      ...workspace,
+      activeSheetId: workspace.sheets.some((sheet) => sheet.id === sheetId)
+        ? sheetId
+        : workspace.activeSheetId,
+    })));
+  };
 
   // 目前使用中的工作表
   const activeSheet = useMemo(
@@ -308,7 +335,57 @@ export default function NewApp() {
     }));
   };
 
-  // 載入課程資料與資料版本資訊。完整課綱在使用者匯出時才按需載入，避免首屏多下載 5MB 以上資料。
+  // 讀取可使用的學期與網站預設學期；使用者可切換，但預設 115-1 不會被歷史資料覆寫。
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
+    const controller = new AbortController();
+    const loadJson = (file) => fetch(`${base}data/${file}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`無法載入 ${file}（HTTP ${response.status}）`);
+        return response.json();
+      });
+
+    const loadTerms = async () => {
+      let terms = [DEFAULT_TERM];
+      try {
+        const catalog = await loadJson('available_terms.json');
+        if (Array.isArray(catalog?.terms)) {
+          const validTerms = catalog.terms.filter(isValidTerm).map((term) => ({
+            academicYear: String(term.academicYear),
+            semester: String(term.semester),
+          }));
+          if (validTerms.length > 0) terms = validTerms;
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') console.warn('Failed to load available terms; using fallback term.', error);
+      }
+
+      let configuredTerm = DEFAULT_TERM;
+      try {
+        const currentTerm = await loadJson('current_term.json');
+        if (isValidTerm(currentTerm)) {
+          configuredTerm = {
+            academicYear: String(currentTerm.academicYear),
+            semester: String(currentTerm.semester),
+          };
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') console.warn('Failed to load current term; using fallback term.', error);
+      }
+
+      if (controller.signal.aborted) return;
+      if (!terms.some((term) => getTermKey(term) === getTermKey(configuredTerm))) {
+        terms = [configuredTerm, ...terms];
+      }
+      setAvailableTerms(terms);
+      setCourseTerm(configuredTerm);
+    };
+
+    loadTerms();
+    return () => controller.abort();
+  }, []);
+
+  // 載入目前選擇學期的課程資料與資料版本資訊。完整課綱在使用者匯出時才按需載入，避免首屏多下載 5MB 以上資料。
   useEffect(() => {
     const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
     const controller = new AbortController();
@@ -318,27 +395,17 @@ export default function NewApp() {
         return r.json();
       });
 
-    const isValidTerm = (term) => term
-      && /^\d{3}$/.test(String(term.academicYear))
-      && /^[1-3]$/.test(String(term.semester));
-
     const loadCourseData = async () => {
-      let term = DEFAULT_TERM;
-      try {
-        const configuredTerm = await loadJson('current_term.json');
-        if (isValidTerm(configuredTerm)) {
-          term = {
-            academicYear: String(configuredTerm.academicYear),
-            semester: String(configuredTerm.semester),
-          };
-        }
-      } catch (err) {
-        if (err.name !== 'AbortError') console.warn('Failed to load current term; using fallback term.', err);
-      }
-      if (controller.signal.aborted) return;
-      setCourseTerm(term);
+      setLoading(true);
+      setAllCourses([]);
+      setDepartments([]);
+      setCourseDetailsMap({});
+      setCourseDataMeta(null);
+      setCourseChanges(null);
+      courseDetailsPromiseRef.current = null;
+      courseTermKeyRef.current = getTermKey(courseTerm);
 
-      loadJson(termFileName('courses', term))
+      loadJson(termFileName('courses', courseTerm))
         .then(data => {
           if (!Array.isArray(data)) throw new Error('課程資料格式錯誤');
           setAllCourses(data);
@@ -360,10 +427,10 @@ export default function NewApp() {
           setLoading(false);
         });
 
-      loadJson(termFileName('course_metadata', term)).then(setCourseDataMeta).catch(err => {
+      loadJson(termFileName('course_metadata', courseTerm)).then(setCourseDataMeta).catch(err => {
         if (err.name !== 'AbortError') console.warn('Failed to load course metadata:', err);
       });
-      loadJson(termFileName('course_changes', term)).then(setCourseChanges).catch(err => {
+      loadJson(termFileName('course_changes', courseTerm)).then(setCourseChanges).catch(err => {
         if (err.name !== 'AbortError') console.warn('Failed to load course changes:', err);
       });
     };
@@ -371,13 +438,14 @@ export default function NewApp() {
     loadCourseData();
 
     return () => controller.abort();
-  }, []);
+  }, [courseTerm]);
 
   const loadCourseDetails = async () => {
     if (Object.keys(courseDetailsMap).length > 0) return courseDetailsMap;
     if (courseDetailsPromiseRef.current) return courseDetailsPromiseRef.current;
 
     const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/new/';
+    const requestTermKey = getTermKey(courseTerm);
     courseDetailsPromiseRef.current = fetch(`${base}data/${termFileName('allCourseDetails', courseTerm)}`)
       .then(r => {
         if (!r.ok) throw new Error(`無法載入課綱資料（HTTP ${r.status}）`);
@@ -385,6 +453,7 @@ export default function NewApp() {
       })
       .then(details => {
         if (!details || Array.isArray(details)) throw new Error('課綱資料格式錯誤');
+        if (courseTermKeyRef.current !== requestTermKey) return {};
         setCourseDetailsMap(details);
         return details;
       })
@@ -400,9 +469,22 @@ export default function NewApp() {
   useEffect(() => {
     const checkShareHash = () => {
       const hash = window.location.hash;
+      const sharedTermMatch = hash.match(/(?:#|&)t=(\d{3})-([1-3])(?:&|$)/);
+      const sharedTerm = sharedTermMatch
+        ? { academicYear: sharedTermMatch[1], semester: sharedTermMatch[2] }
+        : courseTerm;
+
+      if (sharedTermMatch && getTermKey(sharedTerm) !== getTermKey(courseTerm)) {
+        if (!availableTerms.some((term) => getTermKey(term) === getTermKey(sharedTerm))) {
+          toast.error(`此分享連結需要 ${getTermKey(sharedTerm)} 課程資料，目前無法開啟。`, toastStyle);
+          return;
+        }
+        setCourseTerm(sharedTerm);
+        return;
+      }
       
-      // 1. 新版超極簡格式 (#s=...)
-      const sMatch = hash.match(/#s=([^&]+)/);
+      // 1. 新版超極簡格式 (#t=學期&s=...)
+      const sMatch = hash.match(/(?:#|&)s=([^&]+)/);
       if (sMatch && sMatch[1]) {
         try {
           const compactStr = sMatch[1];
@@ -440,6 +522,7 @@ export default function NewApp() {
                   credits: Number(found.credit || found.credits || 0),
                   type: typeInfo.label,
                   deptName: found.dept_name_s || '',
+                  term: getTermKey(sharedTerm),
                   times: parsedTimes,
                   roomsMap,
                   colorClass
@@ -454,6 +537,7 @@ export default function NewApp() {
                   credits: 0,
                   type: '選修',
                   deptName: '',
+                  term: getTermKey(sharedTerm),
                   times: [],
                   roomsMap: {},
                   colorClass
@@ -469,6 +553,7 @@ export default function NewApp() {
           });
 
           setIncomingShareData(restored);
+          setIncomingShareTerm(getTermKey(sharedTerm));
           return;
         } catch (e) {
           console.error('Failed to parse compact schedule share:', e);
@@ -476,13 +561,14 @@ export default function NewApp() {
       }
 
       // 2. 舊版相容格式 (#share=...)
-      const match = hash.match(/#share=([^&]+)/);
+      const match = hash.match(/(?:#|&)share=([^&]+)/);
       if (match && match[1]) {
         try {
           const decompressed = LZString.decompressFromEncodedURIComponent(match[1]);
           if (decompressed) {
             const data = JSON.parse(decompressed);
             setIncomingShareData(data);
+            setIncomingShareTerm(getTermKey(sharedTerm));
           }
         } catch (e) {
           console.error('Failed to decode shared schedule:', e);
@@ -495,11 +581,15 @@ export default function NewApp() {
     }
     window.addEventListener('hashchange', checkShareHash);
     return () => window.removeEventListener('hashchange', checkShareHash);
-  }, [allCourses]);
+  }, [allCourses, availableTerms, courseTerm]);
 
   // 處理接收到的分享課表
   const handleSyncOverwrite = () => {
     if (!incomingShareData) return;
+    if (incomingShareTerm && incomingShareTerm !== getTermKey(courseTerm)) {
+      toast.error(`分享課表屬於 ${incomingShareTerm}，不能覆蓋目前的 ${getTermKey(courseTerm)} 課表。`, toastStyle);
+      return;
+    }
     let newSheets = [];
     if (Array.isArray(incomingShareData) && incomingShareData.length > 0 && incomingShareData[0].courses !== undefined) {
       newSheets = incomingShareData;
@@ -509,12 +599,17 @@ export default function NewApp() {
     setSheets(newSheets);
     setActiveSheetId(newSheets[0].id);
     setIncomingShareData(null);
+    setIncomingShareTerm(null);
     window.history.replaceState(null, '', window.location.pathname);
     toast.success('已成功覆蓋並載入分享的課表！', toastStyle);
   };
 
   const handleSyncMerge = () => {
     if (!incomingShareData) return;
+    if (incomingShareTerm && incomingShareTerm !== getTermKey(courseTerm)) {
+      toast.error(`分享課表屬於 ${incomingShareTerm}，不能合併至目前的 ${getTermKey(courseTerm)} 課表。`, toastStyle);
+      return;
+    }
     let incomingSheets = [];
     if (Array.isArray(incomingShareData) && incomingShareData.length > 0 && incomingShareData[0].courses !== undefined) {
       incomingSheets = incomingShareData.map((s, idx) => ({
@@ -532,6 +627,7 @@ export default function NewApp() {
     setSheets(prev => [...prev, ...incomingSheets]);
     setActiveSheetId(incomingSheets[0].id);
     setIncomingShareData(null);
+    setIncomingShareTerm(null);
     window.history.replaceState(null, '', window.location.pathname);
     toast.success(`已將 ${incomingSheets.length} 個分享工作表合併加入！`, toastStyle);
   };
@@ -626,6 +722,7 @@ export default function NewApp() {
       credits: Number(course.credit || course.credits || 0),
       type: typeInfo.label,
       deptName: course.dept_name_s || '',
+      term: getTermKey(courseTerm),
       times: parsedTimes,
       roomsMap: course.roomsMap || roomsMap,
       colorClass
@@ -715,6 +812,21 @@ export default function NewApp() {
     setEditingSheetId(null);
   };
 
+  const validateIncomingTerm = (term, courses = []) => {
+    const currentTermKey = getTermKey(courseTerm);
+    if (isValidTerm(term) && getTermKey(term) !== currentTermKey) {
+      toast.error(`這份課表屬於 ${getTermKey(term)}，不能匯入目前的 ${currentTermKey} 工作區。`, toastStyle);
+      return false;
+    }
+
+    const taggedTerms = new Set(courses.map((course) => course?.term).filter(Boolean));
+    if (taggedTerms.size > 1 || (taggedTerms.size === 1 && !taggedTerms.has(currentTermKey))) {
+      toast.error(`課程資料的學期與目前 ${currentTermKey} 工作區不一致，已停止匯入。`, toastStyle);
+      return false;
+    }
+    return true;
+  };
+
   // --- 匯出功能 ---
   const exportJSON = () => {
     if (hasCurrentConflicts) {
@@ -749,16 +861,34 @@ export default function NewApp() {
         const jsonStr = content.substring(startIndex + startMarker.length, endIndex).trim();
         const data = JSON.parse(jsonStr);
         if (Array.isArray(data)) {
+          if (!validateIncomingTerm(null, data)) return false;
           updateCurrentSchedule(data);
           toast.success(`成功從 PDF 匯入 ${data.length} 門課程！`, toastStyle);
           return true;
         }
+        const importedPdf = parseScheduleBackup(data);
+        const pdfCourses = importedPdf.sheets.flatMap((sheet) => sheet.courses || []);
+        if (!validateIncomingTerm({ academicYear: importedPdf.academicYear, semester: importedPdf.semester }, pdfCourses)) {
+          return false;
+        }
+        if (importedPdf.sheets.length === 0) {
+          toast.error('PDF 中沒有可匯入的工作表', toastStyle);
+          return false;
+        }
+        setSheets(importedPdf.sheets);
+        setActiveSheetId(importedPdf.sheets[0].id);
+        toast.success(`成功從 PDF 匯入 ${importedPdf.sheets.length} 個工作表！`, toastStyle);
+        return true;
       }
 
       // 2. 直接 JSON 格式解析
       const data = JSON.parse(content.trim());
       const isSingleScheduleArray = Array.isArray(data) && (data.length === 0 || data[0]?.courses === undefined);
       const imported = parseScheduleBackup(data);
+      const importedCourses = imported.sheets.flatMap((sheet) => sheet.courses || []);
+      if (!validateIncomingTerm({ academicYear: imported.academicYear, semester: imported.semester }, importedCourses)) {
+        return false;
+      }
       if (isSingleScheduleArray) {
         const courses = imported.sheets[0]?.courses || [];
         updateCurrentSchedule(courses);
@@ -849,7 +979,7 @@ export default function NewApp() {
       });
 
       const link = document.createElement('a');
-      link.download = `${activeSheet.name || 'YZU_課表'}.png`;
+      link.download = `YZU_${getTermKey(courseTerm)}_${activeSheet.name || '課表'}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
       toast.success('課表圖片匯出成功！', { id: toastId, ...toastStyle });
@@ -985,7 +1115,10 @@ export default function NewApp() {
 
       // 內嵌 JSON Metadata（支援重新匯入還原）
       const pdfBlob = pdf.output('blob');
-      const jsonString = JSON.stringify(mySchedule);
+      const jsonString = JSON.stringify(createScheduleBackup([activeSheet], {
+        academicYear: courseTerm.academicYear,
+        semester: courseTerm.semester,
+      }));
       const marker = "\n###YZU_SCHEDULE_DATA###\n";
       const endMarker = "\n###YZU_SCHEDULE_DATA_END###\n";
       const blobWithData = new Blob([pdfBlob, marker, jsonString, endMarker], { type: 'application/pdf' });
@@ -993,7 +1126,7 @@ export default function NewApp() {
       const url = URL.createObjectURL(blobWithData);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${activeSheet.name || 'YZU_115-1_課表'}${includeSyllabi ? '_完整課綱版' : ''}.pdf`;
+      link.download = `YZU_${getTermKey(courseTerm)}_${activeSheet.name || '課表'}${includeSyllabi ? '_完整課綱版' : ''}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
 
@@ -1079,7 +1212,7 @@ export default function NewApp() {
 
         const dtStart = `${dateStr}T${timeMap[firstSlot].start}`;
         const dtEnd = `${dateStr}T${timeMap[lastSlot].end}`;
-        const uid = `${courseKey(course)}-${d}-${firstSlot}@yzu.edu.tw`;
+        const uid = `${getTermKey(courseTerm)}-${courseKey(course)}-${d}-${firstSlot}@yzu.edu.tw`;
 
         icsContent.push(
           'BEGIN:VEVENT',
@@ -1089,7 +1222,7 @@ export default function NewApp() {
           `DTEND;TZID=Asia/Taipei:${dtEnd}`,
           'RRULE:FREQ=WEEKLY;COUNT=18',
           `SUMMARY:${course.name}`,
-          `DESCRIPTION:授課教師: ${course.teacher}\\n課號: ${course.baseId} (${course.classCode})\\n學分: ${course.credits}`,
+          `DESCRIPTION:學期: ${getTermKey(courseTerm)}\\n授課教師: ${course.teacher}\\n課號: ${course.baseId} (${course.classCode})\\n學分: ${course.credits}`,
           'STATUS:CONFIRMED',
           'END:VEVENT'
         );
@@ -1101,7 +1234,7 @@ export default function NewApp() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${activeSheet.name || 'YZU_課表'}.ics`;
+    link.download = `YZU_${getTermKey(courseTerm)}_${activeSheet.name || '課表'}.ics`;
     link.click();
     URL.revokeObjectURL(url);
     toast.success('行事曆 (.ics) 匯出成功！', toastStyle);
@@ -1119,7 +1252,7 @@ export default function NewApp() {
         return `${encodeURIComponent(s.name)}~${keys.join(',')}`;
       });
       const compactStr = parts.join('|');
-      return `${window.location.origin}${window.location.pathname}#s=${compactStr}`;
+      return `${window.location.origin}${window.location.pathname}#t=${getTermKey(courseTerm)}&s=${compactStr}`;
     } catch {
       return window.location.href;
     }
@@ -1254,6 +1387,7 @@ export default function NewApp() {
           mySchedule={mySchedule} 
           scheduleTitle={activeSheet.name} 
           courseDetailsMap={courseDetailsMap}
+          academicTerm={courseTerm}
         />
       </div>
 
@@ -1278,6 +1412,28 @@ export default function NewApp() {
               <span className="text-[10px] md:text-xs font-normal text-[#7A7268]">已選</span>
               <span>{totalCredits} 學分</span>
             </div>
+
+            <label className="flex items-center gap-1.5 rounded border border-[#D9CFC1] bg-white px-2 py-1 text-xs text-[#5C5346]" title="每個學期有獨立課表，切換不會影響其他學期">
+              <span className="hidden text-[#7A7268] sm:inline">學期</span>
+              <select
+                aria-label="選擇課程學期"
+                value={getTermKey(courseTerm)}
+                onChange={(event) => {
+                  const nextTerm = availableTerms.find((term) => getTermKey(term) === event.target.value);
+                  if (!nextTerm || getTermKey(nextTerm) === getTermKey(courseTerm)) return;
+                  setCourseTerm(nextTerm);
+                  setActiveModalCourse(null);
+                  setEditingSheetId(null);
+                }}
+                className="max-w-20 bg-transparent font-bold outline-none sm:max-w-28"
+              >
+                {availableTerms.map((term) => (
+                  <option key={getTermKey(term)} value={getTermKey(term)}>
+                    {getTermKey(term)}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {/* 桌面版右側操作按鈕區 */}

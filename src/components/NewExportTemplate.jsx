@@ -102,9 +102,15 @@ function getCourseTypeInfo(course) {
   return { label: typeStr || '選修', bg: 'bg-[#F2ECE4]', text: 'text-[#5C5346]', border: 'border-[#EAE3D9]' };
 }
 
-export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的課表', courseDetailsMap = {} }) {
+export default function NewExportTemplate({
+  mySchedule,
+  scheduleTitle = '我的課表',
+  courseDetailsMap = {},
+  academicTerm = { academicYear: '115', semester: '1' },
+}) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
   const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credits || c.credit || 0), 0);
+  const termLabel = `${academicTerm.academicYear}-${academicTerm.semester}`;
 
   const getParsedTimes = (course) => {
     if (!course.times) return [];
@@ -135,7 +141,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
                 <IconLogo className="text-[#8B7B6B]" style={{ width: '40px', height: '40px' }} />
               </div>
               <h1 className="text-3xl font-bold text-[#5C5346] m-0" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                元智大學 模擬排課系統（115-1）
+                元智大學 模擬排課系統（{termLabel}）
               </h1>
             </div>
             <div className="text-xl font-bold text-[#5C5346] mt-1">{scheduleTitle}</div>
@@ -289,7 +295,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
           </div>
 
           <div className="mt-8 pt-4 border-t border-[#EAE3D9] text-xs text-[#A89F91] text-right">
-            元智大學 115 學年度第 1 學期 · 模擬排課系統
+            元智大學 {academicTerm.academicYear} 學年度第 {academicTerm.semester} 學期 · 模擬排課系統
           </div>
         </div>
       </div>
@@ -416,7 +422,7 @@ export default function NewExportTemplate({ mySchedule, scheduleTitle = '我的�
               </div>
 
               <div className="mt-auto text-xs text-[#A89F91] text-right border-t border-[#EAE3D9] pt-3 flex justify-between items-center">
-                <span>元智大學 115-1 模擬排課</span>
+                <span>元智大學 {termLabel} 模擬排課</span>
                 <span>課程大綱來源：<a href={details.url} className="underline text-[#8B7B6B]" target="_blank" rel="noreferrer">YZU Portal 官方課綱</a></span>
               </div>
 
