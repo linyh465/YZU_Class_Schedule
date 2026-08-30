@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "academicYear": "114",
+  "semester": "1",
+  "generatedAt": "2026-08-30T02:23:05.327Z",
+  "dataVersion": "114-1-ce47af46cf87",
+  "source": {
+    "courseApi": "https://yzcourse.mhy.app/api/yzu",
+    "syllabusBaseUrl": "https://portalfun.yzu.edu.tw/cosSelect/"
+  },
+  "statistics": {
+    "courseCount": 1533,
+    "departmentCount": 55,
+    "syllabusCount": 0,
+    "unscheduledCourseCount": 96
+  }
+}
