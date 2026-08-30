@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'yzu-class-schedule-v1.0.1';
+const CACHE_VERSION = 'yzu-class-schedule-v1.1.0';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -13,18 +13,37 @@ async function preCacheApp() {
     appUrl('new/'),
     appUrl('manifest.webmanifest'),
     appUrl('data/current_term.json'),
+    appUrl('data/available_terms.json'),
   ]);
 
-  const termResponse = await fetch(appUrl('data/current_term.json'));
-  if (!termResponse.ok) return;
-  const term = await termResponse.json();
-  if (!/^\d{3}$/.test(String(term.academicYear)) || !/^[1-3]$/.test(String(term.semester))) return;
-  const suffix = `${term.academicYear}_${term.semester}`;
-  await cache.addAll([
-    appUrl(`data/courses_${suffix}.json`),
-    appUrl(`data/course_metadata_${suffix}.json`),
-    appUrl(`data/course_changes_${suffix}.json`),
+  const readJson = async (path) => {
+    try {
+      const response = await fetch(appUrl(path));
+      return response.ok ? response.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const isValidTerm = (term) => /^\d{3}$/.test(String(term?.academicYear))
+    && /^[1-3]$/.test(String(term?.semester));
+  const [configuredTerm, termCatalog] = await Promise.all([
+    readJson('data/current_term.json'),
+    readJson('data/available_terms.json'),
   ]);
+  const terms = [configuredTerm, ...(termCatalog?.terms || [])]
+    .filter(isValidTerm)
+    .filter((term, index, all) => all.findIndex((candidate) => (
+      candidate.academicYear === term.academicYear && candidate.semester === term.semester
+    )) === index);
+
+  await cache.addAll(terms.flatMap((term) => {
+    const suffix = `${term.academicYear}_${term.semester}`;
+    return [
+      appUrl(`data/courses_${suffix}.json`),
+      appUrl(`data/course_metadata_${suffix}.json`),
+      appUrl(`data/course_changes_${suffix}.json`),
+    ];
+  }));
 }
 
 self.addEventListener('install', (event) => {

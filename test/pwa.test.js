@@ -31,3 +31,10 @@ test('both application entry pages link to the PWA manifest', () => {
     assert.match(html, /rel="apple-touch-icon" href="%BASE_URL%icons\/pwa-192\.png"/);
   }
 });
+
+test('service worker precaches every configured course catalog', () => {
+  const serviceWorker = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf-8');
+  assert.match(serviceWorker, /data\/available_terms\.json/);
+  assert.match(serviceWorker, /termCatalog\?\.terms/);
+  assert.match(serviceWorker, /data\/courses_\$\{suffix\}\.json/);
+});
