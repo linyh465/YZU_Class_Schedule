@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { 
   Search, FileText, AlertCircle, Trash2, Database,
   ExternalLink, X, Clock, MapPin, User, Plus, Copy, Edit2, Check, QrCode,
-  AlertTriangle, CircleSlash, Menu, MousePointerClick, Zap, ZapOff, WifiOff, Info, ArrowUpDown, RefreshCw
+  AlertTriangle, CircleSlash, Menu, MousePointerClick, Zap, ZapOff, WifiOff, Info, ArrowUpDown
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import LZString from 'lz-string';
@@ -107,6 +107,51 @@ const COLOR_PALETTE = [
 const toastStyle = { 
   style: { background: '#FAF8F5', color: '#3A352F', border: '1px solid #EAE3D9' } 
 };
+
+const ADD_FIREWORK_PARTICLES = [
+  { x: 0, y: -48, color: '#D96B55', delay: 0 },
+  { x: 30, y: -37, color: '#E5A13D', delay: 24 },
+  { x: 49, y: -10, color: '#6D9C83', delay: 48 },
+  { x: 42, y: 27, color: '#7C95C5', delay: 12 },
+  { x: 14, y: 46, color: '#D96B55', delay: 36 },
+  { x: -20, y: 43, color: '#E5A13D', delay: 60 },
+  { x: -45, y: 20, color: '#6D9C83', delay: 20 },
+  { x: -48, y: -16, color: '#7C95C5', delay: 44 },
+  { x: -26, y: -39, color: '#D96B55', delay: 8 },
+  { x: 18, y: -24, color: '#E5A13D', delay: 32 },
+  { x: 29, y: 17, color: '#6D9C83', delay: 56 },
+  { x: -12, y: 26, color: '#7C95C5', delay: 16 },
+];
+
+function AddCourseFireworks({ fireworks }) {
+  if (fireworks.length === 0) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[200]" aria-hidden="true">
+      {fireworks.map((firework) => (
+        <span
+          key={firework.id}
+          className="add-course-firework"
+          style={{ left: firework.x, top: firework.y }}
+        >
+          <span className="add-course-firework__core" />
+          {ADD_FIREWORK_PARTICLES.map((particle, index) => (
+            <span
+              key={`${firework.id}-${index}`}
+              className="add-course-firework__particle"
+              style={{
+                '--firework-x': `${particle.x}px`,
+                '--firework-y': `${particle.y}px`,
+                '--firework-color': particle.color,
+                '--firework-delay': `${particle.delay}ms`,
+              }}
+            />
+          ))}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function getCourseName(course) {
   const cname = String(course.name || course.cos_cname || course.cos_name || course.cos_id || '');
@@ -268,6 +313,8 @@ export default function NewApp({
   const [courseDataMeta, setCourseDataMeta] = useState(null);
   const [courseChanges, setCourseChanges] = useState(null);
   const [expandedSelectionMessageKey, setExpandedSelectionMessageKey] = useState(null);
+  const [addFireworks, setAddFireworks] = useState([]);
+  const addFireworkTimersRef = useRef(new Set());
   const [latestAppDeployment, setLatestAppDeployment] = useState(null);
   const [isCheckingAppVersion, setIsCheckingAppVersion] = useState(false);
   const [appVersionCheckError, setAppVersionCheckError] = useState(null);
@@ -337,6 +384,10 @@ export default function NewApp({
   }, [checkForAppUpdate]);
 
   const isAppUpdateAvailable = isNewerDeployment(currentAppBuildNumber, latestAppDeployment);
+
+  useEffect(() => () => {
+    addFireworkTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+  }, []);
 
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
@@ -804,12 +855,12 @@ export default function NewApp({
     const key = courseKey(course);
     if (mySchedule.some(c => courseKey(c) === key)) {
       toast.error('此課程已在您的課表中', toastStyle);
-      return;
+      return false;
     }
     const conflicts = checkConflicts(course);
     if (conflicts.length > 0 && !allowConflict) {
       toast.error(`加選失敗！與【${getCourseName(conflicts[0].course)}】衝堂 (可開啟允許衝堂)`, toastStyle);
-      return;
+      return false;
     }
     const colorClass = COLOR_PALETTE[mySchedule.length % COLOR_PALETTE.length];
     
@@ -847,6 +898,34 @@ export default function NewApp({
       });
     } else {
       toast.success(`已將【${getCourseName(course)}】排入課表`, toastStyle);
+    }
+    return true;
+  };
+
+  const showAddCourseFirework = (position) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const firework = {
+      id: `course-add-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      x: position.x,
+      y: position.y,
+    };
+
+    setAddFireworks((current) => [...current, firework].slice(-4));
+    const timerId = window.setTimeout(() => {
+      setAddFireworks((current) => current.filter((item) => item.id !== firework.id));
+      addFireworkTimersRef.current.delete(timerId);
+    }, 780);
+    addFireworkTimersRef.current.add(timerId);
+  };
+
+  const handleAddCourse = (course, event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (addCourse(course)) {
+      showAddCourseFirework({
+        x: Math.round(rect.left + (rect.width / 2)),
+        y: Math.round(rect.top + (rect.height / 2)),
+      });
     }
   };
 
@@ -1412,6 +1491,7 @@ export default function NewApp({
   return (
     <>
       <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
+      <AddCourseFireworks fireworks={addFireworks} />
       
       {/* 注意事項與系統聲明公告彈窗（每次進入預設開啟） */}
       <NoticeModal 
@@ -1561,23 +1641,6 @@ export default function NewApp({
 
           {/* 桌面版右側操作按鈕區 */}
           <div className="hidden lg:flex gap-1.5 md:gap-2 items-center flex-wrap justify-end">
-            <button
-              type="button"
-              onClick={() => setShowDataStatus(true)}
-              className={`hidden xl:flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition-colors duration-300 ${
-                isAppUpdateAvailable
-                  ? 'border-[#C4820A] bg-[#FDF3D7] text-[#8A651C] hover:bg-[#EAE1C8]'
-                  : 'border-[#EAE3D9] bg-white text-[#7A7268] hover:border-[#BCA88F] hover:bg-[#F9F7F1]'
-              }`}
-              title={latestAppDeployment
-                ? `目前 ${currentAppVersion}；最新 ${latestAppDeployment.version}，${formatAppVersionTime(latestAppDeployment.publishedAt)}`
-                : '檢查系統版本'}
-            >
-              <RefreshCw size={14} className={isCheckingAppVersion ? 'animate-spin' : ''} />
-              <span>目前 {currentAppVersion}</span>
-              <span className="text-[10px] opacity-80">最新 {latestAppDeployment?.version || '檢查中'}</span>
-            </button>
-            
             {/* 允許衝堂開關 */}
             <button 
               onClick={toggleAllowConflict}
@@ -1601,7 +1664,7 @@ export default function NewApp({
               <QrCode size={16} /> <span className="hidden lg:inline">分享課表</span>
             </button>
 
-            {/* 課程資料版本與異動 */}
+            {/* 課程資料更新與異動 */}
             <button
               onClick={() => setShowDataStatus(true)}
               className={`flex items-center gap-1.5 bg-transparent border p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300 ${
@@ -1609,10 +1672,10 @@ export default function NewApp({
                   ? 'border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white'
                   : 'border-[#8A651C] text-[#8A651C] hover:bg-[#8A651C] hover:text-white'
               }`}
-              title="查看課程資料版本與最近異動"
+              title="查看課程資料更新與最近異動"
             >
               {isOnline ? <Database size={16} /> : <WifiOff size={16} />}
-              <span className="hidden lg:inline">資料狀態</span>
+              <span className="hidden lg:inline">資料更新</span>
             </button>
 
             {/* 注意事項按鈕 */}
@@ -2010,8 +2073,8 @@ export default function NewApp({
                           <div className={hasConflict ? 'group/conflict relative shrink-0' : 'relative shrink-0'} tabIndex={hasConflict ? 0 : undefined}>
                             <button
                               disabled={isSelected || (hasConflict && !allowConflict)}
-                              onClick={() => addCourse(course)}
-                              className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                              onClick={(event) => handleAddCourse(course, event)}
+                              className={`flex items-center gap-1 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm active:scale-95 ${
                                 isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
                                 hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
                                 hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :
@@ -2039,8 +2102,8 @@ export default function NewApp({
                         ) : (
                           <button
                             disabled={isSelected || (hasConflict && !allowConflict)}
-                            onClick={() => addCourse(course)}
-                            className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm ${
+                            onClick={(event) => handleAddCourse(course, event)}
+                            className={`shrink-0 text-xs px-3 py-2 rounded font-medium transition-all shadow-sm active:scale-95 ${
                               isSelected ? 'bg-[#EAE3D9] text-[#A89F91] cursor-not-allowed shadow-none' :
                               hasConflict && !allowConflict ? 'bg-[#D4A3A3] text-white cursor-not-allowed shadow-none' :
                               hasConflict && allowConflict ? 'bg-[#C4820A] hover:bg-[#A86E06] text-white' :

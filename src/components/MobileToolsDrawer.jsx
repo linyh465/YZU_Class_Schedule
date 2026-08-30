@@ -69,11 +69,11 @@ export default function MobileToolsDrawer({
       <button
         type="button"
         aria-label="關閉功能選單"
-        className="absolute inset-0 w-full cursor-default bg-[#3A352F]/45 backdrop-blur-sm"
+        className="mobile-tools-drawer-backdrop absolute inset-0 w-full cursor-default bg-[#3A352F]/45 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <aside className="absolute inset-y-0 right-0 flex w-[min(21rem,calc(100vw-1rem))] flex-col border-l border-[#D9CFC1] bg-[#FAF8F5] shadow-2xl">
+      <aside className="mobile-tools-drawer-panel absolute inset-y-0 right-0 flex w-[min(21rem,calc(100vw-1rem))] flex-col border-l border-[#D9CFC1] bg-[#FAF8F5] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#EAE3D9] px-4 py-4">
           <div>
             <p className="text-[11px] font-medium text-[#8B7B6B]">元智大學模擬排課系統</p>
@@ -121,8 +121,8 @@ export default function MobileToolsDrawer({
 
           <MenuAction
             icon={isOnline ? Database : WifiOff}
-            title="資料狀態"
-            description={isOnline ? '查看目前課程資料版本與最近異動。' : '目前離線，查看已快取的課程資料狀態。'}
+            title="資料更新"
+            description={isOnline ? '查看最新課程資料與最近異動。' : '目前離線，查看已快取的課程資料更新。'}
             onClick={() => openAndCloseDrawer(onOpenDataStatus)}
           />
 

@@ -48,14 +48,14 @@ export default function DataStatusModal({
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm" onClick={onClose} />
       <section className="relative z-10 w-full max-w-lg max-h-[min(720px,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-[#D9CFC1] bg-[#FDFBF7] p-5 shadow-2xl text-[#3A352F]">
-        <button onClick={onClose} className="absolute right-4 top-4 p-1 text-[#A89F91] hover:text-[#3A352F]" aria-label="關閉資料狀態">
+        <button onClick={onClose} className="absolute right-4 top-4 p-1 text-[#A89F91] hover:text-[#3A352F]" aria-label="關閉資料更新">
           <X size={20} />
         </button>
 
         <div className="mb-5 pr-8">
           <div className="flex items-center gap-2 text-[#8B7B6B]">
             <Database size={21} />
-            <h2 className="text-lg font-bold">課程資料與異動中心</h2>
+            <h2 className="text-lg font-bold">課程資料更新中心</h2>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-[#7A7268]">資料僅供模擬排課，實際開課資訊請以校方公告與選課系統為準。</p>
         </div>
@@ -102,7 +102,7 @@ export default function DataStatusModal({
               type="button"
               onClick={onCheckAppVersion}
               disabled={isCheckingAppVersion || !isOnline}
-              className="rounded-md border border-[#D9CFC1] bg-white px-2 py-1 text-[11px] font-bold text-[#5C5346] transition-colors hover:bg-[#F9F7F1] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-10 rounded-lg border border-[#BCA88F] bg-white px-4 py-2 text-sm font-bold text-[#5C5346] shadow-sm transition-all hover:bg-[#F9F7F1] hover:shadow disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isCheckingAppVersion ? '檢查中…' : '檢查更新'}
             </button>
