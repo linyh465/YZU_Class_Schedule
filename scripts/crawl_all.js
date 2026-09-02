@@ -43,8 +43,7 @@ async function fetchAPI(endpoint, payload) {
         }
     }
     failedRequestCount++;
-    console.error(`Error fetching ${endpoint} after 3 attempts:`, lastError.message);
-    return [];
+    throw new Error(`Error fetching ${endpoint} after 3 attempts: ${lastError.message}`);
 }
 
 async function main() {
@@ -117,8 +116,8 @@ async function main() {
     const courseList = Array.from(uniqueCourses.values());
     const finalCourses = [];
 
-    // Concurrency pool for fast time fetching
-    const CONCURRENCY = 6;
+    // Keep the student cross-check source lightly loaded as well.
+    const CONCURRENCY = 2;
     let completed = 0;
 
     async function processCourse(course) {
@@ -150,13 +149,7 @@ async function main() {
                 times: formattedTimes.length > 0 ? formattedTimes : [{ schd_time: "時間未定", room_id: "地點未定" }]
             };
         } catch (e) {
-            console.error(`Error processing time for ${course.cos_id}_${course.cos_class}:`, e.message);
-            return {
-                ...course,
-                cos_name: course.cos_name || course.cos_cname,
-                teacher_name: course.teacher_name ? String(course.teacher_name).trim() : "教師未定",
-                times: [{ schd_time: "時間未定", room_id: "地點未定" }]
-            };
+            throw new Error(`Error processing time for ${course.cos_id}_${course.cos_class}: ${e.message}`);
         } finally {
             completed++;
             if (completed % 200 === 0 || completed === courseList.length) {
@@ -170,11 +163,11 @@ async function main() {
         const batch = courseList.slice(i, i + CONCURRENCY);
         const results = await Promise.all(batch.map(processCourse));
         finalCourses.push(...results);
-        await delay(50);
+        await delay(500);
     }
 
     const minimumCourseCount = previousCourses.length > 0
-        ? Math.max(200, Math.floor(previousCourses.length * 0.7))
+        ? Math.max(200, Math.floor(previousCourses.length * 0.85))
         : 200;
     if (finalCourses.length < minimumCourseCount) {
         throw new Error(`Only ${finalCourses.length} courses were collected (minimum ${minimumCourseCount}); existing data was left untouched.`);
@@ -258,4 +251,7 @@ async function main() {
     console.log(`\nVerification 906 (國際語言文化中心): Total=${dept906.length} (1年級=${deg1}, 2年級=${deg2})`);
 }
 
-main().catch(console.error);
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

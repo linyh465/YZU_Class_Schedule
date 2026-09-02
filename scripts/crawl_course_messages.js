@@ -9,6 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORTAL_URL = 'https://portalfun.yzu.edu.tw/cosSelect/index.aspx?D=G';
+const SYLLABUS_BASE_URL = 'https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx';
 const USER_AGENT = 'Mozilla/5.0 (compatible; YZU-Class-Schedule/1.1; +https://github.com/linyh465/YZU_Class_Schedule)';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -66,7 +67,13 @@ function getDepartments($) {
 }
 
 export function normalizeSelectionMessage(value) {
-  return compactText(value).replace(/^選課訊息\s*[：:]\s*/, '').trim();
+  const normalized = compactText(value).replace(/^選課訊息\s*[：:]\s*/, '').trim();
+  for (let repetitions = 5; repetitions >= 2; repetitions -= 1) {
+    if (normalized.length % repetitions !== 0) continue;
+    const unit = normalized.slice(0, normalized.length / repetitions);
+    if (unit.length >= 8 && unit.repeat(repetitions) === normalized) return unit;
+  }
+  return normalized;
 }
 
 function directCells($, row) {
@@ -80,23 +87,118 @@ function parseCourseIdentity(cells) {
   return { cos_id: match[1], cos_class: match[2].trim() };
 }
 
+export function normalizeTeacherName(value) {
+  const teachers = compactText(value)
+    .replace(/\(\s*\)/g, '')
+    .replace(/(\([^()]+\))\1/g, '$1')
+    .replace(/^(.+?)\(([^()]+)\(\2\)$/, '$1($2)')
+    .replace(/\)(?=[\p{Script=Han}A-Z])/gu, ')、')
+    .split('、')
+    .map((teacher) => teacher.trim())
+    .filter(Boolean);
+  return [...new Set(teachers)].join('、') || '教師未定';
+}
+
+function parseTeacherCell($, cell) {
+  const linkedTeachers = $(cell).find('a').map((index, link) => normalizeTeacherName($(link).text())).get();
+  return linkedTeachers.length > 0
+    ? [...new Set(linkedTeachers)].join('、')
+    : normalizeTeacherName($(cell).text());
+}
+
+function parseDepartmentAndDegree(value, fallbackDepartmentName = '', fallbackDegree = '0') {
+  const text = compactText(value);
+  const match = text.match(/\s+(\d+)\s*年級\s*$/);
+  return {
+    departmentName: match ? text.slice(0, match.index).trim() : (fallbackDepartmentName || text),
+    degree: match?.[1] || String(fallbackDegree || '0'),
+  };
+}
+
+function parseCourseTimes($, cell) {
+  const rawHtml = String($(cell).html() || '').replace(/<br\s*\/?>/gi, '\n');
+  const fragment = cheerio.load(`<div id="course-times">${rawHtml}</div>`);
+  const lines = fragment('#course-times').text().split(/\n+/).map(compactText).filter(Boolean);
+  const times = lines.map((line) => {
+    const commaIndex = line.indexOf(',');
+    if (commaIndex < 0) {
+      return { schd_time: line || '時間未定', room_id: '地點未定' };
+    }
+    return {
+      schd_time: compactText(line.slice(0, commaIndex)) || '時間未定',
+      room_id: compactText(line.slice(commaIndex + 1)) || '地點未定',
+    };
+  });
+  return times.length > 0 ? times : [{ schd_time: '時間未定', room_id: '地點未定' }];
+}
+
+function parseCourseNames($, cell) {
+  const chineseName = compactText($(cell).find('a').first().text()) || compactText($(cell).text());
+  const rawHtml = String($(cell).html() || '').replace(/<br\s*\/?>/gi, '\n');
+  const fragment = cheerio.load(`<div id="course-name">${rawHtml}</div>`);
+  const lines = fragment('#course-name').text().split(/\n+/).map(compactText).filter(Boolean);
+  const englishName = lines.find((line, index) => index > 0 && !line.startsWith('*')) || '';
+  return { chineseName, englishName };
+}
+
+function offeringKey(course) {
+  return `${String(course.dept_no || '').trim()}_${courseKey(course)}_${String(course.degree || '0').trim()}`;
+}
+
+/**
+ * Parses the authoritative course fields exposed by the official Portal result
+ * table. Credit and English-name fields are not present on this page and are
+ * retained from the previous normalized snapshot during the merge step.
+ */
+export function parseOfficialCourses(html, {
+  departmentValue = '',
+  departmentName = '',
+  fallbackDegree = '0',
+} = {}) {
+  const $ = cheerio.load(html);
+  const courses = [];
+
+  $('tr').each((index, row) => {
+    const cells = directCells($, row);
+    const identity = parseCourseIdentity(cells);
+    if (!identity) return;
+
+    const directCellNodes = $(row).children('td');
+    const department = parseDepartmentAndDegree(cells[2], departmentName, fallbackDegree);
+    const names = parseCourseNames($, directCellNodes.eq(3));
+    const nextRowText = directCells($, $(row).next('tr'))[0] || '';
+    const selectionMessage = /^選課訊息\s*[：:]/.test(nextRowText)
+      ? normalizeSelectionMessage(nextRowText)
+      : '';
+
+    courses.push({
+      ...identity,
+      cos_cname: names.chineseName,
+      cos_name: names.englishName || names.chineseName,
+      teacher_name: parseTeacherCell($, directCellNodes.eq(6)),
+      cos_type_name: compactText(cells[4]),
+      dept_no: String(departmentValue || '').trim(),
+      dept_name_s: department.departmentName,
+      degree: department.degree,
+      times: parseCourseTimes($, directCellNodes.eq(5)),
+      selection_message: selectionMessage,
+    });
+  });
+
+  return courses;
+}
+
 /**
  * Parses the official result table.  Only direct table cells are considered so
  * the page's nested layout tables cannot be mistaken for course rows.
  */
 export function parseCourseMessages(html) {
-  const $ = cheerio.load(html);
   const messages = new Map();
   const missingMessageRows = [];
 
-  $('tr').each((index, row) => {
-    const identity = parseCourseIdentity(directCells($, row));
-    if (!identity) return;
-
-    const nextRow = $(row).next('tr');
-    const rawMessage = directCells($, nextRow)[0] || '';
-    const message = /^選課訊息\s*[：:]/.test(rawMessage) ? normalizeSelectionMessage(rawMessage) : '';
-    const key = courseKey(identity);
+  parseOfficialCourses(html).forEach((course) => {
+    const key = courseKey(course);
+    const message = course.selection_message;
     if (!message) {
       missingMessageRows.push(key);
       return;
@@ -112,9 +214,12 @@ export function parseCourseMessages(html) {
 }
 
 class PortalSession {
-  constructor({ year, semester }) {
+  constructor({ year, semester, requestDelayMs = 1000, metrics = null }) {
     this.year = String(year);
     this.semester = String(semester);
+    this.requestDelayMs = requestDelayMs;
+    this.lastRequestStartedAt = 0;
+    this.metrics = metrics || { requestCount: 0 };
     this.cookies = new Map();
     this.hiddenFields = null;
     this.termValue = null;
@@ -126,6 +231,13 @@ class PortalSession {
   }
 
   async request(method = 'GET', fields = null) {
+    const elapsed = Date.now() - this.lastRequestStartedAt;
+    if (this.lastRequestStartedAt > 0 && elapsed < this.requestDelayMs) {
+      await delay(this.requestDelayMs - elapsed);
+    }
+    this.lastRequestStartedAt = Date.now();
+    this.metrics.requestCount += 1;
+
     const headers = { 'User-Agent': USER_AGENT };
     if (this.cookieHeader) headers.Cookie = this.cookieHeader;
     if (fields) headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -176,6 +288,7 @@ class PortalSession {
     if (queryDegrees.length === 0) throw new Error(`${department.name} 未回傳可查詢年級。`);
 
     const result = new Map();
+    const courses = new Map();
     const missingMessageRows = [];
     for (const degree of queryDegrees) {
       const { html } = await this.request('POST', {
@@ -184,31 +297,49 @@ class PortalSession {
         DDL_Degree: degree,
         Button1: '確定',
       });
-      const parsed = parseCourseMessages(html);
-      parsed.messages.forEach((message, key) => {
-        const previous = result.get(key);
-        if (!previous || message.length > previous.length) result.set(key, message);
+      const parsedCourses = parseOfficialCourses(html, {
+        departmentValue: department.value,
+        departmentName: department.name,
+        fallbackDegree: degree,
       });
-      missingMessageRows.push(...parsed.missingMessageRows);
+      parsedCourses.forEach((course) => {
+        const key = offeringKey(course);
+        const previousCourse = courses.get(key);
+        if (!previousCourse || course.selection_message.length > previousCourse.selection_message.length) {
+          courses.set(key, course);
+        }
+
+        const messageKey = courseKey(course);
+        if (course.selection_message) {
+          const previousMessage = result.get(messageKey);
+          if (!previousMessage || course.selection_message.length > previousMessage.length) {
+            result.set(messageKey, course.selection_message);
+          }
+        } else {
+          missingMessageRows.push(messageKey);
+        }
+      });
     }
-    return { messages: result, missingMessageRows };
+    return { courses: Array.from(courses.values()), messages: result, missingMessageRows };
   }
 }
 
 export async function collectCourseMessages({ year, semester, delayMs = 1000, limit = 0, departmentValue = '' } = {}) {
-  let session = await new PortalSession({ year, semester }).initialize();
+  const safeDelayMs = Math.max(1000, toPositiveInteger(delayMs, 1000));
+  const metrics = { requestCount: 0 };
+  let session = await new PortalSession({ year, semester, requestDelayMs: safeDelayMs, metrics }).initialize();
   let departments = session.departments;
   if (departmentValue) departments = departments.filter((department) => department.value === departmentValue);
   if (limit > 0) departments = departments.slice(0, limit);
   if (departments.length === 0) throw new Error('沒有符合條件的開課系所可查詢。');
 
   const messages = new Map();
+  const courses = new Map();
   const failures = [];
   let queryCount = 0;
 
   for (let index = 0; index < departments.length; index += 1) {
     const department = departments[index];
-    if (index > 0 && delayMs > 0) await delay(delayMs);
 
     let result = null;
     let lastError = null;
@@ -221,8 +352,8 @@ export async function collectCourseMessages({ year, semester, delayMs = 1000, li
         lastError = error;
         if (attempt < 3) {
           console.warn(`[${department.value}] ${department.name} 第 ${attempt} 次失敗：${error.message}；重建 Session 後重試。`);
-          await delay(Math.max(delayMs, 500) * attempt);
-          session = await new PortalSession({ year, semester }).initialize();
+          await delay(safeDelayMs * attempt);
+          session = await new PortalSession({ year, semester, requestDelayMs: safeDelayMs, metrics }).initialize();
         }
       }
     }
@@ -237,10 +368,90 @@ export async function collectCourseMessages({ year, semester, delayMs = 1000, li
       const previous = messages.get(key);
       if (!previous || message.length > previous.length) messages.set(key, message);
     });
-    console.log(`[${index + 1}/${departments.length}] ${department.name}：${result.messages.size} 筆選課訊息。`);
+    result.courses.forEach((course) => {
+      const key = offeringKey(course);
+      const previous = courses.get(key);
+      if (!previous || course.selection_message.length > previous.selection_message.length) courses.set(key, course);
+    });
+    console.log(`[${index + 1}/${departments.length}] ${department.name}：${result.courses.length} 門課，${result.messages.size} 筆選課訊息。`);
   }
 
-  return { messages, failures, departmentCount: departments.length, queryCount };
+  return {
+    courses: Array.from(courses.values()),
+    messages,
+    failures,
+    departmentCount: departments.length,
+    queryCount,
+    requestCount: metrics.requestCount,
+  };
+}
+
+function mergeOfficialCourses(sourceCourses, officialCourses) {
+  const sourceByOffering = new Map(sourceCourses.map((course) => [offeringKey(course), course]));
+  const sourceByCourse = new Map();
+  sourceCourses.forEach((course) => {
+    const key = courseKey(course);
+    sourceByCourse.set(key, [...(sourceByCourse.get(key) || []), course]);
+  });
+
+  let matchedSourceCount = 0;
+  const missingCreditCourses = [];
+  const courses = officialCourses.map((officialCourse) => {
+    const exactMatch = sourceByOffering.get(offeringKey(officialCourse));
+    const looseMatches = sourceByCourse.get(courseKey(officialCourse)) || [];
+    const previousCourse = exactMatch || (looseMatches.length === 1 ? looseMatches[0] : null);
+    if (previousCourse) matchedSourceCount += 1;
+
+    const merged = { ...(previousCourse || {}), ...officialCourse };
+    if (!officialCourse.selection_message) delete merged.selection_message;
+    delete merged.selectionMessage;
+    if (merged.credit === undefined || merged.credit === null || merged.credit === '') {
+      missingCreditCourses.push(merged);
+    }
+    return merged;
+  });
+
+  return { courses, matchedSourceCount, missingCreditCourses };
+}
+
+export function parseOfficialCredit(html) {
+  const $ = cheerio.load(html);
+  const rows = $('#Cos_info table tr');
+  const headers = rows.eq(0).children('td, th').map((index, cell) => compactText($(cell).text())).get();
+  const values = rows.eq(1).children('td, th').map((index, cell) => compactText($(cell).text())).get();
+  const creditIndex = headers.findIndex((header) => header.includes('學分'));
+  return creditIndex >= 0 ? values[creditIndex] : '';
+}
+
+async function fetchOfficialCredit(course, { year, semester, delayMs, metrics }) {
+  const url = new URL(SYLLABUS_BASE_URL);
+  url.searchParams.set('y', String(year));
+  url.searchParams.set('s', String(semester));
+  url.searchParams.set('id', course.cos_id);
+  url.searchParams.set('c', course.cos_class || 'A');
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await delay(delayMs);
+    metrics.requestCount += 1;
+    try {
+      const response = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const credit = parseOfficialCredit(await response.text());
+      if (!credit) throw new Error('課綱頁未回傳學分');
+      return credit;
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        console.warn(`課綱 ${courseKey(course)} 第 ${attempt} 次失敗：${error.message}；將節流後重試。`);
+      }
+    }
+  }
+  throw new Error(`無法從官方課綱取得 ${courseKey(course)} 學分：${lastError?.message || '未知錯誤'}`);
 }
 
 function readJson(filePath, fallback = null) {
@@ -255,7 +466,7 @@ function writeJson(filePath, value) {
 async function main() {
   const year = getOption('year', process.env.YZU_YEAR || '115');
   const semester = getOption('semester', process.env.YZU_SEMESTER || '1');
-  const delayMs = toPositiveInteger(getOption('delay', process.env.YZU_MESSAGE_DELAY || '1000'), 1000);
+  const delayMs = Math.max(1000, toPositiveInteger(getOption('delay', process.env.YZU_MESSAGE_DELAY || '1500'), 1500));
   const limit = toPositiveInteger(getOption('limit', '0'), 0);
   const departmentValue = getOption('department', '');
   const dryRun = process.argv.includes('--dry-run');
@@ -273,32 +484,84 @@ async function main() {
     throw new Error('不可用部分系所結果更新正式資料；請移除 --limit／--department 後再使用 --promote。');
   }
 
-  console.log(`開始擷取 ${year}-${semester} 官方選課訊息（每系所間隔 ${delayMs}ms）。`);
+  console.log(`開始擷取 ${year}-${semester} 官方課程與選課訊息（每次官方請求至少間隔 ${delayMs}ms）。`);
   const collected = await collectCourseMessages({ year, semester, delayMs, limit, departmentValue });
-  const enrichedCourses = sourceCourses.map((course) => {
-    const message = collected.messages.get(courseKey(course));
-    return message ? { ...course, selection_message: message } : { ...course };
-  });
+  const merged = mergeOfficialCourses(sourceCourses, collected.courses);
+  const enrichedCourses = merged.courses;
+  const supplementMetrics = { requestCount: 0 };
+  for (const course of merged.missingCreditCourses) {
+    course.credit = await fetchOfficialCredit(course, {
+      year,
+      semester,
+      delayMs,
+      metrics: supplementMetrics,
+    });
+    console.log(`已由官方課綱補齊 ${courseKey(course)}（${course.cos_cname}）學分：${course.credit}`);
+  }
+  const totalOfficialRequestCount = collected.requestCount + supplementMetrics.requestCount;
   const matchedCount = enrichedCourses.filter((course) => course.selection_message).length;
+  const missingCreditCount = enrichedCourses.filter((course) => (
+    course.credit === undefined || course.credit === null || course.credit === ''
+  )).length;
   const partial = limit > 0 || Boolean(departmentValue);
 
-  console.log(`官方訊息 ${collected.messages.size} 筆；與網站課程資料匹配 ${matchedCount}/${sourceCourses.length} 筆。`);
+  console.log(`官方課程 ${collected.courses.length} 門、選課訊息 ${collected.messages.size} 筆；沿用前版學分等補充欄位 ${merged.matchedSourceCount}/${collected.courses.length} 門。`);
+  console.log(`共送出 ${totalOfficialRequestCount} 次官方請求；含選課訊息 ${matchedCount}/${enrichedCourses.length} 門。`);
   if (!partial && collected.failures.length > 0) {
     throw new Error(`${collected.failures.length} 個系所擷取失敗，未寫入不完整的正式測試資料。`);
   }
+  const minimumCourseCount = Math.max(200, Math.floor(sourceCourses.length * 0.85));
+  if (!partial && enrichedCourses.length < minimumCourseCount) {
+    throw new Error(`官方僅回傳 ${enrichedCourses.length} 門課（安全門檻 ${minimumCourseCount}），未寫入結果。`);
+  }
+  const sourceDepartmentCounts = sourceCourses.reduce((counts, course) => {
+    const key = String(course.dept_no || '').trim();
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    return counts;
+  }, new Map());
+  const officialDepartmentCounts = enrichedCourses.reduce((counts, course) => {
+    const key = String(course.dept_no || '').trim();
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    return counts;
+  }, new Map());
+  const departmentCoverageIssues = Array.from(sourceDepartmentCounts.entries()).filter(([key, previousCount]) => {
+    const currentCount = officialDepartmentCounts.get(key) || 0;
+    return previousCount >= 3 && currentCount < Math.floor(previousCount * 0.5);
+  });
+  if (!partial && departmentCoverageIssues.length > 0) {
+    const details = departmentCoverageIssues.map(([key, count]) => (
+      `${key}: ${count} → ${officialDepartmentCounts.get(key) || 0}`
+    )).join('、');
+    throw new Error(`部分系所課程覆蓋率異常（${details}），未寫入結果。`);
+  }
+  const previousMessageCount = sourceCourses.filter((course) => String(course.selection_message || '').trim()).length;
+  const minimumMessageCount = Math.floor(previousMessageCount * 0.5);
+  if (!partial && previousMessageCount > 0 && matchedCount < minimumMessageCount) {
+    throw new Error(`選課訊息僅剩 ${matchedCount} 筆（安全門檻 ${minimumMessageCount}），未寫入結果。`);
+  }
+  if (!partial && missingCreditCount > 0) throw new Error(`仍有 ${missingCreditCount} 門課缺少學分，未寫入結果。`);
   if (!partial && matchedCount === 0) throw new Error('沒有任何選課訊息與課程資料匹配，未寫入結果。');
   if (dryRun) return;
 
   fs.mkdirSync(outputDir, { recursive: true });
-  const previousCourses = readJson(path.join(outputDir, `courses_${suffix}.json`), []);
+  const previousCourses = sourceCourses;
   const generatedAt = new Date().toISOString();
   const sourceMetadata = readJson(path.join(sourceDir, `course_metadata_${suffix}.json`), {});
+  const previousCourseApi = sourceMetadata.source?.courseApi;
   const source = {
     ...(sourceMetadata.source || {}),
+    courseListSource: PORTAL_URL,
+    courseListFetchedAt: generatedAt,
+    courseListDepartmentCount: collected.departmentCount,
+    officialRequestCount: totalOfficialRequestCount,
+    officialSupplementRequestCount: supplementMetrics.requestCount,
+    requestDelayMs: delayMs,
+    ...(previousCourseApi ? { courseApiCrossCheck: previousCourseApi } : {}),
     selectionMessageSource: PORTAL_URL,
     selectionMessageFetchedAt: generatedAt,
     selectionMessageDepartmentCount: collected.departmentCount,
   };
+  delete source.courseApi;
   const metadata = buildCourseMetadata({
     academicYear: year,
     semester,

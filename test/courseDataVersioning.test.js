@@ -18,6 +18,29 @@ test('detects added, removed, and changed courses', () => {
   assert.equal(report.changes.find((change) => change.type === 'updated').fields.includes('教師'), true);
 });
 
+test('does not report bilingual labels and repeated messages as course changes', () => {
+  const previousCourses = [{
+    cos_id: 'A001',
+    cos_class: 'A',
+    cos_name: 'Course A',
+    teacher_name: '王老師',
+    cos_type_name: 'Required course',
+    selection_message: '限本系學生於第一階段選課。限本系學生於第一階段選課。',
+  }];
+  const currentCourses = [{
+    cos_id: 'A001',
+    cos_class: 'A',
+    cos_name: 'Course A',
+    teacher_name: '王老師(Wang)',
+    cos_type_name: '系必修',
+    selection_message: '限本系學生於第一階段選課。',
+  }];
+
+  const report = buildCourseChangeReport({ academicYear: '115', semester: '1', previousCourses, currentCourses });
+  assert.deepEqual(report.summary, { added: 0, updated: 0, removed: 0 });
+  assert.deepEqual(report.fieldSummary, {});
+});
+
 test('metadata matches checked-in course data', () => {
   const dataDir = path.resolve('public/data');
   const courses = JSON.parse(fs.readFileSync(path.join(dataDir, 'courses_115_1.json'), 'utf-8'));

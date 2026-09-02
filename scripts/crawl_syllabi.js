@@ -18,11 +18,16 @@ function getOption(name, fallback) {
 
 const YEAR = getOption('year', process.env.YZU_YEAR || '115');
 const SMTR = getOption('semester', process.env.YZU_SEMESTER || '1');
+const requestedDelayMs = Number.parseInt(getOption('delay', '1500'), 10);
+const REQUEST_DELAY_MS = Number.isFinite(requestedDelayMs) ? Math.max(1000, requestedDelayMs) : 1500;
 const suffix = `${YEAR}_${SMTR}`;
-const dataDir = path.join(__dirname, '..', 'public', 'data');
+const dataDir = path.resolve(getOption('data-dir', path.join(__dirname, '..', 'public', 'data')));
+const cacheDir = path.resolve(getOption('cache-dir', dataDir));
 const coursesPath = path.join(dataDir, `courses_${suffix}.json`);
 const outPath = path.join(dataDir, `allCourseDetails_${suffix}.json`);
+const cachePath = path.join(cacheDir, `allCourseDetails_${suffix}.json`);
 const metadataPath = path.join(dataDir, `course_metadata_${suffix}.json`);
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function getSyllabusLink(baseId, classCode) {
   const c = classCode === 'AB' ? 'A' : (classCode || 'A');
@@ -35,154 +40,184 @@ async function crawlCourse(course) {
   const courseId = `${baseId}_${classCode}`;
   const url = getSyllabusLink(baseId, classCode);
 
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      },
-      signal: AbortSignal.timeout(10000)
-    });
-    
-    if (!res.ok) return null;
-    const html = await res.text();
-    const $ = cheerio.load(html);
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await delay(REQUEST_DELAY_MS);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; YZU-Class-Schedule/1.1; +https://github.com/linyh465/YZU_Class_Schedule)'
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const html = await res.text();
+      const $ = cheerio.load(html);
 
-    // 1. 開課系所班級
-    let deptClass = '';
-    const cosInfoRow = $('#Cos_info table tr').eq(1);
-    if (cosInfoRow.length > 0) {
-      deptClass = cosInfoRow.find('td').eq(0).html()?.replace(/<br\s*\/?>/ig, ' ')?.trim() || '';
-    }
-
-    // 2. 課程進度 (#Table5)
-    const schedule = [];
-    $('#Table5 tr').each((i, el) => {
-      if (i === 0) return; // skip header
-      const cols = $(el).find('td');
-      if (cols.length >= 2) {
-        schedule.push({
-          week: $(cols[0]).text().trim(),
-          content: $(cols[1]).text().trim()
-        });
+      // 1. 開課系所班級
+      let deptClass = '';
+      const cosInfoRow = $('#Cos_info table tr').eq(1);
+      if (cosInfoRow.length > 0) {
+        deptClass = cosInfoRow.find('td').eq(0).html()?.replace(/<br\s*\/?>/ig, ' ')?.trim() || '';
       }
-    });
 
-    // 3. 固定項目成績計算 (#Table6)
-    const fixedGrading = [];
-    $('#Table6 tr').each((i, el) => {
-      if ($(el).hasClass('title_line')) return; // skip title
-      const cols = $(el).find('td');
-      if (cols.length >= 4) {
-        fixedGrading.push({
-          no: $(cols[0]).text().trim(),
-          item: $(cols[1]).text().trim(),
-          midtermWeight: $(cols[2]).text().trim(),
-          finalWeight: $(cols[3]).text().trim()
-        });
-      }
-    });
+      // 2. 課程進度 (#Table5)
+      const schedule = [];
+      $('#Table5 tr').each((i, el) => {
+        if (i === 0) return; // skip header
+        const cols = $(el).find('td');
+        if (cols.length >= 2) {
+          schedule.push({
+            week: $(cols[0]).text().trim(),
+            content: $(cols[1]).text().trim()
+          });
+        }
+      });
 
-    // 4. 自訂項目成績計算 (#Table7)
-    const customGrading = [];
-    $('#Table7 tr').each((i, el) => {
-      if ($(el).hasClass('title_line')) return; // skip title
-      const cols = $(el).find('td');
-      if (cols.length >= 4) {
-        const item = $(cols[1]).text().trim();
-        if (item) {
-          customGrading.push({
+      // 3. 固定項目成績計算 (#Table6)
+      const fixedGrading = [];
+      $('#Table6 tr').each((i, el) => {
+        if ($(el).hasClass('title_line')) return; // skip title
+        const cols = $(el).find('td');
+        if (cols.length >= 4) {
+          fixedGrading.push({
             no: $(cols[0]).text().trim(),
-            item,
+            item: $(cols[1]).text().trim(),
             midtermWeight: $(cols[2]).text().trim(),
             finalWeight: $(cols[3]).text().trim()
           });
         }
-      }
-    });
+      });
 
-    return {
-      id: courseId,
-      baseId,
-      classCode,
-      name: course.cos_cname || course.name,
-      teacher: course.teacher_name || course.teacher,
-      url,
-      deptClass,
-      schedule,
-      fixedGrading,
-      customGrading
-    };
-  } catch {
-    return null;
+      // 4. 自訂項目成績計算 (#Table7)
+      const customGrading = [];
+      $('#Table7 tr').each((i, el) => {
+        if ($(el).hasClass('title_line')) return; // skip title
+        const cols = $(el).find('td');
+        if (cols.length >= 4) {
+          const item = $(cols[1]).text().trim();
+          if (item) {
+            customGrading.push({
+              no: $(cols[0]).text().trim(),
+              item,
+              midtermWeight: $(cols[2]).text().trim(),
+              finalWeight: $(cols[3]).text().trim()
+            });
+          }
+        }
+      });
+
+      return {
+        id: courseId,
+        baseId,
+        classCode,
+        name: course.cos_cname || course.name,
+        teacher: course.teacher_name || course.teacher,
+        url,
+        deptClass,
+        schedule,
+        fixedGrading,
+        customGrading
+      };
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) console.warn(`${courseId} 第 ${attempt} 次失敗，將節流後重試：${error.message}`);
+    }
   }
+  throw new Error(`${courseId} 課綱擷取失敗：${lastError?.message || '未知錯誤'}`);
 }
 
 async function main() {
   if (!fs.existsSync(coursesPath)) {
-    console.error('courses_115_1.json not found!');
-    return;
+    throw new Error(`找不到 ${coursesPath}`);
   }
 
   const raw = fs.readFileSync(coursesPath, 'utf-8');
   const courses = JSON.parse(raw);
   console.log(`Starting ${YEAR}-${SMTR} syllabus crawler for ${courses.length} courses...`);
 
-  // 讀取既有快取 (若已有部分抓好的資料，直接保留免重複抓)
+  // 讀取既有快取，只補新課，避免對官方伺服器做不必要的完整重抓。
   let results = {};
-  if (fs.existsSync(outPath)) {
+  const initialCachePath = fs.existsSync(outPath) ? outPath : cachePath;
+  if (fs.existsSync(initialCachePath)) {
     try {
-      results = JSON.parse(fs.readFileSync(outPath, 'utf-8'));
+      results = JSON.parse(fs.readFileSync(initialCachePath, 'utf-8'));
       console.log(`Loaded ${Object.keys(results).length} existing cached syllabi.`);
-    } catch {}
+    } catch (error) {
+      throw new Error(`課綱快取損壞，為避免全量重抓已中止：${initialCachePath}（${error.message}）`);
+    }
   }
 
-  const BATCH_SIZE = 15;
-  let successCount = Object.keys(results).length;
+  const currentCourseKeys = new Set(courses.map((course) => (
+    `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`
+  )));
+  const staleKeys = Object.keys(results).filter((key) => !currentCourseKeys.has(key));
+  results = Object.fromEntries(Object.entries(results).filter(([key]) => currentCourseKeys.has(key)));
+  const toFetch = courses.filter((course) => {
+    const key = `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`;
+    return !results[key];
+  });
+  console.log(`Pruned ${staleKeys.length} stale syllabi; ${toFetch.length} new syllabi require official requests.`);
 
-  for (let i = 0; i < courses.length; i += BATCH_SIZE) {
-    const batch = courses.slice(i, i + BATCH_SIZE);
-    
-    // 過濾出尚未抓取過的課程
-    const toFetch = batch.filter(c => {
-      const key = `${c.cos_id || c.baseId}_${c.cos_class || c.classCode || 'A'}`;
-      return !results[key];
-    });
-
-    if (toFetch.length > 0) {
-      const batchPromises = toFetch.map(c => crawlCourse(c));
-      const batchResults = await Promise.all(batchPromises);
-
-      batchResults.forEach((res) => {
-        if (res) {
-          results[res.id] = res;
-          successCount++;
-        }
-      });
-    }
-
-    if ((i + BATCH_SIZE) % 150 === 0 || i + BATCH_SIZE >= courses.length) {
-      console.log(`Progress: ${Math.min(i + BATCH_SIZE, courses.length)}/${courses.length} courses processed. Total syllabi cached: ${successCount}`);
-      // 定期寫入硬碟避免中斷損失
-      fs.writeFileSync(outPath, JSON.stringify(results, null, 2), 'utf-8');
-    }
-
-    await new Promise(r => setTimeout(r, 120));
+  for (let index = 0; index < toFetch.length; index += 1) {
+    const result = await crawlCourse(toFetch[index]);
+    results[result.id] = result;
+    console.log(`[${index + 1}/${toFetch.length}] ${result.id} 課綱完成。`);
   }
+
+  let synchronizedHeaderCount = 0;
+  let synchronizedDeptClassCount = 0;
+  courses.forEach((course) => {
+    const key = `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`;
+    const detail = results[key];
+    if (!detail) return;
+    const name = course.cos_cname || course.name;
+    const teacher = course.teacher_name || course.teacher;
+    const deptClass = `${String(course.dept_name_s || '').trim()} ${String(course.degree || '').trim()}年級`.trim();
+    const headerChanged = detail.name !== name || detail.teacher !== teacher;
+    const deptClassChanged = detail.deptClass !== deptClass;
+    if (!headerChanged && !deptClassChanged) return;
+    results[key] = { ...detail, name, teacher, deptClass };
+    if (headerChanged) synchronizedHeaderCount += 1;
+    if (deptClassChanged) synchronizedDeptClassCount += 1;
+  });
 
   fs.writeFileSync(outPath, JSON.stringify(results, null, 2), 'utf-8');
+  const existingMetadata = fs.existsSync(metadataPath)
+    ? JSON.parse(fs.readFileSync(metadataPath, 'utf-8'))
+    : {};
+  const generatedAt = new Date().toISOString();
+  const previousSource = existingMetadata.source || {};
+  const incompleteSyllabusCount = Object.values(results).filter((detail) => (
+    !Array.isArray(detail.schedule)
+    || detail.schedule.length === 0
+    || detail.schedule.every((item) => !String(item.content || '').trim())
+  )).length;
   const metadata = buildCourseMetadata({
     academicYear: YEAR,
     semester: SMTR,
     courses,
     syllabusCount: Object.keys(results).length,
+    generatedAt,
     source: {
-      courseApi: 'https://yzcourse.mhy.app/api/yzu',
-      syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/'
-    }
+      ...previousSource,
+      syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/',
+      syllabusFetchedAt: toFetch.length > 0 ? generatedAt : previousSource.syllabusFetchedAt,
+      syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + toFetch.length,
+      syllabusRequestDelayMs: REQUEST_DELAY_MS,
+      prunedSyllabusCount: Number(previousSource.prunedSyllabusCount || 0) + staleKeys.length,
+      syllabusCacheNormalizedAt: generatedAt,
+      syllabusHeaderSyncCount: Number(previousSource.syllabusHeaderSyncCount || 0) + synchronizedHeaderCount,
+      syllabusDeptClassSyncCount: Number(previousSource.syllabusDeptClassSyncCount || 0) + synchronizedDeptClassCount,
+    },
   });
+  metadata.statistics.syllabusContentIncompleteCount = incompleteSyllabusCount;
   fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + '\n', 'utf-8');
   
-  console.log(`\nSyllabus crawling complete! Total ${Object.keys(results).length} syllabi saved to ${outPath}`);
+  console.log(`\nSyllabus crawling complete! Total ${Object.keys(results).length} syllabi saved to ${outPath}; synchronized ${synchronizedHeaderCount} name/teacher headers and ${synchronizedDeptClassCount} department/grade headers; ${incompleteSyllabusCount} syllabi have no weekly content.`);
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

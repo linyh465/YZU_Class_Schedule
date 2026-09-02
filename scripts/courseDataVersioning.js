@@ -8,6 +8,15 @@ function courseName(course) {
   return course.cos_name || course.cos_cname || course.name || courseKey(course);
 }
 
+function displayCourseName(course) {
+  const chineseName = String(course.cos_cname || '').trim();
+  const legacyPrefix = `${course.cos_id || ''},${course.cos_class || 'A'},`;
+  if (chineseName.startsWith(legacyPrefix)) {
+    return chineseName.slice(legacyPrefix.length).replace(/^\S+\s+/, '').trim() || courseName(course);
+  }
+  return chineseName || courseName(course);
+}
+
 function normalizedTimes(course) {
   return (course.times || [])
     .map((time) => {
@@ -33,6 +42,44 @@ function comparableCourse(course) {
   };
 }
 
+function comparableTeacher(value) {
+  return String(value || '')
+    .replace(/\([^()]*\)/g, '')
+    .split('、')
+    .map((teacher) => teacher.replace(/\s+/g, '').trim())
+    .filter(Boolean)
+    .join('、');
+}
+
+function comparableType(value) {
+  const type = String(value || '').trim();
+  if (/必選修/.test(type)) return 'required-or-elective';
+  if (/general\s*course/i.test(type) || /通識/.test(type)) return 'general';
+  if (/required/i.test(type) || /必修/.test(type)) return 'required';
+  if (/elective/i.test(type) || /選修/.test(type)) return 'elective';
+  return type;
+}
+
+function comparableSelectionMessage(value) {
+  const normalized = String(value || '').replace(/\s+/g, ' ').trim();
+  for (let repetitions = 5; repetitions >= 2; repetitions -= 1) {
+    if (normalized.length % repetitions !== 0) continue;
+    const unit = normalized.slice(0, normalized.length / repetitions);
+    if (unit.length >= 8 && unit.repeat(repetitions) === normalized) return unit;
+  }
+  return normalized;
+}
+
+function comparableChangeCourse(course) {
+  const comparable = comparableCourse(course);
+  return {
+    ...comparable,
+    teacher: comparableTeacher(comparable.teacher),
+    type: comparableType(comparable.type),
+    selectionMessage: comparableSelectionMessage(comparable.selectionMessage),
+  };
+}
+
 function changedFields(before, after) {
   const labels = {
     name: '課名',
@@ -50,7 +97,7 @@ function changedFields(before, after) {
 function changeCourseSummary(course) {
   return {
     id: courseKey(course),
-    name: courseName(course),
+    name: displayCourseName(course),
     department: course.dept_name_s || course.deptName || '',
   };
 }
@@ -72,27 +119,34 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
 
   const oldByKey = new Map(previous.map((course) => [courseKey(course), course]));
   const newByKey = new Map(current.map((course) => [courseKey(course), course]));
-  const changes = [];
+  const added = [];
+  const updated = [];
+  const removed = [];
 
   for (const [key, course] of newByKey) {
     const previousCourse = oldByKey.get(key);
     if (!previousCourse) {
-      changes.push({ type: 'added', course: changeCourseSummary(course), fields: [] });
+      added.push({ type: 'added', course: changeCourseSummary(course), fields: [] });
       continue;
     }
-    const fields = changedFields(comparableCourse(previousCourse), comparableCourse(course));
-    if (fields.length > 0) changes.push({ type: 'updated', course: changeCourseSummary(course), fields });
+    const fields = changedFields(comparableChangeCourse(previousCourse), comparableChangeCourse(course));
+    if (fields.length > 0) updated.push({ type: 'updated', course: changeCourseSummary(course), fields });
   }
 
   for (const [key, course] of oldByKey) {
-    if (!newByKey.has(key)) changes.push({ type: 'removed', course: changeCourseSummary(course), fields: [] });
+    if (!newByKey.has(key)) removed.push({ type: 'removed', course: changeCourseSummary(course), fields: [] });
   }
 
   const summary = {
-    added: changes.filter((change) => change.type === 'added').length,
-    updated: changes.filter((change) => change.type === 'updated').length,
-    removed: changes.filter((change) => change.type === 'removed').length,
+    added: added.length,
+    updated: updated.length,
+    removed: removed.length,
   };
+  const changes = [...added, ...removed, ...updated];
+  const fieldSummary = updated.flatMap((change) => change.fields).reduce((counts, field) => ({
+    ...counts,
+    [field]: (counts[field] || 0) + 1,
+  }), {});
 
   return {
     schemaVersion: 1,
@@ -101,6 +155,9 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
     generatedAt,
     comparedTo,
     summary,
+    fieldSummary,
+    totalChangeRecords: changes.length,
+    truncated: changes.length > 200,
     changes: changes.slice(0, 200),
   };
 }
