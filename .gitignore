@@ -14,6 +14,7 @@ dist-ssr
 *.local
 scratch/
 .crawler-backups/
+.codex-remote-attachments/
 
 # Editor directories and files
 .vscode/*
