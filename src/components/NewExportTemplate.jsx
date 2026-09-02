@@ -1,4 +1,5 @@
 import React from 'react';
+import { BarChart3, CalendarDays, FileText, NotebookPen } from 'lucide-react';
 import IconLogo from './IconLogo';
 
 const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
@@ -136,11 +137,9 @@ export default function NewExportTemplate({
       <div id="export-page-1" className="bg-[#FAF8F5] p-12">
         <div className="flex flex-col gap-6">
           <div className="text-center border-b-2 border-[#8B7B6B] pb-4">
-            <div className="mb-2" style={{ textAlign: 'center' }}>
-              <div style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: '16px' }}>
-                <IconLogo className="text-[#8B7B6B]" style={{ width: '40px', height: '40px' }} />
-              </div>
-              <h1 className="text-3xl font-bold text-[#5C5346] m-0" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+            <div className="mb-2 flex items-center justify-center gap-4">
+              <IconLogo className="shrink-0 text-[#8B7B6B]" style={{ width: '40px', height: '40px' }} />
+              <h1 className="text-3xl font-bold text-[#5C5346] m-0">
                 元智大學 模擬排課系統（{termLabel}）
               </h1>
             </div>
@@ -235,7 +234,7 @@ export default function NewExportTemplate({
                   <div key={course.id || course.baseId} className="flex flex-col p-4 border border-[#EAE3D9] rounded-lg bg-[#FDFBF7]">
                     <div className="font-bold text-lg text-[#3A352F] mb-2 flex justify-between items-center">
                       <span>{course.name}</span>
-                      <span className={`text-xs px-2 py-0.5 rounded font-bold border ${typeInfo.className}`}>
+                      <span className={`text-xs px-2 py-0.5 rounded font-bold border ${typeInfo.bg} ${typeInfo.text} ${typeInfo.border}`}>
                         {typeInfo.label}
                       </span>
                     </div>
@@ -251,48 +250,22 @@ export default function NewExportTemplate({
               })}
             </div>
 
-            {/* 選課代碼快速對照與純文字代碼區（改為上下單獨分列，滿版呈現） */}
+            {/* 純文字代碼清單 */}
             {mySchedule.length > 0 && (
-              <div className="mt-8 pt-6 border-t-2 border-[#EAE3D9] flex flex-col gap-5">
-                
-                {/* 1. 選課代碼快速對照表（單獨獨立一整列） */}
-                <div>
-                  <div className="text-base font-bold text-[#5C5346] mb-2.5 flex items-center justify-between">
-                    <span>📋 選課代碼快速對照表（部門代碼, 課程代碼）</span>
-                  </div>
-                  <div className="bg-[#FAF8F5] p-4 rounded-lg border border-[#EAE3D9]">
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-                      {mySchedule.map(c => {
-                        const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
-                        const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
-                        const dName = (c.deptName || '').replace(/^\d+\s*/, '') || '';
-                        return (
-                          <div key={c.id || c.baseId} className="flex justify-between items-center py-1 border-b border-[#EAE3D9]/60">
-                            <span className="text-[#3A352F] font-medium">{dName ? `${dName} ` : ''}{c.name}</span>
-                            <span className="font-mono font-bold text-[#8B7B6B] tracking-wider ml-2">{deptCode},{cId}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
+              <div className="mt-8 pt-6 border-t-2 border-[#EAE3D9]">
+                <div className="text-sm font-bold text-[#5C5346] mb-2 flex items-center gap-2">
+                  <FileText size={15} strokeWidth={2} className="shrink-0 text-[#8B7B6B]" aria-hidden="true" />
+                  <span>純文字代碼清單（便於批次快速輸入與核對）：</span>
+                </div>
+                <div className="bg-white p-4 rounded-lg border border-[#EAE3D9]">
+                  <div className="font-mono text-sm text-[#3A352F] font-bold tracking-wider leading-relaxed whitespace-pre">
+                    {mySchedule.map(c => {
+                      const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
+                      const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
+                      return `${deptCode},${cId}`;
+                    }).join('\n')}
                   </div>
                 </div>
-
-                {/* 2. 純文字代碼清單（單獨獨立一整列，不再與對照表左右雙欄） */}
-                <div>
-                  <div className="text-sm font-bold text-[#5C5346] mb-2">
-                    📄 純文字代碼清單（便於批次快速輸入與核對）：
-                  </div>
-                  <div className="bg-white p-4 rounded-lg border border-[#EAE3D9]">
-                    <div className="font-mono text-sm text-[#3A352F] font-bold tracking-wider leading-relaxed whitespace-pre">
-                      {mySchedule.map(c => {
-                        const deptCode = c.dept_no || c.deptNo || (c.deptName?.match(/^\d+/)?.[0]) || '311';
-                        const cId = `${c.baseId || c.cos_id || ''}${c.classCode || c.cos_class || 'A'}`;
-                        return `${deptCode},${cId}`;
-                      }).join('\n')}
-                    </div>
-                  </div>
-                </div>
-
               </div>
             )}
           </div>
@@ -337,8 +310,9 @@ export default function NewExportTemplate({
                 
                 {/* Left Column: Weekly Schedule */}
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5">
-                    📅 課程進度
+                  <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5 flex items-center gap-2">
+                    <CalendarDays size={16} strokeWidth={2} className="shrink-0 text-[#8B7B6B]" aria-hidden="true" />
+                    <span>課程進度</span>
                   </h3>
                   <table className="w-full border-collapse border border-[#EAE3D9] text-xs">
                     <thead className="bg-[#F9F7F1]">
@@ -367,8 +341,9 @@ export default function NewExportTemplate({
                   
                   {/* Fixed Grading */}
                   <div className="flex flex-col gap-3">
-                    <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5">
-                      📊 成績計算 - 固定項目
+                    <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5 flex items-center gap-2">
+                      <BarChart3 size={16} strokeWidth={2} className="shrink-0 text-[#8B7B6B]" aria-hidden="true" />
+                      <span>成績計算 - 固定項目</span>
                     </h3>
                     <table className="w-full border-collapse border border-[#EAE3D9] text-xs">
                       <thead className="bg-[#F9F7F1]">
@@ -397,8 +372,9 @@ export default function NewExportTemplate({
                   {/* Custom Grading */}
                   {details.customGrading && details.customGrading.length > 0 && (
                     <div className="flex flex-col gap-3">
-                      <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5">
-                        📝 成績計算 - 自訂項目
+                      <h3 className="text-lg font-bold text-[#5C5346] border-l-4 border-[#8B7B6B] pl-2.5 flex items-center gap-2">
+                        <NotebookPen size={16} strokeWidth={2} className="shrink-0 text-[#8B7B6B]" aria-hidden="true" />
+                        <span>成績計算 - 自訂項目</span>
                       </h3>
                       <table className="w-full border-collapse border border-[#EAE3D9] text-xs">
                         <thead className="bg-[#F9F7F1]">

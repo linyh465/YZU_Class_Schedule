@@ -1441,6 +1441,20 @@ export default function NewApp({
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
+      // 將超出 A4 高度的匯出畫布切成連續頁，避免課程進度或清單被裁掉。
+      const addCanvasPages = (canvas, imageType, quality, addPageBefore) => {
+        const imageData = canvas.toDataURL(imageType, quality);
+        const imageHeight = (canvas.height * pdfWidth) / canvas.width;
+        const pageCount = Math.max(1, Math.ceil(imageHeight / pdfHeight));
+
+        for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+          if (addPageBefore || pageIndex > 0) {
+            pdf.addPage();
+          }
+          pdf.addImage(imageData, imageType, 0, -(pageIndex * pdfHeight), pdfWidth, imageHeight);
+        }
+      };
+
       // 1. Page 1: 課表網格 (Ultra-HD 2x 超高畫質)
       sandbox.innerHTML = '';
       sandbox.appendChild(p1El.cloneNode(true));
@@ -1451,11 +1465,9 @@ export default function NewApp({
         logging: false,
         windowWidth: 1300
       });
-      const p1Img = canvas1.toDataURL('image/png');
-      const p1Height = (canvas1.height * pdfWidth) / canvas1.width;
-      pdf.addImage(p1Img, 'PNG', 0, 0, pdfWidth, Math.min(p1Height, pdfHeight));
+      addCanvasPages(canvas1, 'PNG', undefined, false);
 
-      // 2. Page 2: 已選課程清單與選課代碼 (Ultra-HD 2x 超高畫質)
+      // 2. Page 2: 已選課程清單與純文字代碼 (Ultra-HD 2x 超高畫質)
       sandbox.innerHTML = '';
       sandbox.appendChild(p2El.cloneNode(true));
       const canvas2 = await html2canvas(sandbox.firstElementChild, {
@@ -1465,10 +1477,7 @@ export default function NewApp({
         logging: false,
         windowWidth: 1300
       });
-      pdf.addPage();
-      const p2Img = canvas2.toDataURL('image/png');
-      const p2Height = (canvas2.height * pdfWidth) / canvas2.width;
-      pdf.addImage(p2Img, 'PNG', 0, 0, pdfWidth, p2Height);
+      addCanvasPages(canvas2, 'PNG', undefined, true);
 
       // 3. Page 3+: 課程大綱詳細頁（僅在完整版時匯出，高清晰 1.6x）
       if (includeSyllabi) {
@@ -1485,10 +1494,7 @@ export default function NewApp({
                 logging: false,
                 windowWidth: 1300
               });
-              pdf.addPage();
-              const dImg = canvasDetail.toDataURL('image/jpeg', 0.95);
-              const dHeight = (canvasDetail.height * pdfWidth) / canvasDetail.width;
-              pdf.addImage(dImg, 'JPEG', 0, 0, pdfWidth, dHeight);
+              addCanvasPages(canvasDetail, 'PNG', undefined, true);
             } catch (e) {
               console.warn(`Failed to capture details ${i}:`, e);
             }
