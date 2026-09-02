@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:guide": "vite build --config vite.guide.config.js",
     "lint": "oxlint",
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.js\"",
     "preview": "vite preview",
     "data:courses": "node scripts/crawl_all.js",
     "data:syllabi": "node scripts/crawl_syllabi.js",

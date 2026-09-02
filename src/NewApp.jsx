@@ -33,8 +33,19 @@ import {
   isNewerDeployment,
   normalizeDeploymentVersion,
 } from './lib/appVersion';
+import {
+  NATIONAL_DEFENSE_COURSE_IDS,
+  isNationalDefenseCourse,
+} from './lib/courseWarnings';
+import {
+  DEFAULT_COURSE_PANE_WIDTH,
+  DESKTOP_LAYOUT_BREAKPOINT,
+  MIN_COURSE_PANE_WIDTH,
+  clampCoursePaneWidth,
+} from './lib/resizablePanels';
 
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
+const STORAGE_HIDE_NOTICE_KEY = 'yzu_hide_notice_v1';
 const DEFAULT_TERM = { academicYear: '115', semester: '1' };
 
 function termFileName(prefix, term) {
@@ -292,6 +303,7 @@ export default function NewApp({
   const normalizedDataDirectory = normalizeDataDirectory(dataDirectory);
   const normalizedCourseDetailsDirectory = normalizeDataDirectory(courseDetailsDirectory);
   const allowConflictStorageKey = scopedStorageKey(storageNamespace, STORAGE_ALLOW_CONFLICT_KEY);
+  const noticePreferenceStorageKey = scopedStorageKey(storageNamespace, STORAGE_HIDE_NOTICE_KEY);
   const termSchedulesStorageKey = scopedStorageKey(storageNamespace, TERM_SCHEDULES_STORAGE_KEY);
   const [allCourses, setAllCourses] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -305,7 +317,14 @@ export default function NewApp({
   const [activeModalCourse, setActiveModalCourse] = useState(null);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
-  const [showNoticeModal, setShowNoticeModal] = useState(true);
+  const [hideNoticeOnStartup, setHideNoticeOnStartup] = useState(() => {
+    try {
+      return localStorage.getItem(noticePreferenceStorageKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showNoticeModal, setShowNoticeModal] = useState(() => !hideNoticeOnStartup);
   const [showDataStatus, setShowDataStatus] = useState(false);
   const [showMobileTools, setShowMobileTools] = useState(false);
   const [incomingShareData, setIncomingShareData] = useState(null);
@@ -323,6 +342,12 @@ export default function NewApp({
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const courseDetailsPromiseRef = useRef(null);
   const courseTermKeyRef = useRef(getTermKey(DEFAULT_TERM));
+  const workspaceRef = useRef(null);
+  const courseModalRef = useRef(null);
+  const resizePointerIdRef = useRef(null);
+  const [coursePaneWidth, setCoursePaneWidth] = useState(DEFAULT_COURSE_PANE_WIDTH);
+  const [workspaceWidth, setWorkspaceWidth] = useState(DESKTOP_LAYOUT_BREAKPOINT);
+  const [isResizingCoursePane, setIsResizingCoursePane] = useState(false);
 
   const checkForAppUpdate = useCallback(async () => {
     if (typeof window === 'undefined' || !navigator.onLine) return null;
@@ -388,6 +413,171 @@ export default function NewApp({
   useEffect(() => () => {
     addFireworkTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
   }, []);
+
+  useEffect(() => {
+    try {
+      if (hideNoticeOnStartup) {
+        localStorage.setItem(noticePreferenceStorageKey, 'true');
+      } else {
+        localStorage.removeItem(noticePreferenceStorageKey);
+      }
+    } catch {
+      // Storage can be unavailable in privacy-restricted browser contexts.
+    }
+  }, [hideNoticeOnStartup, noticePreferenceStorageKey]);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return undefined;
+
+    const keepPanesInBounds = () => {
+      const containerWidth = workspace.getBoundingClientRect().width;
+      setWorkspaceWidth(containerWidth);
+      if (containerWidth < DESKTOP_LAYOUT_BREAKPOINT) return;
+      setCoursePaneWidth((current) => clampCoursePaneWidth(current, containerWidth));
+    };
+
+    keepPanesInBounds();
+
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(keepPanesInBounds);
+      observer.observe(workspace);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', keepPanesInBounds);
+    return () => window.removeEventListener('resize', keepPanesInBounds);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizingCoursePane) return undefined;
+
+    const previousUserSelect = document.body.style.userSelect;
+    const previousCursor = document.body.style.cursor;
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+
+    return () => {
+      document.body.style.userSelect = previousUserSelect;
+      document.body.style.cursor = previousCursor;
+    };
+  }, [isResizingCoursePane]);
+
+  useEffect(() => {
+    if (!activeModalCourse) return undefined;
+
+    const previouslyFocused = document.activeElement;
+    const modal = courseModalRef.current;
+    if (!modal) return undefined;
+
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      modal.querySelector(focusableSelector)?.focus();
+    });
+
+    const handleModalKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setActiveModalCourse(null);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusableElements = Array.from(modal.querySelectorAll(focusableSelector));
+      if (focusableElements.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      const activeElement = document.activeElement;
+      if (event.shiftKey && (activeElement === firstElement || !modal.contains(activeElement))) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && activeElement === lastElement) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleModalKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', handleModalKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [activeModalCourse]);
+
+  const resizeCoursePaneAt = useCallback((clientX) => {
+    const bounds = workspaceRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    setCoursePaneWidth(clampCoursePaneWidth(clientX - bounds.left, bounds.width));
+  }, []);
+
+  const handleDividerPointerDown = (event) => {
+    if ((event.pointerType && event.pointerType !== 'mouse') || event.button !== 0) return;
+    event.preventDefault();
+    resizePointerIdRef.current = event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsResizingCoursePane(true);
+    resizeCoursePaneAt(event.clientX);
+  };
+
+  const handleDividerPointerMove = (event) => {
+    if (resizePointerIdRef.current !== event.pointerId) return;
+    event.preventDefault();
+    resizeCoursePaneAt(event.clientX);
+  };
+
+  const stopCoursePaneResize = (event) => {
+    if (resizePointerIdRef.current !== event.pointerId) return;
+    resizePointerIdRef.current = null;
+    setIsResizingCoursePane(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleDividerLostPointerCapture = (event) => {
+    if (resizePointerIdRef.current !== event.pointerId) return;
+    resizePointerIdRef.current = null;
+    setIsResizingCoursePane(false);
+  };
+
+  const handleDividerKeyDown = (event) => {
+    const containerWidth = workspaceRef.current?.getBoundingClientRect().width;
+    if (!containerWidth) return;
+
+    const step = event.shiftKey ? 40 : 16;
+    let requestedWidth = null;
+    if (event.key === 'ArrowLeft') requestedWidth = coursePaneWidth - step;
+    if (event.key === 'ArrowRight') requestedWidth = coursePaneWidth + step;
+    if (event.key === 'Home') requestedWidth = MIN_COURSE_PANE_WIDTH;
+    if (event.key === 'End') requestedWidth = Number.MAX_SAFE_INTEGER;
+    if (requestedWidth === null) return;
+
+    event.preventDefault();
+    setCoursePaneWidth(clampCoursePaneWidth(requestedWidth, containerWidth));
+  };
+
+  const resetCoursePaneWidth = () => {
+    const containerWidth = workspaceRef.current?.getBoundingClientRect().width;
+    setCoursePaneWidth(clampCoursePaneWidth(DEFAULT_COURSE_PANE_WIDTH, containerWidth));
+  };
 
   // 允許衝堂開關
   const [allowConflict, setAllowConflict] = useState(() => {
@@ -891,6 +1081,9 @@ export default function NewApp({
     };
 
     updateCurrentSchedule(prev => [...prev, newCourse]);
+    if (isNationalDefenseCourse(newCourse)) {
+      setActiveModalCourse(newCourse);
+    }
     if (conflicts.length > 0) {
       toast(`已排入衝堂課程【${getCourseName(course)}】`, {
         icon: <AlertTriangle size={18} className="text-[#C4820A]" />,
@@ -1493,10 +1686,12 @@ export default function NewApp({
       <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
       <AddCourseFireworks fireworks={addFireworks} />
       
-      {/* 注意事項與系統聲明公告彈窗（每次進入預設開啟） */}
+      {/* 注意事項與系統聲明公告彈窗（依使用者的本機偏好決定是否自動開啟） */}
       <NoticeModal 
         isOpen={showNoticeModal} 
-        onClose={() => setShowNoticeModal(false)} 
+        onClose={() => setShowNoticeModal(false)}
+        doNotShowAgain={hideNoticeOnStartup}
+        onDoNotShowAgainChange={setHideNoticeOnStartup}
       />
 
       {showDataStatus && (
@@ -1867,10 +2062,14 @@ export default function NewApp({
         </div>
 
         {/* 主工作區 */}
-        <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        <main
+          ref={workspaceRef}
+          className={`flex-1 flex flex-col lg:flex-row overflow-hidden relative ${isResizingCoursePane ? 'select-none' : ''}`}
+          style={{ '--course-pane-width': `${coursePaneWidth}px` }}
+        >
 
           {/* 左側：待選課程清單 (Sidebar) */}
-          <aside className={`${mobileTab === 'courses' ? 'flex' : 'hidden'} lg:flex w-full lg:w-[360px] xl:w-[380px] flex-col shrink-0 border-r border-[#EAE3D9] h-full bg-[#FDFBF7]`}>
+          <aside className={`${mobileTab === 'courses' ? 'flex' : 'hidden'} lg:flex w-full lg:w-[var(--course-pane-width)] flex-col shrink-0 border-r border-[#EAE3D9] h-full bg-[#FDFBF7]`}>
             
             {/* 篩選控制器 */}
             <div className="p-3 border-b border-[#EAE3D9] bg-[#F9F7F1] flex flex-col gap-2.5 shrink-0">
@@ -2121,8 +2320,31 @@ export default function NewApp({
             </div>
           </aside>
 
+          <div
+            className="desktop-pane-divider group relative w-3 shrink-0 cursor-col-resize touch-none items-stretch justify-center bg-[#FAF8F5] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8B7B6B]/40"
+            role="separator"
+            aria-label="調整待選課程清單與課表寬度"
+            aria-orientation="vertical"
+            aria-valuemin={MIN_COURSE_PANE_WIDTH}
+            aria-valuemax={Math.round(clampCoursePaneWidth(Number.MAX_SAFE_INTEGER, workspaceWidth))}
+            aria-valuenow={Math.round(coursePaneWidth)}
+            aria-valuetext={`待選課程清單寬度 ${Math.round(coursePaneWidth)} 像素`}
+            tabIndex={0}
+            title="拖曳調整欄寬；可用左右方向鍵微調，雙擊還原"
+            onPointerDown={handleDividerPointerDown}
+            onPointerMove={handleDividerPointerMove}
+            onPointerUp={stopCoursePaneResize}
+            onPointerCancel={stopCoursePaneResize}
+            onLostPointerCapture={handleDividerLostPointerCapture}
+            onKeyDown={handleDividerKeyDown}
+            onDoubleClick={resetCoursePaneWidth}
+          >
+            <span className="w-px bg-[#D9CFC1] transition-colors group-hover:bg-[#8B7B6B] group-focus-visible:bg-[#8B7B6B]" />
+            <span className={`pointer-events-none absolute top-1/2 w-1 -translate-y-1/2 rounded-full shadow-sm transition-all group-hover:h-24 group-hover:bg-[#8B7B6B] group-focus-visible:h-24 group-focus-visible:bg-[#8B7B6B] ${isResizingCoursePane ? 'h-24 bg-[#8B7B6B]' : 'h-16 bg-[#B8AA99]'}`} />
+          </div>
+
           {/* 右側：我的課表 (Timetable) */}
-          <section className="flex-1 bg-[#FAF8F5] p-2 md:p-4 overflow-hidden flex flex-col relative w-full">
+          <section className="flex-1 min-w-0 bg-[#FAF8F5] p-2 md:p-4 overflow-hidden flex flex-col relative w-full">
             <div className="bg-white shadow-sm border border-[#EAE3D9] flex-1 flex flex-col overflow-hidden relative w-full rounded">
               
               <div ref={timetableRef} className="flex-1 overflow-auto relative" id="timetable-container">
@@ -2194,9 +2416,11 @@ export default function NewApp({
                                   : {};
 
                                 return (
-                                  <div 
+                                  <button
+                                    type="button"
                                     key={courseKey(course)}
                                     onClick={() => setActiveModalCourse(course)}
+                                    aria-label={`查看${getCourseName(course)}課程資訊`}
                                     style={style}
                                     className={`${isConflictSlot ? 'relative' : 'absolute inset-0'} ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} border m-[1.5px] p-1 md:p-1.5 flex flex-col justify-center items-center text-sm leading-tight transition-all duration-300 cursor-pointer hover:scale-[1.03] hover:shadow-lg hover:z-30 rounded group/course overflow-visible`}
                                   >
@@ -2227,7 +2451,7 @@ export default function NewApp({
                                     <span className="opacity-80 truncate w-full text-center text-[9px] md:text-[11px] font-medium">
                                       {roomName}
                                     </span>
-                                  </div>
+                                  </button>
                                 );
                               })}
                             </td>
@@ -2247,23 +2471,28 @@ export default function NewApp({
                   </span>
                   <div className="flex gap-2 flex-wrap items-center">
                     {unscheduledCourses.map(course => (
-                      <div 
+                      <div
                         key={courseKey(course)}
-                        onClick={() => setActiveModalCourse(course)}
-                        className={`group/unscheduled relative px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} shadow-sm cursor-pointer transition-all hover:scale-[1.03] hover:shadow-md`}
+                        className={`group/unscheduled relative px-2.5 py-1 rounded border text-xs flex items-center gap-2 ${course.colorClass || 'bg-[#DFE7ED] border-[#93AFCD] text-[#2A435C]'} shadow-sm transition-all hover:scale-[1.03] hover:shadow-md`}
                       >
                         {/* 懸浮時的動態「點我!」提示標籤 */}
                         <span className="absolute -top-2 -right-1 opacity-0 group-hover/unscheduled:opacity-100 scale-75 group-hover/unscheduled:scale-100 transition-all duration-200 bg-[#3A352F] text-[#FAF8F5] text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-lg pointer-events-none flex items-center gap-0.5 animate-bounce z-40 border border-white/40">
                           點我! ✨
                         </span>
-                        <span className="font-semibold group-hover/unscheduled:text-[#8B7B6B] transition-colors">{getCourseName(course)} ({course.teacher || '教師未定'})</span>
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeCourse(course);
-                          }} 
-                          className="hover:text-red-600 transition-colors ml-1 font-bold text-sm leading-none"
+                        <button
+                          type="button"
+                          onClick={() => setActiveModalCourse(course)}
+                          aria-label={`查看${getCourseName(course)}課程資訊`}
+                          className="cursor-pointer font-semibold transition-colors group-hover/unscheduled:text-[#8B7B6B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7B6B]/50"
+                        >
+                          {getCourseName(course)} ({course.teacher || '教師未定'})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeCourse(course)}
+                          className="ml-1 text-sm font-bold leading-none transition-colors hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C5A5A]/50"
                           title="移出課表"
+                          aria-label={`將${getCourseName(course)}移出課表`}
                         >
                           ×
                         </button>
@@ -2279,23 +2508,48 @@ export default function NewApp({
 
         {/* 課程詳細資訊彈窗 (Course Modal / Tooltip) */}
         {activeModalCourse && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4">
             <div 
               className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm animate-in fade-in duration-300"
               onClick={() => setActiveModalCourse(null)}
             />
-            <div className="relative bg-[#FDFBF7] rounded-xl shadow-2xl border border-[#D9CFC1] p-6 w-full max-w-sm animate-in fade-in zoom-in duration-300 ease-out text-[#3A352F] z-10">
+            <div ref={courseModalRef} className="relative z-10 my-auto w-full max-w-md rounded-xl border border-[#D9CFC1] bg-[#FDFBF7] p-6 text-[#3A352F] shadow-2xl animate-in fade-in zoom-in duration-300 ease-out" role="dialog" aria-modal="true" aria-labelledby="course-modal-title">
               
               <button 
+                type="button"
                 onClick={() => setActiveModalCourse(null)}
                 className="absolute top-4 right-4 text-[#A89F91] hover:text-[#3A352F] transition-colors p-1"
+                aria-label="關閉課程資訊"
               >
                 <X size={20} />
               </button>
               
-              <div className="font-bold text-xl mb-3 pb-3 pr-6 border-b border-[#EAE3D9]">
+              <h2 id="course-modal-title" className="font-bold text-xl mb-3 pb-3 pr-6 border-b border-[#EAE3D9]">
                 {getCourseName(activeModalCourse)}
-              </div>
+              </h2>
+
+              {isNationalDefenseCourse(activeModalCourse) && (
+                <div role="alert" className="mb-4 rounded-2xl border border-[#E6C687] bg-[#FFF8E7] p-4 text-[#5C481A] shadow-sm">
+                  <div className="mb-2 flex items-center gap-2 font-bold text-[#7B5A13]">
+                    <AlertTriangle size={18} className="shrink-0" />
+                    <span>全民國防課程學分提醒</span>
+                  </div>
+                  <p className="text-sm leading-relaxed">
+                    自 106 學年度起，軍訓課程已由必修改為選修。此課程學分會納入當學期修課學分數，<strong>但不納入畢業總學分</strong>。
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#72571D]">
+                    適用課號：{NATIONAL_DEFENSE_COURSE_IDS.join('、')}
+                  </p>
+                  <a
+                    href="https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/634-106-6"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#72571D] underline decoration-[#BFA875] underline-offset-4 hover:text-[#4D390F]"
+                  >
+                    查看元智大學教務處公告 <ExternalLink size={13} />
+                  </a>
+                </div>
+              )}
 
               <div className="text-[#5C5346] text-sm md:text-base mb-6 flex flex-col gap-2.5">
                 <div className="flex gap-2">

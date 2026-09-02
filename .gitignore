@@ -9,9 +9,11 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-guide
 dist-ssr
 *.local
 scratch/
+.crawler-backups/
 
 # Editor directories and files
 .vscode/*

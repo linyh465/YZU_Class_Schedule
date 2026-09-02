@@ -11,6 +11,7 @@ export default defineConfig({
         main: import.meta.dirname + '/index.html',
         new: import.meta.dirname + '/new.html',
         test: import.meta.dirname + '/test.html',
+        guide: import.meta.dirname + '/guide.html',
       },
     },
   },

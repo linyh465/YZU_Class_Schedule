@@ -115,3 +115,14 @@ button:hover:not(:disabled) svg.lucide {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+
+/* 僅在具有精準指標裝置的桌機版顯示可拖曳欄寬分隔線。 */
+.desktop-pane-divider {
+    display: none;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .desktop-pane-divider {
+        display: flex;
+    }
+}

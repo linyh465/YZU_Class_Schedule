@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="元智大學模擬排課系統的完整爬蟲、系統需求、設計、測試與發展指南。" />
+  <meta name="theme-color" content="#173c3a" />
+  <link rel="canonical" href="https://linyh465.github.io/YZU_Class_Schedule/guide/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://linyh465.github.io/YZU_Class_Schedule/guide/" />
+  <meta property="og:title" content="YZU Class Schedule｜維運與發展指南" />
+  <meta property="og:description" content="從資料抓取、審核到發布，並整合 SRS、SDD、TPR 與未來發展藍圖。" />
+  <meta property="og:image" content="https://linyh465.github.io/YZU_Class_Schedule/og-guide.png" />
+  <meta property="og:image:alt" content="YZU Class Schedule 維運、架構與品質指南的資料流程插畫" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="YZU Class Schedule｜維運與發展指南" />
+  <meta name="twitter:description" content="從資料抓取、審核到發布，並整合 SRS、SDD、TPR 與未來發展藍圖。" />
+  <meta name="twitter:image" content="https://linyh465.github.io/YZU_Class_Schedule/og-guide.png" />
+  <title>YZU Class Schedule｜維運與發展指南</title>
+  <link rel="stylesheet" href="/src/guide.css" />
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-bar"></span></div>
+
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="回到指南頂端">
+      <span class="brand-mark" aria-hidden="true">元</span>
+      <span><strong>YZU</strong><small>維運與發展指南</small></span>
+    </a>
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+      <span></span><span></span><span></span><span class="sr-only">開啟導覽</span>
+    </button>
+    <nav class="primary-nav" id="primary-nav" aria-label="主要導覽">
+      <a href="#runbook">完整爬蟲</a>
+      <a href="#architecture">程式碼導覽</a>
+      <a href="#srs">SRS</a>
+      <a href="#sdd">SDD</a>
+      <a href="#tpr">TPR</a>
+      <a href="#roadmap">發展藍圖</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-button" id="print-guide" type="button" title="列印或另存 PDF" aria-label="列印或另存 PDF">
+        <span aria-hidden="true">⇩</span>
+      </button>
+      <a class="app-link" href="%BASE_URL%">開啟排課系統 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Operations · Architecture · Quality</p>
+          <h1 id="page-title">從資料抓取，<br />到可信發布。</h1>
+          <p class="hero-lead">
+            這不是只有幾行指令的爬蟲筆記，而是一份可交接的維運網站：幫你正確交辦完整更新、
+            看懂系統資料流、維護 SRS／SDD／TPR，並依藍圖逐步把專案升級成穩定的資料產品。
+          </p>
+          <div class="hero-actions">
+            <a class="button button-accent" href="#delegate">產生交辦語句</a>
+            <a class="button button-ghost" href="#roadmap">查看未來規劃</a>
+          </div>
+          <ul class="hero-facts" aria-label="指南特色">
+            <li><span>01</span> 揭露抓取／審核／發布缺口</li>
+            <li><span>02</span> 依目前程式碼稽核</li>
+            <li><span>03</span> 清楚標示現況與目標</li>
+          </ul>
+        </div>
+
+        <section class="delegate-card" id="delegate" aria-labelledby="delegate-title">
+          <div class="card-heading">
+            <div>
+              <p class="card-kicker">一句話交辦</p>
+              <h2 id="delegate-title">完整任務產生器</h2>
+            </div>
+            <span class="status-dot"><i></i>人工監督模式</span>
+          </div>
+          <div class="generator-fields">
+            <label>
+              <span>學年度</span>
+              <input id="year" inputmode="numeric" maxlength="3" value="115" aria-describedby="term-hint" />
+            </label>
+            <label>
+              <span>學期</span>
+              <select id="semester">
+                <option value="1">第一學期</option>
+                <option value="2">第二學期</option>
+                <option value="3">暑期</option>
+              </select>
+            </label>
+            <label class="field-wide">
+              <span>我要做什麼</span>
+              <select id="delegate-mode">
+                <option value="preview">先抓取並審核（推薦）</option>
+                <option value="promote">高風險正式更新（需再確認）</option>
+                <option value="official">改造成全官方資料來源</option>
+              </select>
+            </label>
+          </div>
+          <p class="field-hint" id="term-hint">民國學年度使用三位數，例如 115；學期可為 1、2、3。</p>
+          <pre class="delegate-output" id="delegate-text" tabindex="0"></pre>
+          <div class="card-actions">
+            <button class="button button-solid" id="copy-delegate" type="button">複製交辦語句</button>
+            <a class="text-link" href="#runbook">先了解它會做什麼 <span aria-hidden="true">↓</span></a>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="snapshot-band" aria-labelledby="snapshot-title">
+      <div class="snapshot-head">
+        <div>
+          <p class="section-kicker">Repository snapshot</p>
+          <h2 id="snapshot-title">目前資料快照</h2>
+        </div>
+        <p id="snapshot-state" role="status">正在讀取所選學期的 metadata…</p>
+      </div>
+      <div class="metric-grid">
+        <article class="metric"><span>課程</span><strong id="metric-courses">—</strong><small>courseCount</small></article>
+        <article class="metric"><span>系所</span><strong id="metric-departments">—</strong><small>departmentCount</small></article>
+        <article class="metric"><span>課綱</span><strong id="metric-syllabi">—</strong><small>syllabusCount</small></article>
+        <article class="metric"><span>選課訊息</span><strong id="metric-messages">—</strong><small>selectionMessageCount</small></article>
+        <article class="metric metric-alert"><span>時間未定</span><strong id="metric-unscheduled">—</strong><small>需人工檢查</small></article>
+      </div>
+      <p class="version-line">資料版本：<code id="metric-version">尚未取得</code><span id="metric-generated"></span></p>
+    </section>
+
+    <div class="content-shell">
+      <aside class="toc" aria-label="本頁目錄">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <span class="sr-only">搜尋指南</span>
+          <input id="guide-search" type="search" placeholder="搜尋指南…" autocomplete="off" />
+        </label>
+        <nav>
+          <p>開始</p>
+          <a href="#truth">資料來源真相</a>
+          <a href="#runbook">完整爬蟲 Runbook</a>
+          <a href="#acceptance">發布驗收</a>
+          <p>系統文件</p>
+          <a href="#architecture">程式碼與架構</a>
+          <a href="#srs">SRS 系統需求</a>
+          <a href="#sdd">SDD 系統設計</a>
+          <a href="#tpr">TPR 測試計畫與報告</a>
+          <p>未來</p>
+          <a href="#roadmap">完整發展藍圖</a>
+          <a href="#governance">文件維護規範</a>
+          <a href="#troubleshooting">疑難排解</a>
+        </nav>
+        <div class="toc-note">
+          <strong>文件基準</strong>
+          <span>2026-08-30</span>
+          <small>以目前工作區程式碼為準</small>
+        </div>
+      </aside>
+
+      <article class="document" id="document">
+        <section class="doc-section" id="truth" data-search>
+          <header class="section-heading">
+            <p class="section-index">00 · Source of truth</p>
+            <h2>先釐清：目前不是 100% 全官方來源</h2>
+            <p>「完整」代表三條資料管線都跑完；「全官方」則是另一個尚待完成的工程目標。兩者不能混用。</p>
+          </header>
+
+          <div class="callout callout-warning">
+            <div class="callout-icon" aria-hidden="true">!</div>
+            <div>
+              <strong>最重要的事實</strong>
+              <p>
+                開課基本資料、教師、時間與教室目前由 <code>https://yzcourse.mhy.app/api/yzu</code> 提供，
+                這是非 YZU 網域的 API；課綱與選課訊息才是直接擷取 <code>portalfun.yzu.edu.tw</code>。
+                因此目前可稱為「完整複合來源更新」，不可宣稱「所有欄位皆直接來自官方」。
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>資料</th><th>目前來源</th><th>性質</th><th>程式入口</th><th>輸出</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>開課、教師、時間、教室</td>
+                  <td><code>yzcourse.mhy.app/api/yzu</code></td>
+                  <td><span class="badge badge-risk">非官方代理 API</span></td>
+                  <td><code>scripts/crawl_all.js</code></td>
+                  <td><code>courses_Y_S.json</code></td>
+                </tr>
+                <tr>
+                  <td>18 週課綱、評量比重</td>
+                  <td><code>Cos_Plan.aspx</code></td>
+                  <td><span class="badge badge-good">官方 Portal</span></td>
+                  <td><code>scripts/crawl_syllabi.js</code></td>
+                  <td><code>allCourseDetails_Y_S.json</code></td>
+                </tr>
+                <tr>
+                  <td>選課訊息</td>
+                  <td><code>index.aspx?D=G</code></td>
+                  <td><span class="badge badge-good">官方 Portal</span></td>
+                  <td><code>scripts/crawl_course_messages.js</code></td>
+                  <td>合併回課程 JSON</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="split-cards">
+            <article class="info-card">
+              <p class="mini-kicker">Current behavior</p>
+              <h3>課綱是續抓，不是強制重抓</h3>
+              <p><code>crawl_syllabi.js</code> 會保留既有 key，只對尚未快取的課程各嘗試一次；新學期也可能有未分類失敗，不能只因跑完就稱為完整。</p>
+            </article>
+            <article class="info-card">
+              <p class="mini-kicker">Recommended change</p>
+              <h3>先補 <code>--refresh</code> 與 staging</h3>
+              <p>未來應提供明確的強制刷新、輸出目錄與原子交換機制；不要把手動刪除正式 JSON 當成日常操作。</p>
+            </article>
+            <article class="info-card">
+              <p class="mini-kicker">Trust levels</p>
+              <h3>直接官方 ≠ 官方核對</h3>
+              <p>只有直接取自 YZU 網域的欄位可標成「直接官方」；代理資料若經官方逐欄驗證，應標成 <code>officially-verified</code>，仍不可稱為直接全官方。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="doc-section" id="runbook" data-search>
+          <header class="section-heading">
+            <p class="section-index">01 · Operations runbook</p>
+            <h2>完整爬蟲：人工監督的暫行流程</h2>
+            <p>下列流程以 <span class="term-label">115-1</span> 為例，欄位會跟著頁首選擇自動更新。它能完成資料更新，但尚不是全管線 staging 或原子發布。</p>
+          </header>
+
+          <div class="callout callout-warning">
+            <div class="callout-icon" aria-hidden="true">!</div>
+            <div>
+              <strong>目前不存在完全安全的 preview</strong>
+              <p><code>data:courses</code> 與 <code>data:syllabi</code> 會直接改寫 <code>public/data</code>；<code>data:messages --promote</code> 也不是搬移已審核的 test-data，而是重新抓取後直接寫正式資料。執行前必須確認目標檔乾淨、建立備份並逐步停下審核。</p>
+            </div>
+          </div>
+
+          <ol class="runbook-list">
+            <li class="runbook-step">
+              <div class="step-marker">0</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Preflight</span><h3>確認環境與工作樹</h3></div><span class="badge badge-required">必要</span></div>
+                <p>需要 Node.js 20 以上、可連線至資料來源，並位於專案根目錄。只要任一目標 JSON 已有未提交修改，就停止，不要讓爬蟲覆蓋它。</p>
+                <div class="code-block">
+                  <div class="code-head"><span>PowerShell</span><button type="button" class="copy-code" data-copy-target="cmd-preflight">複製</button></div>
+                  <pre id="cmd-preflight" class="term-command" data-template="&amp; {
+$ErrorActionPreference = 'Stop'
+$repoRootText = git rev-parse --show-toplevel
+if ($LASTEXITCODE -ne 0) { throw '目前不在 Git repository。' }
+$repoRoot = (Resolve-Path -LiteralPath $repoRootText.Trim()).Path
+$currentPath = (Resolve-Path -LiteralPath '.').Path
+if ($repoRoot -ne $currentPath) { throw '請切換至 repository root 後再執行。' }
+git status --short
+if ($LASTEXITCODE -ne 0) { throw '無法讀取 Git 工作樹狀態。' }
+npm ci
+if ($LASTEXITCODE -ne 0) { throw '相依套件安裝失敗。' }
+$dataTargets = @(
+  'public/data/courses_%%YEAR%%_%%SEM%%.json'
+  'public/data/allCourseDetails_%%YEAR%%_%%SEM%%.json'
+  'public/data/course_metadata_%%YEAR%%_%%SEM%%.json'
+  'public/data/course_changes_%%YEAR%%_%%SEM%%.json'
+  'public/data/current_term.json'
+  'public/data/available_terms.json'
+)
+$testTargets = @(
+  'public/test-data/courses_%%YEAR%%_%%SEM%%.json'
+  'public/test-data/course_metadata_%%YEAR%%_%%SEM%%.json'
+  'public/test-data/course_changes_%%YEAR%%_%%SEM%%.json'
+  'public/test-data/current_term.json'
+  'public/test-data/available_terms.json'
+)
+$targets = $dataTargets + $testTargets
+$dirtyTargets = git status --porcelain -- $targets
+if ($LASTEXITCODE -ne 0) { throw '無法檢查目標資料檔。' }
+if ($dirtyTargets) { throw '目標資料檔已有未提交修改，請停止並人工處理。' }
+$runBackup = Join-Path '.crawler-backups' ('%%YEAR%%-%%SEM%%-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$existingTargets = @($targets | Where-Object { Test-Path -LiteralPath $_ })
+$manifest = @(
+  foreach ($path in $existingTargets) {
+    $destination = Join-Path $runBackup $path
+    New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    Copy-Item -LiteralPath $path -Destination $destination -Force
+    $sourceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+    $backupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $destination).Hash
+    if ($sourceHash -ne $backupHash) { throw ('備份 hash 不一致：' + $path) }
+    [pscustomobject]@{ source = $path; backup = $destination; sha256 = $sourceHash }
+  }
+)
+if ($manifest.Count -ne $existingTargets.Count) { throw '備份檔案數不一致。' }
+$manifest | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $runBackup 'manifest.json') -Encoding utf8
+Write-Host ('備份與 SHA-256 manifest 完成：' + $runBackup)
+}"></pre>
+                </div>
+                <p class="note">備份放在已忽略的 <code>.crawler-backups/&lt;run&gt;/public/data</code> 與 <code>public/test-data</code>，並產生 SHA-256 manifest。不要使用會捨棄修改的 Git 指令；此流程也不包含 commit、push 或部署。</p>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">1</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Course catalog</span><h3>抓開課、教師、時間與教室</h3></div><span class="badge badge-auto">自動重試 3 次</span></div>
+                <p>遍歷全校系所與 1–4 年級，再以六路並行抓取每門課的時間與教室。第一輪先不要加 <code>--activate</code>。</p>
+                <div class="code-block">
+                  <div class="code-head"><span>Step 1</span><button type="button" class="copy-code" data-copy-target="cmd-courses">複製</button></div>
+                  <pre id="cmd-courses" class="term-command" data-template="npm run data:courses -- --year %%YEAR%% --semester %%SEM%%"></pre>
+                </div>
+                <div class="micro-grid">
+                  <div><strong>寫入</strong><span><code>public/data/courses_Y_S.json</code></span></div>
+                  <div><strong>同步</strong><span>metadata、changes、available_terms</span></div>
+                  <div><strong>保護</strong><span>至少 200 門，或舊資料的 70%</span></div>
+                  <div><strong>注意</strong><span>失敗請求可能留下「未定」欄位</span></div>
+                </div>
+                <div class="callout callout-small callout-warning">
+                  <div class="callout-icon" aria-hidden="true">!</div>
+                  <div><strong>直接覆寫與退出碼缺口</strong><p>此步會先重建課程物件並可能清掉既有 <code>selection_message</code>。個別 API 三次失敗後仍可能繼續；頂層致命錯誤目前也可能回傳 exit code 0。不可只看指令是否「成功」，必須讀完整輸出、確認 0 個失敗請求並檢查檔案差異。</p></div>
+                </div>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">2</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Syllabi</span><h3>抓官方課綱與評量方式</h3></div><span class="badge badge-good">官方來源</span></div>
+                <p>以課程 JSON 為輸入，從官方 <code>Cos_Plan.aspx</code> 解析系所班級、每週進度、固定與自訂評量項目。</p>
+                <div class="code-block">
+                  <div class="code-head"><span>Step 2</span><button type="button" class="copy-code" data-copy-target="cmd-syllabi">複製</button></div>
+                  <pre id="cmd-syllabi" class="term-command" data-template="npm run data:syllabi -- --year %%YEAR%% --semester %%SEM%%"></pre>
+                </div>
+                <div class="callout callout-small callout-warning">
+                  <div class="callout-icon" aria-hidden="true">!</div>
+                  <div><strong>目前缺口</strong><p>HTTP／解析失敗與官方無課綱都可能成為 <code>null</code>，沒有 retry 或最低覆蓋率 gate；既有 key 會保留，總 key 數也可能含停開課程。<code>syllabusCount / courseCount</code> 只能當警訊，不能單獨證明完整。</p></div>
+                </div>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">3</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Selection messages</span><h3>抓官方選課訊息，先進測試資料</h3></div><span class="badge badge-stage">預設 staging</span></div>
+                <p>模擬 ASP.NET WebForms 的 Session、Cookie、ViewState 與系所連動查詢；預設每系所間隔一秒，結果只寫到 <code>public/test-data</code>。</p>
+                <div class="code-block">
+                  <div class="code-head"><span>Step 3</span><button type="button" class="copy-code" data-copy-target="cmd-messages">複製</button></div>
+                  <pre id="cmd-messages" class="term-command" data-template="npm run data:messages -- --year %%YEAR%% --semester %%SEM%%"></pre>
+                </div>
+                <div class="micro-grid">
+                  <div><strong>重試</strong><span>每系所最多 3 次並重建 Session</span></div>
+                  <div><strong>防呆</strong><span>任何系所失敗就不寫完整批次</span></div>
+                  <div><strong>匹配缺口</strong><span>舊訊息可能被保留並計入 matchedCount</span></div>
+                  <div><strong>限制</strong><span>部分系所結果禁止 promote</span></div>
+                </div>
+                <details>
+                  <summary>只做小範圍解析測試</summary>
+                  <div class="details-body">
+                    <p>可用 <code>--limit</code>、<code>--department</code> 與 <code>--dry-run</code> 測試，但部分結果只供診斷，不能升級正式資料。</p>
+                    <div class="code-block compact">
+                      <pre class="term-command" data-template="npm run data:messages -- --year %%YEAR%% --semester %%SEM%% --limit 2 --dry-run"></pre>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">4</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Review</span><h3>人工比較本次結果與已知基線</h3></div><span class="badge badge-required">人工關卡</span></div>
+                <p>先看 metadata、changes、Git 差異與備份，再抽查官網。大量新增、移除、教師或時地變更都要能說明原因。</p>
+                <div class="code-block">
+                  <div class="code-head"><span>PowerShell</span><button type="button" class="copy-code" data-copy-target="cmd-review">複製</button></div>
+                  <pre id="cmd-review" class="term-command" data-template="Get-Content public/data/course_metadata_%%YEAR%%_%%SEM%%.json
+Get-Content public/test-data/course_metadata_%%YEAR%%_%%SEM%%.json
+Get-Content public/test-data/course_changes_%%YEAR%%_%%SEM%%.json
+git diff --stat"></pre>
+                </div>
+                <p class="note">test-data 的 changes 比較的是「本次 staging 與上次 staging」，不是正式版與候選版；第一次產生時甚至可能全為 0。選課訊息也可能沿用舊值，因此必須另做正式檔、備份與 test-data 的逐欄比較，不能只依賴該報告。</p>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">5</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Quality gate</span><h3>執行完整品質檢查</h3></div><span class="badge badge-required">全部通過</span></div>
+                <div class="code-block">
+                  <div class="code-head"><span>Step 5</span><button type="button" class="copy-code" data-copy-target="cmd-quality">複製</button></div>
+                  <pre id="cmd-quality">npm run lint
+npm test
+npm run build</pre>
+                </div>
+                <p>Lint、17 個現有自動測試與正式建置都必須通過。另需人工開啟測試站，抽查搜尋、課程卡、選課訊息、課綱連結與課表操作。</p>
+              </div>
+            </li>
+
+            <li class="runbook-step">
+              <div class="step-marker">6</div>
+              <div class="step-body">
+                <div class="step-title"><div><span>Legacy promotion</span><h3>重新抓取並直接更新正式資料</h3></div><span class="badge badge-danger">高風險／需再確認</span></div>
+                <p>現行 <code>--promote</code> 會再次連線官方網站、重新抓取、合併後直接寫入 <code>public/data</code>，並更新 <code>current_term.json</code>；它不會讀取或原樣升級你剛審核的 <code>public/test-data</code>。因此正式 bytes、訊息與 dataVersion 可能和候選版不同。</p>
+                <div class="code-block danger">
+                  <div class="code-head"><span>Approval required</span><button type="button" class="copy-code" data-copy-target="cmd-promote">複製</button></div>
+                  <pre id="cmd-promote" class="term-command" data-template="npm run data:messages -- --year %%YEAR%% --semester %%SEM%% --promote
+npm run lint
+npm test
+npm run build"></pre>
+                </div>
+                <p class="note danger-text">先記錄備份、hash 與 dataVersion，取得第二次明確核准後才執行；完成後立即重新比較與跑 gate。不要把 <code>--limit</code> 或 <code>--department</code> 與 <code>--promote</code> 一起使用。</p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="command-summary">
+            <div>
+              <p class="mini-kicker">Supervised sequence</p>
+              <h3>逐步執行參考（不是安全 staging）</h3>
+              <p>以下不含 activate 或 promote，但前兩步仍直接改正式目錄。每行分開執行、閱讀完整輸出並檢查差異後才繼續；不要把整段當成可無人值守批次。</p>
+            </div>
+            <div class="code-block">
+              <div class="code-head"><span>Command reference · 請逐行執行</span></div>
+              <pre id="cmd-all-preview" class="term-command" data-template="npm run data:courses -- --year %%YEAR%% --semester %%SEM%%
+npm run data:syllabi -- --year %%YEAR%% --semester %%SEM%%
+npm run data:messages -- --year %%YEAR%% --semester %%SEM%%
+npm run lint
+npm test
+npm run build"></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="acceptance" data-search>
+          <header class="section-heading">
+            <p class="section-index">02 · Release acceptance</p>
+            <h2>發布驗收清單</h2>
+            <p>勾選狀態依學期分開保存在目前瀏覽器，方便分次作業；它不會修改專案資料，也不能取代具 run ID／dataVersion 的正式 TPR。</p>
+          </header>
+
+          <div class="checklist" id="release-checklist">
+            <label><input type="checkbox" value="source" /><span><strong>來源確認</strong>已標示代理 API 與官方 Portal 的界線，沒有把代理資料誤稱全官方。</span></label>
+            <label><input type="checkbox" value="worktree" /><span><strong>工作樹保護</strong>已確認既有未提交變更，爬蟲產生的差異可被辨認與回復。</span></label>
+            <label><input type="checkbox" value="count" /><span><strong>課程筆數</strong>沒有低於程式門檻，且和上一版相比變化合理。</span></label>
+            <label><input type="checkbox" value="syllabus" /><span><strong>課綱覆蓋</strong>已用目前課程 key 做交集抽查；知道現行腳本無法可靠區分失敗、無資料與 stale cache。</span></label>
+            <label><input type="checkbox" value="message" /><span><strong>選課訊息</strong>全部系所成功，並已排除舊訊息沿用造成的假匹配後抽查 test-data。</span></label>
+            <label><input type="checkbox" value="changes" /><span><strong>異動審核</strong>已直接比較備份、正式檔與 test-data；沒有只依賴 staging-vs-staging changes。</span></label>
+            <label><input type="checkbox" value="quality" /><span><strong>品質檢查</strong>lint、test、build 全數通過，沒有被忽略的錯誤。</span></label>
+            <label><input type="checkbox" value="manual" /><span><strong>人工驗收</strong>測試站已抽查桌機與手機的搜尋、排課、課綱與匯出。</span></label>
+            <label><input type="checkbox" value="approval" /><span><strong>發布核准</strong>已揭露 legacy promote 會重新抓取，並取得第二次明確確認才執行。</span></label>
+          </div>
+          <div class="checklist-progress">
+            <span id="checklist-label">0 / 9 完成</span>
+            <div><i id="checklist-bar"></i></div>
+            <button type="button" id="reset-checklist">重設</button>
+          </div>
+        </section>
+
+        <section class="doc-section" id="architecture" data-search>
+          <header class="section-heading">
+            <p class="section-index">03 · Codebase map</p>
+            <h2>系統程式碼與資料流</h2>
+            <p>現況是 React + Vite 的純前端網站，課程資料在建置前由 Node.js 腳本產製成版本化 JSON；使用者課表只存瀏覽器。</p>
+          </header>
+
+          <div class="architecture-flow" aria-label="系統資料流">
+            <div class="flow-node source"><span>外部來源</span><strong>課程 API<br />YZU Portal</strong></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-node process"><span>資料管線</span><strong>Node.js<br />Fetch + Cheerio</strong></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-node data"><span>靜態資料</span><strong>public/data<br />版本化 JSON</strong></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-node app"><span>應用程式</span><strong>React 19<br />Vite 8 + PWA</strong></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-node user"><span>使用者端</span><strong>localStorage<br />PDF / PNG / ICS</strong></div>
+          </div>
+
+          <div class="file-map">
+            <article>
+              <div class="file-icon">UI</div>
+              <div><h3><code>src/NewApp.jsx</code></h3><p>主要協調層：學期切換、資料載入、搜尋篩選、工作表、衝堂、分享、匯入匯出與版本檢查。</p></div>
+            </article>
+            <article>
+              <div class="file-icon">CP</div>
+              <div><h3><code>src/components/</code></h3><p>課程提示、QR Code、資料狀態、匯入匯出、手機工具抽屜與匯出版型。</p></div>
+            </article>
+            <article>
+              <div class="file-icon">ST</div>
+              <div><h3><code>src/lib/termScheduleStore.js</code></h3><p>依學期隔離課表工作區，負責 schema v1 正規化與舊版 localStorage 遷移。</p></div>
+            </article>
+            <article>
+              <div class="file-icon">BK</div>
+              <div><h3><code>src/lib/scheduleBackup.js</code></h3><p>建立與解析版本化 JSON 備份，並保留舊版單課表／工作表陣列相容性。</p></div>
+            </article>
+            <article>
+              <div class="file-icon">DT</div>
+              <div><h3><code>scripts/courseDataVersioning.js</code></h3><p>建立 SHA-256 短雜湊資料版本、統計值，以及新增／更新／移除差異報告。</p></div>
+            </article>
+            <article>
+              <div class="file-icon">PW</div>
+              <div><h3><code>public/sw.js</code></h3><p>預快取所有學期課程與 metadata，資料採 network-first，其他靜態資源採 stale-while-revalidate。</p></div>
+            </article>
+          </div>
+
+          <h3 class="subheading">執行期載入順序</h3>
+          <ol class="sequence">
+            <li><span>1</span><div><strong>取得學期</strong><p>讀取 <code>available_terms.json</code> 與 <code>current_term.json</code>，失敗時回退預設 115-1。</p></div></li>
+            <li><span>2</span><div><strong>載入清單</strong><p>依所選學期載入 courses、metadata、changes；由課程資料即時建立系所篩選清單。</p></div></li>
+            <li><span>3</span><div><strong>隔離工作區</strong><p>以 <code>academicYear-semester</code> 為 key 讀寫課表，不讓不同學期混在一起。</p></div></li>
+            <li><span>4</span><div><strong>按需載入課綱</strong><p>超過 5 MB 的課綱 JSON 不在首屏下載；使用者需要詳細匯出時才載入。</p></div></li>
+            <li><span>5</span><div><strong>持續版本檢查</strong><p>載入、恢復連線、回到前景與每 5 分鐘檢查 <code>version.json</code>。</p></div></li>
+          </ol>
+
+          <h3 class="subheading">資料契約</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>檔案</th><th>核心欄位</th><th>消費者</th><th>注意事項</th></tr></thead>
+              <tbody>
+                <tr><td><code>courses_Y_S.json</code></td><td>cos_id、cos_class、cos_name、teacher_name、credit、dept_no、dept_name_s、degree、times、selection_message</td><td>課程列表、衝堂、課表</td><td>多數消費者使用 <code>cos_id_cos_class</code>；crawler 收集時另含 dept_no／degree，目前未以 schema 保證全程不碰撞</td></tr>
+                <tr><td><code>allCourseDetails_Y_S.json</code></td><td>url、deptClass、schedule、fixedGrading、customGrading</td><td>完整課綱 PDF</td><td>物件以課程唯一鍵索引，按需載入</td></tr>
+                <tr><td><code>course_metadata_Y_S.json</code></td><td>dataVersion、source、statistics</td><td>資料狀態中心</td><td>版本雜湊包含教師、時地與選課訊息</td></tr>
+                <tr><td><code>course_changes_Y_S.json</code></td><td>summary、changes</td><td>資料異動中心</td><td>詳細異動最多保留 200 筆</td></tr>
+                <tr><td><code>available_terms.json</code></td><td>defaultTerm、terms</td><td>學期選單、Service Worker</td><td>由現有 courses 檔案重建目錄</td></tr>
+                <tr><td><code>current_term.json</code></td><td>academicYear、semester、activatedAt</td><td>網站預設學期</td><td>activate 或 promote 會更新</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="subheading">已知技術債</h3>
+          <div class="debt-grid">
+            <article><span>P0</span><h4>來源可追溯性</h4><p>課程主要欄位仍依賴非官方代理 API，需直接官方化或建立雙源驗證。</p></article>
+            <article><span>P0</span><h4>缺少單一編排器</h4><p>三支爬蟲由人手串接、前兩支直接寫正式目錄，部分錯誤不回傳非零狀態，尚無可恢復、fail-fast、原子化的 full pipeline。</p></article>
+            <article><span>P1</span><h4>單檔過大</h4><p><code>NewApp.jsx</code> 超過 100 KB，狀態與匯出邏輯耦合，影響測試與維護。</p></article>
+            <article><span>P1</span><h4>驗證不對稱</h4><p>課程有筆數門檻、訊息有完整性防呆，但課綱沒有重試與覆蓋率 gate。</p></article>
+          </div>
+        </section>
+
+        <section class="doc-section spec-section" id="srs" data-search>
+          <header class="section-heading">
+            <p class="section-index">04 · SRS</p>
+            <h2>Software Requirements Specification</h2>
+            <p>此 SRS 描述目前已實作能力與下一版應達成的品質要求；標示「目標」者不得誤讀為現況已完成。</p>
+          </header>
+
+          <div class="doc-meta">
+            <div><span>系統</span><strong>YZU Class Schedule Simulator</strong></div>
+            <div><span>文件版本</span><strong>Guide baseline 1.0</strong></div>
+            <div><span>主要讀者</span><strong>維護者、測試者、貢獻者</strong></div>
+            <div><span>TPR 定義</span><strong>Test Plan &amp; Report</strong></div>
+          </div>
+
+          <details open>
+            <summary>1. 目的、範圍與利害關係人</summary>
+            <div class="details-body prose">
+              <p><strong>目的：</strong>提供學生跨學期搜尋課程、模擬排課、衝堂評估、課綱檢視與可攜式匯出；提供維護者可稽核的資料更新與版本發布流程。</p>
+              <p><strong>範圍內：</strong>公開課程資料、瀏覽器端課表、資料版本／異動、PWA、QR／URL 同步、PNG／PDF／ICS／JSON 匯出。</p>
+              <p><strong>範圍外：</strong>登入 Portal、實際加退選、保證名額、代替官方公告、儲存個人學籍資料或在伺服器同步私人課表。</p>
+              <p><strong>利害關係人：</strong>學生、專案維護者、資料審核者、測試者、GitHub Pages 發布者，以及官方資料系統維運單位。</p>
+            </div>
+          </details>
+
+          <details open>
+            <summary>2. 功能需求</summary>
+            <div class="details-body">
+              <div class="requirements">
+                <article><span>FR-DATA-01</span><div><strong>多學期資料</strong><p>系統應讀取可用學期目錄與預設學期，並允許使用者切換。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-DATA-02</span><div><strong>課程探索</strong><p>使用者應能依系所、年級、修別，以及課名／課號／教師搜尋。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-SCH-01</span><div><strong>多工作表排課</strong><p>每學期可新增、複製、命名與刪除多個排課方案。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-SCH-02</span><div><strong>衝堂控制</strong><p>加課時應偵測時段衝突，可明確開啟允許衝堂；有衝堂時鎖定匯出。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-SCH-03</span><div><strong>學期隔離</strong><p>不同學期課表資料不得互相污染，舊資料遷移只進指定 fallback 學期。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-INFO-01</span><div><strong>課綱與選課訊息</strong><p>課程應能連至官方課綱，並在有資料時顯示官方選課訊息。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-IO-01</span><div><strong>分享與備份</strong><p>應支援 QR／URL 同步，以及版本化 JSON 備份與舊格式匯入。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-IO-02</span><div><strong>匯出</strong><p>無衝堂課表可匯出 PNG、精簡／完整 PDF、ICS 與 JSON。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-OPS-01</span><div><strong>資料可稽核</strong><p>每學期需具有來源、產製時間、統計、資料版本與異動報告。</p></div><b class="badge badge-good">已實作</b></article>
+                <article><span>FR-OPS-02</span><div><strong>原子化完整更新</strong><p>維護者應能以單一命令產生 staging、驗證後才原子升級正式資料。</p></div><b class="badge badge-target">目標 P0</b></article>
+                <article><span>FR-OPS-03</span><div><strong>全官方可追溯</strong><p>每個正式欄位應直接來自官方，或保留代理來源並通過官方雙源核對。</p></div><b class="badge badge-target">目標 P0</b></article>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>3. 非功能需求</summary>
+            <div class="details-body">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>品質屬性</th><th>需求／可驗收指標</th><th>狀態</th></tr></thead>
+                  <tbody>
+                    <tr><td>NFR-PERF-01</td><td>效能</td><td>首屏不得下載完整課綱大檔；課程互動在一般裝置保持即時。</td><td><span class="badge badge-good">已採 lazy load</span></td></tr>
+                    <tr><td>NFR-REL-01</td><td>可靠性</td><td>不完整抓取不得無聲覆寫可信資料；正式升級可由 Git 回復。</td><td><span class="badge badge-stage">部分</span></td></tr>
+                    <tr><td>NFR-ACC-01</td><td>無障礙</td><td>鍵盤可操作、焦點可見、文字對比達 WCAG 2.2 AA，重要狀態不可只靠顏色。</td><td><span class="badge badge-target">待稽核</span></td></tr>
+                    <tr><td>NFR-PRIV-01</td><td>隱私</td><td>課表預設僅存裝置；不得上傳個資或學籍資料。</td><td><span class="badge badge-good">現行架構</span></td></tr>
+                    <tr><td>NFR-SEC-01</td><td>安全</td><td>匯入內容需 schema 驗證；爬蟲不得保存帳密，並需節流及清楚 User-Agent。</td><td><span class="badge badge-stage">部分</span></td></tr>
+                    <tr><td>NFR-MNT-01</td><td>可維護性</td><td>核心模組具單元測試；大型協調元件拆分並導入型別與資料 schema。</td><td><span class="badge badge-target">目標 P1</span></td></tr>
+                    <tr><td>NFR-OFF-01</td><td>離線</td><td>曾載入的應用與所有目錄學期課程資料可離線查看。</td><td><span class="badge badge-good">PWA 已實作</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>4. 業務規則與驗收準則</summary>
+            <div class="details-body prose">
+              <ul>
+                <li>課程唯一鍵使用課號與班別；同課號不同班不得互相覆蓋。</li>
+                <li>同一節次存在兩門以上課程即視為衝堂；允許排入不代表允許匯出。</li>
+                <li>選課訊息只能在完整系所批次成功後升級，部分查詢只供診斷。</li>
+                <li>資料來源、學期與產製時間必須能在 metadata 中追溯。</li>
+                <li>系統只協助規劃；所有課程資訊與實際選課結果仍以校方最新公告為準。</li>
+              </ul>
+            </div>
+          </details>
+        </section>
+
+        <section class="doc-section spec-section" id="sdd" data-search>
+          <header class="section-heading">
+            <p class="section-index">05 · SDD</p>
+            <h2>Software Design Description</h2>
+            <p>SDD 說明「為什麼用這個結構」與「資料如何在元件間移動」，並把未來重構邊界固定下來。</p>
+          </header>
+
+          <details open>
+            <summary>1. 架構風格與關鍵決策</summary>
+            <div class="details-body">
+              <div class="decision-grid">
+                <article><span>ADR-001</span><h3>靜態網站 + 預產製 JSON</h3><p>避免伺服器帳號與維運成本，適合 GitHub Pages；代價是資料更新不是即時且需重新發布。</p></article>
+                <article><span>ADR-002</span><h3>瀏覽器端持久化</h3><p>localStorage 保護隱私與離線能力；代價是跨裝置需 QR／URL 或匯出檔同步。</p></article>
+                <article><span>ADR-003</span><h3>學期版本化檔名</h3><p>歷史學期可並存，current_term 只決定預設；避免新學期覆蓋舊資料。</p></article>
+                <article><span>ADR-004</span><h3>選課訊息預覽分流</h3><p>一般抓取寫 test-data；但現行 promote 會重新抓取並直寫正式 data，不是已審核 artifact 的原子升級。</p></article>
+                <article><span>ADR-005</span><h3>PWA 雙快取策略</h3><p>資料與版本採 network-first，應用資源採 stale-while-revalidate，兼顧新鮮度與離線。</p></article>
+                <article><span>ADR-006</span><h3>課綱按需載入</h3><p>大檔只在需要完整匯出時下載，降低首屏負擔與行動網路成本。</p></article>
+              </div>
+            </div>
+          </details>
+
+          <details open>
+            <summary>2. 模組責任與重構邊界</summary>
+            <div class="details-body">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>模組</th><th>現在責任</th><th>下一個邊界</th></tr></thead>
+                  <tbody>
+                    <tr><td>App shell</td><td>資料載入、所有 UI 與流程協調</td><td>拆成 TermProvider、CourseCatalog、ScheduleWorkspace、ExportService</td></tr>
+                    <tr><td>Crawler core</td><td>三支獨立 CLI 腳本</td><td>共用 retry、rate-limit、session、schema validation 與 checkpoint</td></tr>
+                    <tr><td>Data contract</td><td>以程式慣例與測試隱性定義</td><td>JSON Schema + TypeScript types + migration version</td></tr>
+                    <tr><td>Release flow</td><td>人工串接指令與 GitHub Pages</td><td>可重入的 data:full、staging artifact、人工 approval gate</td></tr>
+                    <tr><td>Quality</td><td>Node unit tests 17 案例</td><td>fixture、E2E、a11y、performance budget、crawler contract tests</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>3. 目標資料更新循序（尚未實作）</summary>
+            <div class="details-body">
+              <div class="callout callout-small callout-warning">
+                <div class="callout-icon" aria-hidden="true">!</div>
+                <div><strong>現況</strong><p>目前是三支獨立 CLI：courses 與 syllabi 直接寫 public/data；messages 預覽寫 test-data；legacy promote 重新抓取並直寫 public/data。沒有下圖的編排器、完整 staging manifest 或原子替換。</p></div>
+              </div>
+              <div class="sequence-lanes">
+                <div class="lane-head"><span>維護者</span><span>編排器</span><span>來源</span><span>資料目錄</span></div>
+                <div class="lane-row"><span>指定學期</span><span>preflight</span><span>—</span><span>讀舊版基準</span></div>
+                <div class="lane-row"><span>等待</span><span>抓課程</span><span>API / 官方</span><span>寫 staging courses</span></div>
+                <div class="lane-row"><span>等待</span><span>抓課綱</span><span>官方 Portal</span><span>寫 staging syllabi</span></div>
+                <div class="lane-row"><span>等待</span><span>抓訊息</span><span>官方 WebForms</span><span>合併 staging</span></div>
+                <div class="lane-row highlight"><span>審核差異</span><span>驗證 schema / gate</span><span>抽樣核對</span><span>保持正式版不變</span></div>
+                <div class="lane-row"><span>核准</span><span>原子 promotion</span><span>—</span><span>替換正式版並留 manifest</span></div>
+              </div>
+              <p class="note">上圖從 preflight、編排器到 promotion 全部都是目標設計，不代表目前程式已提供這些保證。</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>4. 目標錯誤、安全與可觀測性設計</summary>
+            <div class="details-body prose">
+              <ul>
+                <li><strong>錯誤分類：</strong>來源不可用、HTTP timeout、解析結構變更、覆蓋率不足、資料 schema 錯誤、品質檢查失敗。</li>
+                <li><strong>目標停止規則：</strong>系所清單空、任何未核准來源請求失敗、覆蓋率不足、schema 錯誤、測試或 build 失敗時，編排器都必須回傳非零並保持正式版不變。</li>
+                <li><strong>節流：</strong>官方 WebForms 預設每系所 1 秒；未來集中管理併發與退避，避免對官方服務造成壓力。</li>
+                <li><strong>敏感資料：</strong>爬蟲只使用公開頁面與臨時 Session Cookie，不應寫入 repository log 或檔案。</li>
+                <li><strong>目標觀測：</strong>每次 run 輸出 run ID、來源、開始／結束時間、請求數、重試、失敗、覆蓋率、hash 與差異摘要。</li>
+              </ul>
+              <p><strong>現況缺口：</strong><code>crawl_all.js</code> 的頂層錯誤可能只列印而 exit 0；課綱缺輸入時也可能正常 return。人工流程不得把 shell exit code 當成唯一成功證據。</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="doc-section spec-section" id="tpr" data-search>
+          <header class="section-heading">
+            <p class="section-index">06 · TPR</p>
+            <h2>Test Plan &amp; Report</h2>
+            <p>本指南將 TPR 定義為「測試計畫與報告」。本節提供的是計畫基線與空白模板，不是某次版本已執行完成的 Test Report；每次候選版本都要另附實際證據。</p>
+          </header>
+
+          <div class="test-summary">
+            <article><span>現有自動案例</span><strong>17</strong><small>7 個 test files</small></article>
+            <article><span>核心層級</span><strong>Unit</strong><small>Node test runner</small></article>
+            <article><span>CI Gate</span><strong>3</strong><small>lint · test · build</small></article>
+            <article class="gap"><span>主要缺口</span><strong>E2E</strong><small>尚無瀏覽器流程測試</small></article>
+          </div>
+
+          <h3 class="subheading">測試矩陣與需求追溯</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>測試資產</th><th>覆蓋需求</th><th>目前驗證</th><th>下一步</th></tr></thead>
+              <tbody>
+                <tr><td><code>courseDataVersioning.test.js</code></td><td>FR-OPS-01</td><td>異動與 metadata 對上 checked-in data</td><td>加入 schema 與異常閾值</td></tr>
+                <tr><td><code>courseMessages.test.js</code></td><td>FR-INFO-01</td><td>文字正規化、只解析直接相鄰列</td><td>加入官方 HTML fixture 版本庫</td></tr>
+                <tr><td><code>termCatalog.test.js</code></td><td>FR-DATA-01</td><td>由課程檔建立學期目錄</td><td>無效檔名與預設學期邊界</td></tr>
+                <tr><td><code>termScheduleStore.test.js</code></td><td>FR-SCH-01、03</td><td>舊資料遷移與學期隔離</td><td>大量工作表與 storage quota</td></tr>
+                <tr><td><code>scheduleBackup.test.js</code></td><td>FR-IO-01</td><td>建立、舊版匯入、拒絕壞資料</td><td>惡意 payload、跨學期確認</td></tr>
+                <tr><td><code>pwa.test.js</code></td><td>NFR-OFF-01</td><td>manifest、canonical install、所有學期快取</td><td>實際離線 E2E</td></tr>
+                <tr><td><code>appVersion.test.js</code></td><td>版本更新</td><td>manifest 比較與 SW cache stamp</td><td>waiting worker 的 UI E2E</td></tr>
+                <tr><td><em>尚缺：pipeline integration</em></td><td>FR-OPS-02</td><td>目前沒有測到 staging、hash promotion、原子性或失敗停止</td><td>建立暫存目錄 fixture，驗證失敗不改正式版</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="tpr-grid">
+            <article>
+              <p class="mini-kicker">Automated</p>
+              <h3>每次提交必跑</h3>
+              <ul>
+                <li><code>npm run lint</code>：靜態程式品質</li>
+                <li><code>npm test</code>：資料、儲存、PWA、版本</li>
+                <li><code>npm run build</code>：所有 HTML 入口可正式建置</li>
+              </ul>
+            </article>
+            <article>
+              <p class="mini-kicker">Manual</p>
+              <h3>每次資料發布抽查</h3>
+              <ul>
+                <li>桌機與手機搜尋／篩選／加退課</li>
+                <li>有／無衝堂、允許衝堂與匯出鎖定</li>
+                <li>課綱連結、選課訊息與資料狀態</li>
+                <li>JSON／PDF 還原、QR 合併與覆蓋</li>
+                <li>離線重開、恢復連線與版本提示</li>
+              </ul>
+            </article>
+          </div>
+
+          <h3 class="subheading">TPR 執行紀錄模板（每個 run 另存）</h3>
+          <div class="report-template">
+            <div><span>版本／commit</span><em>________________</em></div>
+            <div><span>學期／dataVersion</span><em>________________</em></div>
+            <div><span>測試環境</span><em>Node 20 · Browser · OS</em></div>
+            <div><span>執行日期／人員</span><em>________________</em></div>
+            <div><span>自動測試</span><em>pass ___ / fail ___</em></div>
+            <div><span>人工案例</span><em>pass ___ / fail ___ / blocked ___</em></div>
+            <div class="wide"><span>缺陷與例外核准</span><em>________________________________________________</em></div>
+            <div class="wide"><span>結論</span><em>□ 可發布　□ 修正後重測　□ 不可發布</em></div>
+          </div>
+
+          <div class="callout callout-success">
+            <div class="callout-icon" aria-hidden="true">✓</div>
+            <div><strong>發布完成條件</strong><p>所有 P0/P1 缺陷關閉、品質指令全綠、資料差異已核准、人工關鍵路徑通過，且沒有未說明的來源或覆蓋率異常。</p></div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="roadmap" data-search>
+          <header class="section-heading">
+            <p class="section-index">07 · Product roadmap</p>
+            <h2>未來發展完整規劃</h2>
+            <p>優先把資料可信度與可發布性做好，再擴充產品功能。時程是單人／小型開源團隊的估算，應依實際人力調整。</p>
+          </header>
+
+          <div class="roadmap-principles">
+            <article><span>Trust first</span><strong>資料可信優先於功能數量</strong></article>
+            <article><span>Reviewable</span><strong>每次更新都可比較、可核准、可回復</strong></article>
+            <article><span>Student-safe</span><strong>不代替官方選課，不收集不必要個資</strong></article>
+          </div>
+
+          <div class="roadmap">
+            <article class="roadmap-phase current">
+              <div class="phase-time"><span>Phase 0</span><strong>0–4 週</strong></div>
+              <div class="phase-body">
+                <div class="phase-head"><h3>建立可信基線</h3><span class="badge badge-danger">P0</span></div>
+                <p>先修正「完整」與「官方」的定義，讓任何人都能安全重現一次資料更新。</p>
+                <ul>
+                  <li>將本指南納入發布與交接入口，SRS／SDD／TPR 建立版本責任人。</li>
+                  <li>新增 <code>data:full</code> 編排器：preflight → staging → validate → report。</li>
+                  <li>修正所有 CLI 錯誤狀態：致命錯誤一律非零退出，編排器逐步 fail-fast。</li>
+                  <li>把 selection-message fetch 與 promotion 拆開；promotion 只接受已審核且 hash 相符的 manifest。</li>
+                  <li>加入 <code>--output-dir</code>、<code>--refresh</code>、<code>--resume</code>，取消手動刪資料需求。</li>
+                  <li>為 courses、syllabi、metadata、changes 建立 JSON Schema。</li>
+                  <li>決定「直接官方爬取」或「代理 API + 官方雙源驗證」政策。</li>
+                </ul>
+                <div class="phase-exit"><strong>Exit gate</strong><span>單一命令可產生不碰正式資料的完整候選包，並輸出機器可讀報告。</span></div>
+              </div>
+            </article>
+
+            <article class="roadmap-phase">
+              <div class="phase-time"><span>Phase 1</span><strong>1–2 月</strong></div>
+              <div class="phase-body">
+                <div class="phase-head"><h3>強化爬蟲與來源證據</h3><span class="badge badge-risk">資料工程</span></div>
+                <ul>
+                  <li>建立直接官方開課資料擷取或逐筆／抽樣雙源核對，紀錄欄位級 provenance。</li>
+                  <li>共用 retry、指數退避、速率限制、checkpoint 與可恢復 Session。</li>
+                  <li>課綱加入覆蓋率門檻、失敗清單與 selective refresh。</li>
+                  <li>保留原始回應摘要／fixture，偵測官方 HTML 結構漂移。</li>
+                  <li>staging 通過後用 manifest + 原子 rename 升級，保留最近 N 版回滾包。</li>
+                </ul>
+                <div class="phase-exit"><strong>Exit gate</strong><span>任何來源變更、缺漏或大幅異動都會讓 pipeline fail closed，而非安靜寫入。</span></div>
+              </div>
+            </article>
+
+            <article class="roadmap-phase">
+              <div class="phase-time"><span>Phase 2</span><strong>1–3 月</strong></div>
+              <div class="phase-body">
+                <div class="phase-head"><h3>前端工程化與品質</h3><span class="badge badge-stage">產品核心</span></div>
+                <ul>
+                  <li>漸進導入 TypeScript，從資料 schema、store、backup、crawler contract 開始。</li>
+                  <li>拆分 <code>NewApp.jsx</code>：資料層、課程目錄、課表工作區、分享與匯出服務。</li>
+                  <li>加入 Playwright E2E：選課、衝堂、跨學期、匯出、資料更新、離線。</li>
+                  <li>建立 axe 無障礙 gate、鍵盤導覽、螢幕閱讀器與行動裝置測試。</li>
+                  <li>設定 performance budget，避免課程資料與匯出套件拖慢首屏。</li>
+                </ul>
+                <div class="phase-exit"><strong>Exit gate</strong><span>核心使用旅程具 E2E，WCAG 2.2 AA 稽核無嚴重問題，重構後行為不回歸。</span></div>
+              </div>
+            </article>
+
+            <article class="roadmap-phase">
+              <div class="phase-time"><span>Phase 3</span><strong>3–6 月</strong></div>
+              <div class="phase-body">
+                <div class="phase-head"><h3>自動更新與審核中心</h3><span class="badge badge-auto">平台化</span></div>
+                <ul>
+                  <li>GitHub Actions 排程執行候選抓取，但 promotion 保留人工 approval environment。</li>
+                  <li>建立資料審核頁：來源健康、覆蓋率、未排定、差異分類與官方抽查連結。</li>
+                  <li>異常通知：來源中斷、資料驟減、HTML parser 失效、版本發布失敗。</li>
+                  <li>維持完整 audit trail：誰核准、何時、哪個 dataVersion、哪份 TPR。</li>
+                </ul>
+                <div class="phase-exit"><strong>Exit gate</strong><span>例行更新只需審核而非手動串指令，且每次發布都有證據鏈。</span></div>
+              </div>
+            </article>
+
+            <article class="roadmap-phase">
+              <div class="phase-time"><span>Phase 4</span><strong>6–12 月</strong></div>
+              <div class="phase-body">
+                <div class="phase-head"><h3>學生決策工具與生態</h3><span class="badge badge-target">成長</span></div>
+                <ul>
+                  <li>課表方案比較、必選修缺口、先修條件提示與畢業規劃；規則需有官方來源與版本。</li>
+                  <li>更佳行事曆語意、課程備註、最愛、分享唯讀連結與可撤銷同步。</li>
+                  <li>只有在官方允許且來源穩定時，才考慮名額／停開的準即時更新。</li>
+                  <li>若跨裝置帳號需求明確，再評估後端；預設持續 local-first，避免不必要個資。</li>
+                  <li>建立貢獻指南、issue 模板、資料責任人輪值與學期結束封存政策。</li>
+                </ul>
+                <div class="phase-exit"><strong>Exit gate</strong><span>新增功能有正式需求、來源授權、隱私評估與可量測學生價值。</span></div>
+              </div>
+            </article>
+          </div>
+
+          <h3 class="subheading">優先 Backlog</h3>
+          <p class="note">建議先把下列代號建立為 GitHub issues。Owner 是責任角色；估算以單一熟悉專案的工程師計，S 約 2–5 天、M 約 1–2 週、L 約 3–5 週、XL 需拆分並先做 discovery。</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>優先</th><th>工作</th><th>Owner</th><th>依賴</th><th>預估</th><th>成功指標</th></tr></thead>
+              <tbody>
+                <tr><td>R-001</td><td><span class="badge badge-danger">P0</span></td><td>CLI exit code + data:full</td><td>資料工程</td><td>無</td><td>S</td><td>任何步驟失敗立即非零停止</td></tr>
+                <tr><td>R-002</td><td><span class="badge badge-danger">P0</span></td><td>staging + manifest + hash promotion</td><td>資料工程</td><td>R-001</td><td>M</td><td>0 直接覆寫、已審核 bytes 原樣升級、可回復</td></tr>
+                <tr><td>R-003</td><td><span class="badge badge-danger">P0</span></td><td>官方來源／雙源驗證</td><td>資料負責人</td><td>R-002、來源政策</td><td>L</td><td>欄位級 provenance 100%</td></tr>
+                <tr><td>R-004</td><td><span class="badge badge-danger">P0</span></td><td>課綱 retry + coverage gate</td><td>資料工程</td><td>Schema</td><td>M</td><td>失敗／無資料分流，低於門檻拒絕升級</td></tr>
+                <tr><td>R-005</td><td><span class="badge badge-risk">P1</span></td><td>JSON Schema + TypeScript</td><td>前端／資料</td><td>契約盤點</td><td>M</td><td>CI 驗證所有學期檔案</td></tr>
+                <tr><td>R-006</td><td><span class="badge badge-risk">P1</span></td><td>Playwright 關鍵旅程</td><td>QA／前端</td><td>穩定 test data</td><td>M</td><td>5+ 核心旅程跨 viewport 通過</td></tr>
+                <tr><td>R-007</td><td><span class="badge badge-stage">P2</span></td><td>資料審核 Dashboard</td><td>前端／資料</td><td>R-002、R-005</td><td>M</td><td>10 分鐘內完成一版審核</td></tr>
+                <tr><td>R-008</td><td><span class="badge badge-target">P3</span></td><td>畢業規劃與規則引擎</td><td>產品／領域</td><td>官方規則、研究</td><td>XL</td><td>先有官方規則版本與使用研究</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="subheading">北極星與品質指標</h3>
+          <div class="kpi-grid">
+            <article><strong>100%</strong><span>正式資料具來源與 dataVersion</span></article>
+            <article><strong>0</strong><span>未經審核的正式資料覆寫</span></article>
+            <article><strong>≥99%</strong><span>課綱成功或明確標記無資料</span></article>
+            <article><strong>&lt;10 min</strong><span>人工審核候選版本目標時間</span></article>
+            <article><strong>100%</strong><span>核心需求對應自動或人工案例</span></article>
+            <article><strong>0 critical</strong><span>無障礙與安全重大缺陷</span></article>
+          </div>
+
+          <h3 class="subheading">主要風險與應對</h3>
+          <div class="risk-register">
+            <article><span>來源結構變更</span><p>保留 fixtures、DOM contract test、失敗即停止、通知維護者。</p></article>
+            <article><span>對官方服務造成壓力</span><p>集中節流、快取、條件式刷新、低併發與清楚 User-Agent。</p></article>
+            <article><span>代理 API 不可用或資料偏差</span><p>直接官方化、雙源差異報告、來源健康度與回退政策。</p></article>
+            <article><span>錯誤資料影響選課決策</span><p>醒目免責、產製時間、異動中心、官方連結與快速回滾。</p></article>
+            <article><span>單人維護中斷</span><p>Runbook、文件責任人、可重現 pipeline、自動測試與學期封存。</p></article>
+            <article><span>功能擴張帶來個資</span><p>local-first、資料最小化、後端前先做隱私與威脅模型。</p></article>
+          </div>
+        </section>
+
+        <section class="doc-section" id="governance" data-search>
+          <header class="section-heading">
+            <p class="section-index">08 · Documentation governance</p>
+            <h2>SRS、SDD、TPR 如何持續維護</h2>
+            <p>文件不是一次性報告；它們分別回答「要做什麼」、「如何設計」、「如何證明」。</p>
+          </header>
+          <div class="governance-grid">
+            <article><span>SRS</span><h3>需求變更時更新</h3><p>新增功能、改變使用者行為、來源政策或品質門檻時，更新 FR/NFR 與驗收準則。</p><small>Owner：產品／需求負責人</small></article>
+            <article><span>SDD</span><h3>設計決策時更新</h3><p>架構、資料 schema、模組邊界、來源、快取、安全或部署流程改變時，新增 ADR。</p><small>Owner：技術負責人</small></article>
+            <article><span>TPR</span><h3>每次候選發布更新</h3><p>記錄環境、版本、dataVersion、通過／失敗、缺陷、例外核准與最終結論。</p><small>Owner：測試／發布負責人</small></article>
+          </div>
+          <div class="definition-done">
+            <h3>文件 Definition of Done</h3>
+            <ul>
+              <li>每個新需求有唯一 ID 與可驗收敘述。</li>
+              <li>每個重大設計選擇有理由、替代方案與代價。</li>
+              <li>每個 P0/P1 需求至少對應一個自動或人工測試。</li>
+              <li>每次正式資料發布可回查 source、dataVersion、差異與 TPR。</li>
+              <li>現況、目標與假設分開標示，不把 Roadmap 寫成已實作。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="doc-section" id="troubleshooting" data-search>
+          <header class="section-heading">
+            <p class="section-index">09 · Troubleshooting</p>
+            <h2>常見問題與停止條件</h2>
+          </header>
+          <div class="faq">
+            <details>
+              <summary>課程爬蟲顯示 No departments returned</summary>
+              <div class="details-body"><p>來源 API 沒有回傳系所，crawler 不會寫入新的課程檔；但目前 process 可能仍 exit 0，所以貼在後面的 shell 指令可能繼續。請人工停止，不要改低門檻硬跑，再確認網路、API 狀態與學期參數。</p></div>
+            </details>
+            <details>
+              <summary>課綱數沒有增加，是否代表已重新抓完？</summary>
+              <div class="details-body"><p>不一定。既有 key 會直接使用 cache，腳本只補缺漏；如果要求強制刷新，需先加入 <code>--refresh</code> 或使用受控的 staging 重建流程。</p></div>
+            </details>
+            <details>
+              <summary>官方選課訊息出現 302 或 Session 失效</summary>
+              <div class="details-body"><p>腳本會重建 Session 並最多重試三次。完整批次只要有系所仍失敗就不寫入；請保留錯誤清單並稍後重跑，不要用部分結果 promote。</p></div>
+            </details>
+            <details>
+              <summary>選課訊息筆數不是課程總數，算失敗嗎？</summary>
+              <div class="details-body"><p>不一定，官方並非每門課都有文字。紅旗包括相較可信基準突然大幅下降、系所失敗或抽樣對不上官網；而現行 matchedCount 可能包含沿用的舊訊息，因此「不為零」也不能單獨證明本次抓取成功。</p></div>
+            </details>
+            <details>
+              <summary>我說「從官方完整抓取」，你應該怎麼回應？</summary>
+              <div class="details-body"><p>先明確說明目前課程、教師、時間與教室仍來自非官方代理 API；若你的意思是 100% 官方，應先做 Phase 0/1 的來源改造，而不是直接把現有結果稱為全官方。</p></div>
+            </details>
+            <details>
+              <summary>何時應立即停止，不要發布？</summary>
+              <div class="details-body"><p>資料明顯驟減、任何完整系所訊息擷取失敗、課綱覆蓋異常、重大異動無法解釋、schema／lint／test／build 失敗，或工作樹變更來源不明時。</p></div>
+            </details>
+          </div>
+        </section>
+
+        <section class="doc-section closing" data-search>
+          <p class="section-kicker">Recommended wording</p>
+          <h2>下次直接這樣對我說</h2>
+          <blockquote id="closing-prompt"></blockquote>
+          <button class="button button-accent" type="button" data-copy-target="closing-prompt">複製這句話</button>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div>
+      <a class="brand footer-brand" href="#top"><span class="brand-mark">元</span><span><strong>YZU Class Schedule</strong><small>Operations &amp; Development Guide</small></span></a>
+      <p>本系統為排課輔助工具；課程資訊與實際選課請以元智大學官方最新公告為準。</p>
+    </div>
+    <div class="footer-links">
+      <a href="#runbook">爬蟲 Runbook</a>
+      <a href="#srs">SRS</a>
+      <a href="#sdd">SDD</a>
+      <a href="#tpr">TPR</a>
+      <a href="#roadmap">Roadmap</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/guide.js"></script>
+</body>
+</html>

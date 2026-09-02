@@ -87,29 +87,38 @@
    npm run build
    ```
 
+## 📚 維運、文件與發展指南
+
+專案另提供可互動的完整維運網站，整合爬蟲交辦產生器、資料來源與發布流程、程式碼架構、SRS、SDD、TPR，以及 0–12 個月發展藍圖：
+
+```text
+http://localhost:5173/YZU_Class_Schedule/guide.html
+```
+
+指南已納入正式多頁面建置；若只需獨立驗證指南，可執行 `npm run build:guide`。
+
 ---
 
 ## 🕷️ 課程資料爬蟲腳本 (Data Crawlers)
 
-若需更新當學期課程或課綱資料，可執行內建爬蟲腳本：
+若需更新當學期資料，應以元智官方 Portal 課程查詢為主來源，先寫入 `public/test-data` 審核，再將同一份候選檔升級為正式資料。所有官方請求皆採單線節流；以下指令應逐步執行與審核，不要直接串成無人值守批次：
 
 ```bash
-# 1. 爬取全校系所課程資料與時間教室（可指定學年與學期）
-npm run data:courses -- --year 115 --semester 1 --activate
+# 1. 由官方 Portal 擷取全校課程、教師、時間、教室、修別與選課訊息至候選區
+npm run data:messages -- --year 115 --semester 1 --delay 1500
 
-# 2. 爬取所有課程之 18 週大綱與成績評量比重
-npm run data:syllabi -- --year 115 --semester 1
+# 2. 保留舊版英文課名、清理完全重複訊息，僅補查新課的官方英文課名
+node scripts/finalize_official_candidate.js --year 115 --semester 1 --delay 1500
 
-# 3. 只重新產製目前資料的 metadata；若有前一份課程 JSON 可產生異動報告
-npm run data:metadata -- --year 115 --semester 1 --previous path/to/previous-courses.json
+# 3. 沿用正式課綱快取，刪除下架課綱並逐筆補抓新課，不重抓全校課綱
+npm run data:syllabi -- --year 115 --semester 1 --data-dir public/test-data --cache-dir public/data --delay 1500
 
-# 4. 擷取官方「選課訊息」並寫入 /test 專用資料（預設每系所間隔 1 秒）
-npm run data:messages -- --year 115 --semester 1
+# 4. 檢查候選 metadata、changes、課程數與課綱數一致後，先備份再升級正式檔案
 ```
 
-爬蟲會保留既有資料直到新結果達到基本筆數門檻，並針對 API 失敗自動重試三次。每次成功更新後，會同步產生 `course_metadata_<學年>_<學期>.json` 與 `course_changes_<學年>_<學期>.json`；加上 `--activate` 才會更新網站目前使用的 `current_term.json`。
+官方課程爬蟲有課程筆數、系所失敗、學分缺漏與選課訊息匹配等安全門檻；任何完整爬取失敗都不會寫入候選檔。新課若沒有前版學分，會逐筆查官方課綱補齊。每次更新會同步產生 `course_metadata_<學年>_<學期>.json` 與 `course_changes_<學年>_<學期>.json`，其中 metadata 保留官方請求次數、節流間隔與來源時間。
 
-`data:messages` 預設只更新 `public/test-data/`，供 `/test/` 測試站使用，避免影響正式首頁。審核通過後，才以完整結果明確執行 `npm run data:messages -- --year 115 --semester 1 --promote` 將訊息欄位寫入正式資料。
+`data:messages` 預設只更新 `public/test-data/`，供 `/test/` 測試站使用。不要使用 `--promote` 重新查詢後直接覆蓋正式資料；應在審核後備份並複製同一份候選的 `courses`、`allCourseDetails`、`course_metadata` 與 `course_changes` 四個檔案，避免發布內容與已審核版本不同，也避免對官方伺服器重複發送請求。
 
 ## ✅ 品質檢查與發布
 

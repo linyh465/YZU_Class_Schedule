@@ -5,7 +5,12 @@ import {
 } from 'lucide-react';
 import IconLogo from './IconLogo';
 
-export default function NoticeModal({ isOpen, onClose }) {
+export default function NoticeModal({
+  isOpen,
+  onClose,
+  doNotShowAgain = false,
+  onDoNotShowAgainChange,
+}) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -30,6 +35,9 @@ export default function NoticeModal({ isOpen, onClose }) {
       <div 
         className="relative bg-[#FAF8F5] rounded-3xl shadow-2xl border border-[#D9CFC1] p-5 sm:p-7 md:p-8 w-full max-w-lg text-[#3A352F] z-10 flex flex-col my-auto transition-all duration-300 animate-in zoom-in-95 fade-in font-serif"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notice-modal-title"
       >
         {/* 右上角關閉按鈕 */}
         <button
@@ -47,7 +55,7 @@ export default function NoticeModal({ isOpen, onClose }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg sm:text-xl font-bold text-[#3A352F] tracking-wide">
+              <h2 id="notice-modal-title" className="text-lg sm:text-xl font-bold text-[#3A352F] tracking-wide">
                 注意事項與系統聲明
               </h2>
               <span className="text-[11px] bg-[#EAE1C8] text-[#5C481A] px-2 py-0.5 rounded-full font-bold border border-[#BFA875]/40 shrink-0">
@@ -142,6 +150,21 @@ export default function NoticeModal({ isOpen, onClose }) {
             </a>
           </div>
         </div>
+
+        <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#D9CFC1] bg-white px-3.5 py-3 text-left transition-colors hover:border-[#8B7B6B]/60">
+          <input
+            type="checkbox"
+            checked={doNotShowAgain}
+            onChange={(event) => onDoNotShowAgainChange?.(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#8B7B6B]"
+          />
+          <span>
+            <span className="block text-xs font-bold text-[#3A352F]">下次進入時不再自動顯示</span>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-[#7A7268]">
+              之後仍可由上方「注意事項」按鈕重新開啟與取消設定。
+            </span>
+          </span>
+        </label>
 
         {/* 底部確認關閉按鈕 */}
         <button

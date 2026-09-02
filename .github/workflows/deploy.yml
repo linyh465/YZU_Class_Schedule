@@ -53,7 +53,7 @@ jobs:
           DEPLOY_COMMIT: ${{ github.sha }}
         run: node scripts/generate_deployment_version.js
 
-      - name: Setup directory routing for /new/ and /test/
+      - name: Setup directory routing for /new/, /test/, and /guide/
         run: |
           mkdir -p dist/new
           if [ -f dist/new.html ]; then
@@ -62,6 +62,10 @@ jobs:
           mkdir -p dist/test
           if [ -f dist/test.html ]; then
             cp dist/test.html dist/test/index.html
+          fi
+          mkdir -p dist/guide
+          if [ -f dist/guide.html ]; then
+            cp dist/guide.html dist/guide/index.html
           fi
         
       - name: Setup Pages
