@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildCourseChangeReport, buildCourseMetadata } from './courseDataVersioning.js';
+import { formatDepartmentName } from './departmentNames.js';
 import { buildAvailableTermCatalog } from './termCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -102,7 +103,7 @@ async function main() {
                 if (!uniqueCourses.has(key)) {
                     uniqueCourses.set(key, {
                         ...c,
-                        dept_name_s: dept.dept_name_s,
+                        dept_name_s: formatDepartmentName(dept.dept_no, dept.dept_name_s),
                         dept_no: dept.dept_no,
                         degree: degree.toString()
                     });

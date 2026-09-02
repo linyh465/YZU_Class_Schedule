@@ -2241,7 +2241,7 @@ export default function NewApp({
                             </span>
                             {course.dept_name_s && (
                               <span className="bg-[#F2ECE4] text-[#5C5346] px-1.5 py-0.5 rounded border border-[#EAE3D9]">
-                                {course.dept_name_s.replace(/^\d+\s*/, '')}
+                                {course.dept_name_s}
                               </span>
                             )}
                           </div>

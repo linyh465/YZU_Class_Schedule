@@ -11,6 +11,11 @@ function formatDate(value) {
   }).format(date);
 }
 
+function formatCourseCode(course) {
+  if (course?.code) return `${course.code}-${course.classCode || 'A'}`;
+  return String(course?.id || '未提供').replace(/_([^_]+)$/, '-$1');
+}
+
 const changeType = {
   added: { label: '新增', icon: Plus, className: 'text-[#557760] bg-[#E7F1E9] border-[#C8DEC9]' },
   removed: { label: '停開／移除', icon: Minus, className: 'text-[#9C5A5A] bg-[#F9E9E9] border-[#E8C4C4]' },
@@ -41,13 +46,13 @@ export default function DataStatusModal({
     statCards.push(['選課訊息', statistics.selectionMessageCount]);
   }
   const summary = changes?.summary || {};
-  const samples = Array.isArray(changes?.changes) ? changes.changes.slice(0, 8) : [];
+  const changeRecords = Array.isArray(changes?.changes) ? changes.changes : [];
   const hasComparison = Boolean(changes?.comparedTo);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[#3A352F]/40 backdrop-blur-sm" onClick={onClose} />
-      <section className="relative z-10 w-full max-w-lg max-h-[min(720px,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-[#D9CFC1] bg-[#FDFBF7] p-5 shadow-2xl text-[#3A352F]">
+      <section className="relative z-10 w-full max-w-3xl max-h-[min(760px,calc(100vh-2rem))] overflow-y-auto rounded-2xl border border-[#D9CFC1] bg-[#FDFBF7] p-5 shadow-2xl text-[#3A352F]">
         <button onClick={onClose} className="absolute right-4 top-4 p-1 text-[#A89F91] hover:text-[#3A352F]" aria-label="關閉資料更新">
           <X size={20} />
         </button>
@@ -133,7 +138,10 @@ export default function DataStatusModal({
         </div>
 
         <div className="mt-5">
-          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold"><AlertTriangle size={16} className="text-[#8A651C]" />最近一次比對</h3>
+          <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold">
+            <AlertTriangle size={16} className="text-[#8A651C]" />
+            最近一次比對{hasComparison ? `（共 ${changes?.totalChangeRecords ?? changeRecords.length} 門）` : ''}
+          </h3>
           {hasComparison ? (
             <>
               <div className="mb-3 grid grid-cols-3 gap-2 text-xs">
@@ -141,17 +149,40 @@ export default function DataStatusModal({
                 <div className="rounded-lg bg-[#F8F0D8] p-2 text-center text-[#8A651C]">異動 {summary.updated || 0}</div>
                 <div className="rounded-lg bg-[#F9E9E9] p-2 text-center text-[#9C5A5A]">停開／移除 {summary.removed || 0}</div>
               </div>
-              {samples.length > 0 ? (
+              {changeRecords.length > 0 ? (
                 <div className="space-y-2">
-                  {samples.map((change, index) => {
+                  {changeRecords.map((change, index) => {
                     const style = changeType[change.type] || changeType.updated;
                     const Icon = style.icon;
+                    const details = Array.isArray(change.details) ? change.details : [];
                     return (
-                      <div key={`${change.course?.id || 'course'}-${index}`} className="flex items-start gap-2 rounded-lg border border-[#EAE3D9] bg-white p-2.5 text-xs">
+                      <div key={`${change.course?.id || 'course'}-${index}`} className="flex items-start gap-2 rounded-lg border border-[#EAE3D9] bg-white p-3 text-xs">
                         <span className={`mt-0.5 rounded p-1 ${style.className}`}><Icon size={12} /></span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-[#5C5346]">{change.course?.name || change.course?.id || '未命名課程'}</div>
-                          <div className="mt-0.5 text-[#7A7268]">{style.label}{change.fields?.length ? `：${change.fields.join('、')}` : ''}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <div className="font-bold text-[#5C5346]">{change.course?.name || change.course?.id || '未命名課程'}</div>
+                            <div className="font-mono text-[11px] font-bold text-[#8B7B6B]">課程代碼：{formatCourseCode(change.course)}</div>
+                          </div>
+                          <div className="mt-1 text-[#7A7268]">系所：{change.course?.department || '未提供'}</div>
+                          {details.length > 0 ? (
+                            <div className="mt-2 space-y-1.5">
+                              {details.map((detail, detailIndex) => (
+                                <div key={`${detail.field}-${detailIndex}`} className="rounded-md border border-[#EEE7DE] bg-[#FAF8F5] p-2">
+                                  <div className="mb-1 font-bold text-[#8A651C]">異動項目：{detail.field}</div>
+                                  <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 leading-relaxed">
+                                    <span className="text-[#9C5A5A]">原：</span>
+                                    <span className="break-words text-[#7A7268] line-through decoration-[#CFAAAA]">{detail.before}</span>
+                                    <span className="text-[#557760]">新：</span>
+                                    <span className="break-words font-medium text-[#4E6655]">{detail.after}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="mt-1 font-medium text-[#7A7268]">
+                              異動項目：{change.type === 'added' ? '新增課程' : change.type === 'removed' ? '停開／移除課程' : change.fields?.join('、') || style.label}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

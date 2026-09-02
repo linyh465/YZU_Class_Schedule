@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "academicYear": "115",
   "semester": "1",
   "generatedAt": "2026-09-02T01:47:57.674Z",
@@ -22,8 +22,10 @@
       "type": "added",
       "course": {
         "id": "DE114_A",
+        "code": "DE114",
+        "classCode": "A",
         "name": "AI程式設計實驗（一）",
-        "department": "工程學院英語學士班"
+        "department": "309 工程英專"
       },
       "fields": []
     },
@@ -31,8 +33,10 @@
       "type": "added",
       "course": {
         "id": "DE251_B",
+        "code": "DE251",
+        "classCode": "B",
         "name": "人因工程（一）",
-        "department": "工程學院英語學士班"
+        "department": "309 工程英專"
       },
       "fields": []
     },
@@ -40,8 +44,10 @@
       "type": "added",
       "course": {
         "id": "ME615_A1",
+        "code": "ME615",
+        "classCode": "A1",
         "name": "汽車產業理論與實務應用",
-        "department": "機械工程學系碩士班"
+        "department": "322 機械碩"
       },
       "fields": []
     },
@@ -49,8 +55,10 @@
       "type": "added",
       "course": {
         "id": "CI013_B",
+        "code": "CI013",
+        "classCode": "B",
         "name": "AI程式設計- C++實習（一）",
-        "department": "資訊學院"
+        "department": "700 資訊學院"
       },
       "fields": []
     },
@@ -58,8 +66,10 @@
       "type": "added",
       "course": {
         "id": "CS356_A",
+        "code": "CS356",
+        "classCode": "A",
         "name": "人工智慧於臨床照護開發",
-        "department": "資訊工程學系學士班"
+        "department": "304 資工系"
       },
       "fields": []
     },
@@ -67,8 +77,10 @@
       "type": "added",
       "course": {
         "id": "EEA656_A",
+        "code": "EEA656",
+        "classCode": "A",
         "name": "影像處理演算法開發及應用",
-        "department": "電機工程學系碩士班"
+        "department": "331 電機碩甲組"
       },
       "fields": []
     },
@@ -76,6 +88,8 @@
       "type": "removed",
       "course": {
         "id": "CH440_A",
+        "code": "CH440",
+        "classCode": "A",
         "name": "工程管理",
         "department": "303 化材系"
       },
@@ -85,6 +99,8 @@
       "type": "removed",
       "course": {
         "id": "ME615_A",
+        "code": "ME615",
+        "classCode": "A",
         "name": "汽車產業理論與實務應用",
         "department": "322 機械碩"
       },
@@ -94,6 +110,8 @@
       "type": "removed",
       "course": {
         "id": "CL148_X",
+        "code": "CL148",
+        "classCode": "X",
         "name": "中文閱讀、思辨與表達（一）",
         "department": "901 通識"
       },
@@ -103,1642 +121,2998 @@
       "type": "updated",
       "course": {
         "id": "EG302_A",
+        "code": "EG302",
+        "classCode": "A",
         "name": "人工智慧概論",
-        "department": "工程學院"
+        "department": "300 工學院"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "孫天龍",
+          "after": "孫天龍、黃晧"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME114_A",
+        "code": "ME114",
+        "classCode": "A",
         "name": "近代生物學導論",
-        "department": "機械工程學系學士班"
+        "department": "302 機械系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "張雅音",
+          "after": "張雅音、許崇善"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME386_A1",
+        "code": "ME386",
+        "classCode": "A1",
         "name": "機械系統分析",
-        "department": "機械工程學系學士班"
+        "department": "302 機械系"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週五第 6 節（3208）、週五第 7 節（3208）、週五第 8 節（3208）",
+          "after": "週五第 6 節（3303）、週五第 7 節（3303）、週五第 8 節（3303）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE101_A",
+        "code": "IE101",
+        "classCode": "A",
         "name": "工業工程概論",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蔡介元",
+          "after": "蔡介元、丁慶榮、吳政翰、林真如、林瑞豐、陳佩雯、黃晧、蔡啟揚"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE123_A",
+        "code": "IE123",
+        "classCode": "A",
         "name": "資訊與人工智慧概論",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "孫天龍",
+          "after": "孫天龍、呂卓勲"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE123_B",
+        "code": "IE123",
+        "classCode": "B",
         "name": "資訊與人工智慧概論",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "孫天龍",
+          "after": "孫天龍、呂卓勲"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE230_A",
+        "code": "IE230",
+        "classCode": "A",
         "name": "工業組織與管理",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "張厚台",
+          "after": "張厚台、黃玉晴"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE232_A",
+        "code": "IE232",
+        "classCode": "A",
         "name": "問題創意思解",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（2619）、週一第 7 節（2619）",
+          "after": "週一第 6 節（2010）、週一第 7 節（2010）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE232_C",
+        "code": "IE232",
+        "classCode": "C",
         "name": "問題創意思解",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 8 節（2619）、週一第 9 節（2619）",
+          "after": "週一第 8 節（2010）、週一第 9 節（2010）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE337_A",
+        "code": "IE337",
+        "classCode": "A",
         "name": "應用電子商務",
-        "department": "工業工程與管理學系學士班"
+        "department": "305 工管系"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（2601）、週一第 7 節（2601）、週一第 8 節（2601）",
+          "after": "週一第 6 節（2603）、週一第 7 節（2603）、週一第 8 節（2603）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "DE106_A",
+        "code": "DE106",
+        "classCode": "A",
         "name": "工業工程概論",
-        "department": "工程學院英語學士班"
+        "department": "309 工程英專"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 2 節（2104）、週二第 3 節（2104）、週二第 4 節（2104）",
+          "after": "週二第 2 節（2423）、週二第 3 節（2423）、週二第 4 節（2423）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "DE113_A",
+        "code": "DE113",
+        "classCode": "A",
         "name": "工程科學",
-        "department": "工程學院英語學士班"
+        "department": "309 工程英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "徐安達",
+          "after": "徐安達、馬貝庫"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME527_A",
+        "code": "ME527",
+        "classCode": "A",
         "name": "最佳化設計",
-        "department": "機械工程學系碩士班"
+        "department": "322 機械碩"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "未提供",
+          "after": "1.碩／博一般生課程。2.碩士在職專班生如需選課，請填寫「元智大學課程跨學制申請表」提出申請。3.英語授課。4.請到3520R找授課老師加選。"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME553_B",
+        "code": "ME553",
+        "classCode": "B",
         "name": "電化學工程",
-        "department": "機械工程學系碩士班"
+        "department": "322 機械碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週三第 11 節（3214）、週三第 12 節（3214）、週三第 13 節（3214）",
+          "after": "週三第 11 節（3209）、週三第 12 節（3209）、週三第 13 節（3209）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME575_B",
+        "code": "ME575",
+        "classCode": "B",
         "name": "電廠工程",
-        "department": "機械工程學系碩士班"
+        "department": "322 機械碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 11 節（3101）、週一第 12 節（3101）、週一第 13 節（3101）",
+          "after": "週一第 11 節（3207）、週一第 12 節（3207）、週一第 13 節（3207）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "ME578_A",
+        "code": "ME578",
+        "classCode": "A",
         "name": "統計與資料分析",
-        "department": "機械工程學系碩士班"
+        "department": "322 機械碩"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "未提供",
+          "after": "1.碩／博一般生課程。2.碩士在職專班生如需選課，請填寫「元智大學課程跨學制申請表」提出申請。3.英語授課。"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CH525_A",
+        "code": "CH525",
+        "classCode": "A",
         "name": "高等儀器分析",
-        "department": "化學工程與材料科學學系碩士班"
+        "department": "323 化材碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "廖朝光",
+          "after": "廖朝光、系主任等"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CH609_A",
+        "code": "CH609",
+        "classCode": "A",
         "name": "再生醫學",
-        "department": "化學工程與材料科學學系碩士班"
+        "department": "323 化材碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "曾一修",
+          "after": "曾一修、潘怡如"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CH623_A",
+        "code": "CH623",
+        "classCode": "A",
         "name": "書報討論（一）",
-        "department": "化學工程與材料科學學系碩士班"
+        "department": "323 化材碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "李弘霖",
+          "after": "李弘霖、黃惠渲"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE531_B",
+        "code": "IE531",
+        "classCode": "B",
         "name": "高等品質管制",
-        "department": "工業工程與管理學系碩士班"
+        "department": "325 工管碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週六第 6 節（2603）、週六第 7 節（2603）、週六第 8 節（2603）",
+          "after": "週六第 6 節（2619）、週六第 7 節（2619）、週六第 8 節（2619）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE543_B",
+        "code": "IE543",
+        "classCode": "B",
         "name": "生產計劃",
-        "department": "工業工程與管理學系碩士班"
+        "department": "325 工管碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 11 節（2104）、週一第 12 節（2104）、週一第 13 節（2104）",
+          "after": "週一第 11 節（2101）、週一第 12 節（2101）、週一第 13 節（2101）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE565_B",
+        "code": "IE565",
+        "classCode": "B",
         "name": "人因工程",
-        "department": "工業工程與管理學系碩士班"
+        "department": "325 工管碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週三第 11 節（2603）、週三第 12 節（2603）、週三第 13 節（2603）",
+          "after": "週三第 11 節（2426）、週三第 12 節（2426）、週三第 13 節（2426）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IE576_A",
+        "code": "IE576",
+        "classCode": "A",
         "name": "全球運籌管理",
-        "department": "工業工程與管理學系碩士班"
+        "department": "325 工管碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（2010）、週一第 7 節（2010）、週一第 8 節（2010）",
+          "after": "週一第 6 節（2601）、週一第 7 節（2601）、週一第 8 節（2601）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "PM512_A",
+        "code": "PM512",
+        "classCode": "A",
         "name": "半導體封裝及印刷電路板技術專題",
-        "department": "智慧電子產品製造碩士產學專班"
+        "department": "340 智電碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "時間未定（2404）",
+          "after": "時間未定"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM116_B",
+        "code": "CM116",
+        "classCode": "B",
         "name": "微積分",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 10 節（60205）、週四第 2 節（60205）、週四第 3 節（60205）、週四第 4 節（60205）",
+          "after": "週一第 10 節（3208）、週四第 2 節（60205）、週四第 3 節（60205）、週四第 4 節（60205）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM116_D",
+        "code": "CM116",
+        "classCode": "D",
         "name": "微積分",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 10 節（60209）、週四第 6 節（60209）、週四第 7 節（60209）、週四第 8 節（60209）",
+          "after": "週一第 10 節（3208）、週四第 6 節（60209）、週四第 7 節（60209）、週四第 8 節（60209）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_A",
+        "code": "CM121",
+        "classCode": "A",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "斯婁福",
+          "after": "斯婁福、林德亮"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_B",
+        "code": "CM121",
+        "classCode": "B",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "斯婁福",
+          "after": "斯婁福、林德亮"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_C",
+        "code": "CM121",
+        "classCode": "C",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "安琪拉",
+          "after": "安琪拉、寧陳垂陽"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_D",
+        "code": "CM121",
+        "classCode": "D",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "安琪拉",
+          "after": "安琪拉、寧陳垂陽"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_E",
+        "code": "CM121",
+        "classCode": "E",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "安琪拉",
+          "after": "安琪拉、寧陳垂陽"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_F",
+        "code": "CM121",
+        "classCode": "F",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "斯婁福",
+          "after": "斯婁福、林德亮"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_G",
+        "code": "CM121",
+        "classCode": "G",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "斯婁福",
+          "after": "斯婁福、林德亮"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM121_I",
+        "code": "CM121",
+        "classCode": "I",
         "name": "商業英文ESP入門",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "安琪拉",
+          "after": "安琪拉、寧陳垂陽"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM204_D",
+        "code": "CM204",
+        "classCode": "D",
         "name": "組織行為",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "黃瓊億",
+          "after": "黃瓊億、梁欣光"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM205_E",
+        "code": "CM205",
+        "classCode": "E",
         "name": "財務管理",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（60203）、週一第 7 節（60203）、週一第 8 節（60203）",
+          "after": "週一第 6 節（60304）、週一第 7 節（60304）、週一第 8 節（60304）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM250_C",
+        "code": "CM250",
+        "classCode": "C",
         "name": "Python程式設計",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "沈金清",
+          "after": "沈金清、陳佩瑩"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM282_C",
+        "code": "CM282",
+        "classCode": "C",
         "name": "生成式人工智慧應用",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "姜一銘",
+          "after": "姜一銘、王宗民"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM326_C",
+        "code": "CM326",
+        "classCode": "C",
         "name": "金融倫理與法規",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "葉斯偉",
+          "after": "葉斯偉、陳勁甫"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM326_D",
+        "code": "CM326",
+        "classCode": "D",
         "name": "金融倫理與法規",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "葉斯偉",
+          "after": "葉斯偉、陳勁甫"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM327_C",
+        "code": "CM327",
+        "classCode": "C",
         "name": "衍生性金融商品",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "姜一銘",
+          "after": "姜一銘、王宗民"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM435_A",
+        "code": "CM435",
+        "classCode": "A",
         "name": "企業實習（一）",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王川",
+          "after": "王川、呂倩如、陳懷傑"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM435_C",
+        "code": "CM435",
+        "classCode": "C",
         "name": "企業實習（一）",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "翁華鴻",
+          "after": "翁華鴻、曾詠青"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM474_G",
+        "code": "CM474",
+        "classCode": "G",
         "name": "國際研習（一）",
-        "department": "管理學院學士班"
+        "department": "505 管理學院學士班"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "辛敬文",
+          "after": "辛敬文、翁華鴻"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM506_S2",
+        "code": "CM506",
+        "classCode": "S2",
         "name": "計量經濟學",
-        "department": "管理學院財務金融暨會計碩士班"
+        "department": "531 財會碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "潘俊男",
+          "after": "潘俊男、呂倩如"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM633_S1",
+        "code": "CM633",
+        "classCode": "S1",
         "name": "固定收益證券分析",
-        "department": "管理學院財務金融暨會計碩士班"
+        "department": "531 財會碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（60304）、週一第 7 節（60304）、週一第 8 節（60304）",
+          "after": "週一第 6 節（60203）、週一第 7 節（60203）、週一第 8 節（60203）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GM648_A",
+        "code": "GM648",
+        "classCode": "A",
         "name": "策略管理",
-        "department": "管理學院管理碩士在職專班"
+        "department": "532 管理碩專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "劉恒逸",
+          "after": "劉恒逸、何建德"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GM648_B",
+        "code": "GM648",
+        "classCode": "B",
         "name": "策略管理",
-        "department": "管理學院管理碩士在職專班"
+        "department": "532 管理碩專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "劉恒逸",
+          "after": "劉恒逸、何建德"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM724_B",
+        "code": "CM724",
+        "classCode": "B",
         "name": "個案研究方法",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "吳相勳",
+          "after": "吳相勳、簡忠仁、羅懷均"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM957_A",
+        "code": "CM957",
+        "classCode": "A",
         "name": "獨立研究",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "黃敏萍",
+          "after": "黃敏萍、陳家祥、曾芳美、楊炎杰"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM965_B",
+        "code": "CM965",
+        "classCode": "B",
         "name": "企業診斷",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "謝志宏",
+          "after": "謝志宏、沈仰斌、高仁山"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM966_B",
+        "code": "CM966",
+        "classCode": "B",
         "name": "企業顧問案例研討",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "曾芳美",
+          "after": "曾芳美、柳育德、謝國男"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM977_B1",
+        "code": "CM977",
+        "classCode": "B1",
         "name": "博論專題研討",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "吳佳虹",
+          "after": "吳佳虹、何建德"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CM979_B",
+        "code": "CM979",
+        "classCode": "B",
         "name": "AI協作研究",
-        "department": "管理學院博士班"
+        "department": "554 管理博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "廖肇弘",
+          "after": "廖肇弘、吳相勳"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CC498_A",
+        "code": "CC498",
+        "classCode": "A",
         "name": "專案實習（A）",
-        "department": "中國語文學系學士班"
+        "department": "602 中語系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "何威萱",
+          "after": "何威萱、李奇鴻、李翠瑛、韋欣、徐富美、黃智明、鍾雲鶯、顏樞"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD157_A",
+        "code": "AD157",
+        "classCode": "A",
         "name": "基礎電腦繪圖",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "邱杰森",
+          "after": "邱杰森、莫珊嵐"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD220_B",
+        "code": "AD220",
+        "classCode": "B",
         "name": "設計創作（三）",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "邱杰森",
+          "after": "邱杰森、林耀正"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD222_A",
+        "code": "AD222",
+        "classCode": "A",
         "name": "藝術創作（三）",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "巫銘紘",
+          "after": "巫銘紘、廖堉安"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD282_A",
+        "code": "AD282",
+        "classCode": "A",
         "name": "藝術與人文講座",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "羅嘉惠",
+          "after": "羅嘉惠、林楚卿"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD411_A",
+        "code": "AD411",
+        "classCode": "A",
         "name": "藝術與設計創作（三）",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "林楚卿",
+          "after": "林楚卿、巫銘紘、黃琬雯、羅嘉惠"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD411_B",
+        "code": "AD411",
+        "classCode": "B",
         "name": "藝術與設計創作（三）",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王弘志",
+          "after": "王弘志、邱杰森、郭嘉羚、陳依純"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AD441_A",
+        "code": "AD441",
+        "classCode": "A",
         "name": "互動科技裝置：概論與程式",
-        "department": "藝術與設計學系學士班"
+        "department": "603 藝設系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "巫銘紘",
+          "after": "巫銘紘、林楚卿"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SC251_A",
+        "code": "SC251",
+        "classCode": "A",
         "name": "職涯發展(三)",
-        "department": "社會暨政策科學學系學士班"
+        "department": "604 社政系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "吳正中",
+          "after": "吳正中、高浩恩"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SC353_A",
+        "code": "SC353",
+        "classCode": "A",
         "name": "職涯發展(五)",
-        "department": "社會暨政策科學學系學士班"
+        "department": "604 社政系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "陳亮宇",
+          "after": "陳亮宇、陳怡蒨"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SC406_A",
+        "code": "SC406",
+        "classCode": "A",
         "name": "實地工作（實習）（二）",
-        "department": "社會暨政策科學學系學士班"
+        "department": "604 社政系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王盈婷",
+          "after": "王盈婷、吳正中、李俊豪、高浩恩、陳怡蒨、陳亮宇、陳勁甫、劉宜君"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IH107_A",
+        "code": "IH107",
+        "classCode": "A",
         "name": "藝術與設計概論（一）",
-        "department": "人文社會學院英語學士班"
+        "department": "608 人社英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "邱杰森",
+          "after": "邱杰森、莫珊嵐"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IH209_A",
+        "code": "IH209",
+        "classCode": "A",
         "name": "設計電腦繪圖（一）",
-        "department": "人文社會學院英語學士班"
+        "department": "608 人社英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "邱仁一",
+          "after": "邱仁一、莫珊嵐"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IH253_A",
+        "code": "IH253",
+        "classCode": "A",
         "name": "藝術與人文講座",
-        "department": "人文社會學院英語學士班"
+        "department": "608 人社英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "羅嘉惠",
+          "after": "羅嘉惠、林楚卿"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IH401_A",
+        "code": "IH401",
+        "classCode": "A",
         "name": "企業實習（一）",
-        "department": "人文社會學院英語學士班"
+        "department": "608 人社英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "陳勁甫",
+          "after": "陳勁甫、中澤一亮、周若漢"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "FL566_A",
+        "code": "FL566",
+        "classCode": "A",
         "name": "兒童美語課程設計",
-        "department": "應用外語學系碩士班"
+        "department": "621 應外碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "陳育琳",
+          "after": "陳育琳、高千文"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CC553_A",
+        "code": "CC553",
+        "classCode": "A",
         "name": "儒家經典詮釋專題",
-        "department": "中國語文學系碩士班"
+        "department": "622 中語碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 2 節（5630）、週二第 3 節（5630）、週二第 4 節（5630）",
+          "after": "週二第 2 節（5609）、週二第 3 節（5609）、週二第 4 節（5609）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CC569_A",
+        "code": "CC569",
+        "classCode": "A",
         "name": "研究方法",
-        "department": "中國語文學系碩士班"
+        "department": "622 中語碩"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 2 節（5630）、週一第 3 節（5630）、週一第 4 節（5630）",
+          "after": "週一第 2 節（5609）、週一第 3 節（5609）、週一第 4 節（5609）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AM654_A",
+        "code": "AM654",
+        "classCode": "A",
         "name": "博物館發展與當代議題",
-        "department": "藝術與設計學系(藝術與設計管理碩士班)"
+        "department": "623 藝設碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "曾肅良",
+          "after": "曾肅良、龔詩文"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SC501_A",
+        "code": "SC501",
+        "classCode": "A",
         "name": "社會學理論",
-        "department": "社會暨政策科學學系碩士班"
+        "department": "624 社政碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王盈婷",
+          "after": "王盈婷、陳怡蒨"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IP001_A",
+        "code": "IP001",
+        "classCode": "A",
         "name": "文化產業理論與政策專題研究",
-        "department": "文化產業與文化政策博士學位學程"
+        "department": "656 文產博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "傅子耕",
+          "after": "傅子耕、陳亮宇"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IP027_A",
+        "code": "IP027",
+        "classCode": "A",
         "name": "社區族群與地方特色產業專題研究",
-        "department": "文化產業與文化政策博士學位學程"
+        "department": "656 文產博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "陳巍仁",
+          "after": "陳巍仁、徐富美、陳亮宇"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IP029_A",
+        "code": "IP029",
+        "classCode": "A",
         "name": "獨立研究（二）",
-        "department": "文化產業與文化政策博士學位學程"
+        "department": "656 文產博"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "劉宜君",
+          "after": "劉宜君、陳怡蓁、陳勁甫、龔詩文"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CS305_A",
+        "code": "CS305",
+        "classCode": "A",
         "name": "作業系統概論",
-        "department": "資訊工程學系學士班"
+        "department": "304 資工系"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 2 節（60312）、週二第 3 節（60312）、週二第 4 節（60312）",
+          "after": "週二第 2 節（60203）、週二第 3 節（60203）、週二第 4 節（60203）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC116_A",
+        "code": "IC116",
+        "classCode": "A",
         "name": "攝影學",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "大一課程, 第一第二階段僅開放部分修課名額, 本系生優先選課大一課程, 第一第二階段僅開放部分修課名額",
+          "after": "未提供"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC145_A",
+        "code": "IC145",
+        "classCode": "A",
         "name": "藝術基礎（一）：素描",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "大一課程, 第一第二階段僅開放部分修課名額, 本系生優先選課配班生不可任意退選, 誤選請於選課期間致電03-4638800分機2658一A設計組配班",
+          "after": "大一課程, 本系生優先選課配班生不可任意退選, 誤選請於選課期間致電03-4638800分機2658一A設計組配班"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC151_A",
+        "code": "IC151",
+        "classCode": "A",
         "name": "設計概論",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "大一課程, 第一第二階段僅開放部分修課名額, 本系生優先選課配班生不可任意退選或換班, 誤選請於選課期間致電03-4638800分機2658一A設計組配班/英語授課",
+          "after": "大一課程,本系生優先選課配班生不可任意退選或換班, 誤選請於選課期間致電03-4638800分機2658一A設計組配班/英語授課"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC151_B",
+        "code": "IC151",
+        "classCode": "B",
         "name": "設計概論",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "大一課程, 第一第二階段僅開放部分修課名額, 本系生優先選課配班生不可任意退選或換班, 誤選請於選課期間致電03-4638800分機2658一B科技組配班/英語授課",
+          "after": "大一課程, 本系生優先選課配班生不可任意退選或換班, 誤選請於選課期間致電03-4638800分機2658一B科技組配班/英語授課"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC175_A",
+        "code": "IC175",
+        "classCode": "A",
         "name": "設計史",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "大一課程, 第一第二階段僅開放部分修課名額, 本系生優先選課大一課程, 第一第二階段僅開放部分修課名額",
+          "after": "大一課程, 本系生優先選課First-year courses"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC194_A",
+        "code": "IC194",
+        "classCode": "A",
         "name": "動畫概論",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "張世明",
+          "after": "張世明、王薇瑄"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC454_A",
+        "code": "IC454",
+        "classCode": "A",
         "name": "資訊傳播專題（一）",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "陳麗秋",
+          "after": "陳麗秋、葉志良"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IC466_A",
+        "code": "IC466",
+        "classCode": "A",
         "name": "專業實習（一）",
-        "department": "資訊傳播學系學士班"
+        "department": "702 資傳系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "鄧進宏",
+          "after": "鄧進宏、邱仁一"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IN203_A",
+        "code": "IN203",
+        "classCode": "A",
         "name": "資料通訊概論",
-        "department": "資訊學院英語學士班"
+        "department": "705 資訊英專"
       },
       "fields": [
         "教師",
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "詹德蘭(VAITHEESHWARIRAJENDRAN",
+          "after": "詹德蘭"
+        },
+        {
+          "field": "時間／教室",
+          "before": "週一第 2 節（70110）、週一第 3 節（70110）、週一第 4 節（70110）",
+          "after": "週一第 2 節（1008）、週一第 3 節（1008）、週一第 4 節（1008）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IN311_A",
+        "code": "IN311",
+        "classCode": "A",
         "name": "英語簡報技巧",
-        "department": "資訊學院英語學士班"
+        "department": "705 資訊英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "黃怡錚",
+          "after": "黃怡錚、繆強"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IN312_A",
+        "code": "IN312",
+        "classCode": "A",
         "name": "人工智慧概論",
-        "department": "資訊學院英語學士班"
+        "department": "705 資訊英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "NAEEMULISLAM",
+          "after": "NAEEMULISLAM、黃怡錚"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IN401_A",
+        "code": "IN401",
+        "classCode": "A",
         "name": "資料庫系統概論",
-        "department": "資訊學院英語學士班"
+        "department": "705 資訊英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "詹德蘭(VAITHEESHWARIRAJENDRAN",
+          "after": "詹德蘭"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IM569_B",
+        "code": "IM569",
+        "classCode": "B",
         "name": "行銷管理",
-        "department": "資訊管理學系碩士班"
+        "department": "721 資管碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "劉俞志",
+          "after": "劉俞志、劉源森"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IM626_T1",
+        "code": "IM626",
+        "classCode": "T1",
         "name": "資訊安全管理",
-        "department": "資訊管理學系碩士班"
+        "department": "721 資管碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王仁甫",
+          "after": "王仁甫、羅天一"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "IM627_T1",
+        "code": "IM627",
+        "classCode": "T1",
         "name": "專案管理專題",
-        "department": "資訊管理學系碩士班"
+        "department": "721 資管碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "賴志宗",
+          "after": "賴志宗、林志麟"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GI525_A",
+        "code": "GI525",
+        "classCode": "A",
         "name": "書報討論（一）",
-        "department": "資訊傳播學系碩士班"
+        "department": "722 資傳碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "鄧進宏",
+          "after": "鄧進宏、黃絜如"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CS554_A",
+        "code": "CS554",
+        "classCode": "A",
         "name": "書報討論",
-        "department": "資訊工程學系碩士班"
+        "department": "724 資工碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "楊正仁",
+          "after": "楊正仁、林佑政、林明義、陳李書滕"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "CB554_A",
+        "code": "CB554",
+        "classCode": "A",
         "name": "書報討論",
-        "department": "生物與醫學資訊碩士學位學程"
+        "department": "725 生醫碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "楊正仁",
+          "after": "楊正仁、林佑政、林明義、陳李書滕"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI101_A",
+        "code": "EI101",
+        "classCode": "A",
         "name": "微積分（一）",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 8 節（70109）、週二第 9 節（70109）、週二第 10 節（70109）",
+          "after": "週二第 8 節（70102）、週二第 9 節（70102）、週二第 10 節（70102）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI111_A",
+        "code": "EI111",
+        "classCode": "A",
         "name": "科技英文會話",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "教師",
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "莎哈",
+          "after": "莎哈、LAKMOHAMMADREZA"
+        },
+        {
+          "field": "時間／教室",
+          "before": "週五第 3 節（70112）、週五第 4 節（70112）",
+          "after": "週五第 3 節（70110）、週五第 4 節（70110）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI203_A",
+        "code": "EI203",
+        "classCode": "A",
         "name": "工程數學（一）",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 9 節（70203）、週一第 10 節（70203）、週五第 3 節（70110）、週五第 4 節（70110）",
+          "after": "週一第 9 節（70203）、週一第 10 節（70203）、週五第 3 節（70112）、週五第 4 節（70112）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI209_A",
+        "code": "EI209",
+        "classCode": "A",
         "name": "科技英文寫作",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "莎哈",
+          "after": "莎哈、LAKMOHAMMADREZA"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI221_A",
+        "code": "EI221",
+        "classCode": "A",
         "name": "醫療高科技應用新知",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "汪姍瑩",
+          "after": "汪姍瑩、謝見杰"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI312_A",
+        "code": "EI312",
+        "classCode": "A",
         "name": "半導體元件物理",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（70103）、週四第 7 節（70103）、週四第 8 節（70103）",
+          "after": "週四第 6 節（70203）、週四第 7 節（70203）、週四第 8 節（70203）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI314_A",
+        "code": "EI314",
+        "classCode": "A",
         "name": "生物醫學工程概論",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "彭渝森",
+          "after": "彭渝森、張碧峰、陳國鋅"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EI419_A",
+        "code": "EI419",
+        "classCode": "A",
         "name": "天線設計與量測實驗",
-        "department": "電機通訊學院英語學士班"
+        "department": "310 電通英專"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 8 節（70102）、週二第 9 節（70102）、週二第 10 節（70102）",
+          "after": "週二第 8 節（70109）、週二第 9 節（70109）、週二第 10 節（70109）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA131_A",
+        "code": "EEA131",
+        "classCode": "A",
         "name": "人工智慧與計算機概論",
-        "department": "電機工程學系學士班"
+        "department": "311 電機系甲組"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "未提供",
+          "after": "英語授課。1.1A配班。2.第三階段結束前2天開放外系選課。"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA131_B",
+        "code": "EEA131",
+        "classCode": "B",
         "name": "人工智慧與計算機概論",
-        "department": "電機工程學系學士班"
+        "department": "311 電機系甲組"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "未提供",
+          "after": "英語授課。1.1B配班。2.第三階段結束前2天開放外系選課。"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA224_A1",
+        "code": "EEA224",
+        "classCode": "A1",
         "name": "微電腦系統",
-        "department": "電機工程學系學士班"
+        "department": "311 電機系甲組"
       },
       "fields": [
         "選課訊息"
+      ],
+      "details": [
+        {
+          "field": "選課訊息",
+          "before": "1.2A配班。2.第三階段結束前2天開放外系選課。",
+          "after": "1.2A、2B配班。2.第三階段結束前2天開放外系選課。"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA489_A",
+        "code": "EEA489",
+        "classCode": "A",
         "name": "生物醫學工程概論",
-        "department": "電機工程學系學士班"
+        "department": "311 電機系甲組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "彭渝森",
+          "after": "彭渝森、張碧峰、陳國鋅"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA492_A",
+        "code": "EEA492",
+        "classCode": "A",
         "name": "工程應用生理學",
-        "department": "電機工程學系學士班"
+        "department": "311 電機系甲組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王嘉康",
+          "after": "王嘉康、張晟瑜、許永隆"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB116_B",
+        "code": "EEB116",
+        "classCode": "B",
         "name": "普通物理",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 3 節（70203）、週二第 4 節（70203）、週五第 8 節（70206）、週五第 9 節（70206）",
+          "after": "週二第 3 節（70203）、週二第 4 節（70203）、週五第 8 節（70108）、週五第 9 節（70108）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB313_A",
+        "code": "EEB313",
+        "classCode": "A",
         "name": "電子電路設計",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 2 節（3101）、週一第 3 節（3101）、週一第 4 節（3101）",
+          "after": "週一第 2 節（70110）、週一第 3 節（70110）、週一第 4 節（70110）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB326_A",
+        "code": "EEB326",
+        "classCode": "A",
         "name": "通訊工程導論",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "郭高岳",
+          "after": "郭吳高岳"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB414_A",
+        "code": "EEB414",
+        "classCode": "A",
         "name": "天線設計與量測實驗",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 8 節（70102）、週二第 9 節（70102）、週二第 10 節（70102）",
+          "after": "週二第 8 節（70109）、週二第 9 節（70109）、週二第 10 節（70109）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB434_A",
+        "code": "EEB434",
+        "classCode": "A",
         "name": "醫學科技概論",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "許詠瑞",
+          "after": "許詠瑞、陳奐樺"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB438_A",
+        "code": "EEB438",
+        "classCode": "A",
         "name": "AI醫學應用入門與實作：機器與深度學習醫學應用實例",
-        "department": "電機工程學系學士班"
+        "department": "312 電機系乙組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蔡宗佑",
+          "after": "蔡宗佑、黃彥翔"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEC108_A",
+        "code": "EEC108",
+        "classCode": "A",
         "name": "普通化學",
-        "department": "電機工程學系學士班"
+        "department": "313 電機系丙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（70112）、週四第 7 節（70112）、週四第 8 節（70112）",
+          "after": "週四第 6 節（70103）、週四第 7 節（70103）、週四第 8 節（70103）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEC301_A",
+        "code": "EEC301",
+        "classCode": "A",
         "name": "光子學導論",
-        "department": "電機工程學系學士班"
+        "department": "313 電機系丙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（70203）、週四第 7 節（70203）、週四第 8 節（70203）",
+          "after": "週四第 6 節（70112）、週四第 7 節（70112）、週四第 8 節（70112）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEC307_A",
+        "code": "EEC307",
+        "classCode": "A",
         "name": "半導體元件物理",
-        "department": "電機工程學系學士班"
+        "department": "313 電機系丙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（70103）、週四第 7 節（70103）、週四第 8 節（70103）",
+          "after": "週四第 6 節（70203）、週四第 7 節（70203）、週四第 8 節（70203）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA600_A",
+        "code": "EEA600",
+        "classCode": "A",
         "name": "類神經網路",
-        "department": "電機工程學系碩士班"
+        "department": "331 電機碩甲組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "林志民",
+          "after": "林志民、鄭穎仁"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEA703_A",
+        "code": "EEA703",
+        "classCode": "A",
         "name": "口語語言處理理論與應用",
-        "department": "電機工程學系碩士班"
+        "department": "331 電機碩甲組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 2 節（70734）、週一第 3 節（70734）、週一第 4 節（70734）",
+          "after": "週一第 2 節（71006）、週一第 3 節（71006）、週一第 4 節（71006）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB502_A",
+        "code": "EEB502",
+        "classCode": "A",
         "name": "書報討論",
-        "department": "電機工程學系碩士班"
+        "department": "332 電機碩乙組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "李建育",
+          "after": "李建育、李穎、法沙可"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEB613_A",
+        "code": "EEB613",
+        "classCode": "A",
         "name": "量子通訊與編碼",
-        "department": "電機工程學系碩士班"
+        "department": "332 電機碩乙組"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "郭高岳",
+          "after": "郭吳高岳"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EEC503_A",
+        "code": "EEC503",
+        "classCode": "A",
         "name": "半導體物理",
-        "department": "電機工程學系碩士班"
+        "department": "333 電機碩丙組"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週三第 7 節（70205）、週三第 8 節（70205）、週三第 9 節（70205）",
+          "after": "週三第 7 節（70111）、週三第 8 節（70111）、週三第 9 節（70111）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "BI546_A",
+        "code": "BI546",
+        "classCode": "A",
         "name": "臨床醫學概論",
-        "department": "生物科技與工程研究所碩士班"
+        "department": "329 生技碩"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "許崇善",
+          "after": "許崇善、朱芳業"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SN027_A",
+        "code": "SN027",
+        "classCode": "A",
         "name": "生成式 AI 與遠距醫療輔助臨床照護",
-        "department": "護理學系學士班"
+        "department": "A11 護理系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "石曜嘉",
+          "after": "石曜嘉、范揚騰"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SN030_A",
+        "code": "SN030",
+        "classCode": "A",
         "name": "臨床照護之AI應用",
-        "department": "護理學系學士班"
+        "department": "A11 護理系"
       },
       "fields": [
         "教師",
         "年級"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蘇英華",
+          "after": "蘇英華、林楚卿、黃鈺峰、簡廷因"
+        },
+        {
+          "field": "年級",
+          "before": "1 年級",
+          "after": "3 年級"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "SN101_A",
+        "code": "SN101",
+        "classCode": "A",
         "name": "解剖學",
-        "department": "護理學系學士班"
+        "department": "A11 護理系"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蔡雅慧",
+          "after": "蔡雅慧、夏肇聰"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "MR511_A",
+        "code": "MR511",
+        "classCode": "A",
         "name": "基礎醫學專論",
-        "department": "醫學研究所碩士班"
+        "department": "A21 醫研所"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "羅武嘉",
+          "after": "羅武嘉、林恆甫、曹祐慈"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "FC003_P",
+        "code": "FC003",
+        "classCode": "P",
         "name": "經典選讀",
-        "department": "通識教學部"
+        "department": "901 通識"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蕭麗華",
+          "after": "蕭麗華、胡君暉"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "FC003_Q",
+        "code": "FC003",
+        "classCode": "Q",
         "name": "經典選讀",
-        "department": "通識教學部"
+        "department": "901 通識"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "蕭麗華",
+          "after": "蕭麗華、胡君暉"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GN414_A",
+        "code": "GN414",
+        "classCode": "A",
         "name": "通訊工程與管理概論",
-        "department": "通識教學部"
+        "department": "901 通識"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "郭高岳",
+          "after": "郭吳高岳"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GS372_A",
+        "code": "GS372",
+        "classCode": "A",
         "name": "智慧財產權",
-        "department": "通識教學部"
+        "department": "901 通識"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "林立婷",
+          "after": "林立婷、辛佩羿"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "GS372_B",
+        "code": "GS372",
+        "classCode": "B",
         "name": "智慧財產權",
-        "department": "通識教學部"
+        "department": "901 通識"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "辛佩羿",
+          "after": "辛佩羿、林立婷"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL226_A",
+        "code": "EL226",
+        "classCode": "A",
         "name": "網路學英語",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 6 節（3214）、週一第 7 節（3214）",
+          "after": "週一第 6 節（1205）、週一第 7 節（1205）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL226_C",
+        "code": "EL226",
+        "classCode": "C",
         "name": "網路學英語",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（1202）、週四第 7 節（1202）",
+          "after": "週四第 6 節（1205）、週四第 7 節（1205）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL226_H",
+        "code": "EL226",
+        "classCode": "H",
         "name": "網路學英語",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週五第 8 節（1204）、週五第 9 節（1204）",
+          "after": "週五第 8 節（1205）、週五第 9 節（1205）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL235_C",
+        "code": "EL235",
+        "classCode": "C",
         "name": "英中基礎翻譯",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週四第 6 節（60211）、週四第 7 節（60211）",
+          "after": "週四第 6 節（1202）、週四第 7 節（1202）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL260_E",
+        "code": "EL260",
+        "classCode": "E",
         "name": "應試加強班",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 8 節（3214）、週一第 9 節（3214）",
+          "after": "週一第 8 節（1204）、週一第 9 節（1204）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL270_A",
+        "code": "EL270",
+        "classCode": "A",
         "name": "華語（三）",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "賴家卉",
+          "after": "游文琦"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL271_A",
+        "code": "EL271",
+        "classCode": "A",
         "name": "華語（四）",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "賴家卉",
+          "after": "游文琦"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL321_A",
+        "code": "EL321",
+        "classCode": "A",
         "name": "西班牙語（一）",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 7 節（1204）、週一第 8 節（1204）",
+          "after": "週一第 7 節（3214）、週一第 8 節（3214）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "EL331_A",
+        "code": "EL331",
+        "classCode": "A",
         "name": "西班牙語（三）",
-        "department": "國際語言文化中心"
+        "department": "906 國際語言文化中心"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週一第 9 節（1204）、週一第 10 節（1204）",
+          "after": "週一第 9 節（3214）、週一第 10 節（3214）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI004_A",
+        "code": "AI004",
+        "classCode": "A",
         "name": "人工智慧導論",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "張育珉",
+          "after": "張育珉、TAICA教師、TAICA教師"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI007_B",
+        "code": "AI007",
+        "classCode": "B",
         "name": "統計學暨實習",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "時間／教室"
+      ],
+      "details": [
+        {
+          "field": "時間／教室",
+          "before": "週二第 6 節（60406）、週二第 7 節（60406）、週三第 2 節（3312）、週三第 3 節（3312）、週三第 4 節（3312）",
+          "after": "週三第 2 節（3312）、週三第 3 節（3312）、週三第 4 節（3312）"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI505_A",
+        "code": "AI505",
+        "classCode": "A",
         "name": "資料探勘與應用",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "簡廷因",
+          "after": "簡廷因、TAICA教師、TAICA教師"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI506_A",
+        "code": "AI506",
+        "classCode": "A",
         "name": "金融科技導論",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "王川",
+          "after": "王川、TAICA教師、TAICA教師"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI507_A",
+        "code": "AI507",
+        "classCode": "A",
         "name": "智慧人機互動",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "孫天龍",
+          "after": "孫天龍、TAICA教師、TAICA教師"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI508_A",
+        "code": "AI508",
+        "classCode": "A",
         "name": "自然語言處理",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "郭文嘉",
+          "after": "郭文嘉、TAICA教師、TAICA教師"
+        }
       ]
     },
     {
       "type": "updated",
       "course": {
         "id": "AI513_A",
+        "code": "AI513",
+        "classCode": "A",
         "name": "機器學習",
-        "department": "大專院校人工智慧學程聯盟"
+        "department": "910 AI聯盟"
       },
       "fields": [
         "教師"
+      ],
+      "details": [
+        {
+          "field": "教師",
+          "before": "孫一明",
+          "after": "孫一明、TAICA教師、TAICA教師"
+        }
       ]
     }
   ]

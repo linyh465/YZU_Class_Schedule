@@ -65,7 +65,7 @@ test('parses authoritative course, teacher, time, room, type, and message fields
     </table>`;
 
   const [course] = parseOfficialCourses(html, {
-    departmentValue: '305',
+    departmentValue: '311',
     departmentName: '電機系甲組',
   });
 
@@ -75,8 +75,8 @@ test('parses authoritative course, teacher, time, room, type, and message fields
   assert.equal(course.cos_name, 'General Physics(I)');
   assert.equal(course.teacher_name, '莎哈(Sahel Solemanifard)、黃怡錚');
   assert.equal(course.cos_type_name, '系必修');
-  assert.equal(course.dept_no, '305');
-  assert.equal(course.dept_name_s, '電機工程學系學士班');
+  assert.equal(course.dept_no, '311');
+  assert.equal(course.dept_name_s, '311 電機系甲組');
   assert.equal(course.degree, '1');
   assert.deepEqual(course.times, [
     { schd_time: '409', room_id: '70206' },

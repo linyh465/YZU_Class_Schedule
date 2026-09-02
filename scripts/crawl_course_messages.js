@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as cheerio from 'cheerio';
 import { buildCourseChangeReport, buildCourseMetadata, courseKey } from './courseDataVersioning.js';
+import { formatDepartmentName } from './departmentNames.js';
 import { buildAvailableTermCatalog } from './termCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -178,7 +179,7 @@ export function parseOfficialCourses(html, {
       teacher_name: parseTeacherCell($, directCellNodes.eq(6)),
       cos_type_name: compactText(cells[4]),
       dept_no: String(departmentValue || '').trim(),
-      dept_name_s: department.departmentName,
+      dept_name_s: formatDepartmentName(departmentValue, department.departmentName),
       degree: department.degree,
       times: parseCourseTimes($, directCellNodes.eq(5)),
       selection_message: selectionMessage,
@@ -575,6 +576,7 @@ async function main() {
     semester,
     previousCourses,
     currentCourses: enrichedCourses,
+    comparedTo: sourceMetadata.dataVersion || sourceMetadata.generatedAt || path.basename(sourceCourseFile),
     generatedAt,
   });
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import * as cheerio from 'cheerio';
 import { buildCourseChangeReport, buildCourseMetadata, courseKey } from './courseDataVersioning.js';
 import { normalizeSelectionMessage, normalizeTeacherName } from './crawl_course_messages.js';
+import { formatDepartmentName } from './departmentNames.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENGLISH_SYLLABUS_URL = 'https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan_En.aspx';
@@ -96,6 +97,7 @@ async function main() {
   for (const course of candidateCourses) {
     const previous = sourceByOffering.get(offeringKey(course));
     if (previous?.cos_name) course.cos_name = previous.cos_name;
+    course.dept_name_s = formatDepartmentName(course.dept_no, course.dept_name_s);
 
     if (course.selection_message) {
       const normalizedMessage = normalizeSelectionMessage(course.selection_message);

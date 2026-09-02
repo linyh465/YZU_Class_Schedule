@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { formatDepartmentName } from './departmentNames.js';
 
 export function courseKey(course) {
   return `${course.cos_id || course.baseId || ''}_${course.cos_class || course.classCode || 'A'}`;
@@ -80,25 +81,63 @@ function comparableChangeCourse(course) {
   };
 }
 
-function changedFields(before, after) {
-  const labels = {
-    name: '課名',
-    teacher: '教師',
-    credit: '學分',
-    type: '修別',
-    department: '開課單位',
-    degree: '年級',
-    times: '時間／教室',
-    selectionMessage: '選課訊息',
-  };
-  return Object.keys(labels).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])).map((key) => labels[key]);
+const changeFieldLabels = {
+  name: '課名',
+  teacher: '教師',
+  credit: '學分',
+  type: '修別',
+  department: '開課單位',
+  degree: '年級',
+  times: '時間／教室',
+  selectionMessage: '選課訊息',
+};
+
+function formatMeeting(value) {
+  const [time = '', room = ''] = String(value || '').split(':');
+  if (!time || time === '時間未定') return room && room !== '地點未定' ? `時間未定（${room}）` : '時間未定';
+  const match = time.match(/^([1-7])(\d{2})$/);
+  if (!match) return room ? `${time}（${room}）` : time;
+  const dayNames = ['', '週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+  const period = Number.parseInt(match[2], 10);
+  return `${dayNames[Number(match[1])]}第 ${period} 節${room ? `（${room}）` : ''}`;
+}
+
+function formatChangeValue(key, value, course) {
+  if (key === 'department') return formatDepartmentName(value, course.dept_name_s || course.deptName || '');
+  if (key === 'degree') return value ? `${value} 年級` : '未提供';
+  if (key === 'times') return value.length > 0 ? value.map(formatMeeting).join('、') : '未排定';
+  if (key === 'type') {
+    return {
+      'required-or-elective': '必選修',
+      general: '通識',
+      required: '必修',
+      elective: '選修',
+    }[value] || value || '未提供';
+  }
+  return String(value || '').trim() || '未提供';
+}
+
+function changedFieldDetails(beforeCourse, afterCourse) {
+  const before = comparableChangeCourse(beforeCourse);
+  const after = comparableChangeCourse(afterCourse);
+  return Object.entries(changeFieldLabels)
+    .filter(([key]) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map(([key, field]) => ({
+      field,
+      before: formatChangeValue(key, before[key], beforeCourse),
+      after: formatChangeValue(key, after[key], afterCourse),
+    }));
 }
 
 function changeCourseSummary(course) {
+  const code = String(course.cos_id || course.baseId || '').trim();
+  const classCode = String(course.cos_class || course.classCode || 'A').trim();
   return {
     id: courseKey(course),
+    code,
+    classCode,
     name: displayCourseName(course),
-    department: course.dept_name_s || course.deptName || '',
+    department: formatDepartmentName(course.dept_no || course.deptNo, course.dept_name_s || course.deptName || ''),
   };
 }
 
@@ -107,12 +146,15 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
   const current = Array.isArray(currentCourses) ? currentCourses : [];
   if (previous.length === 0) {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       academicYear: String(academicYear),
       semester: String(semester),
       generatedAt,
       comparedTo: null,
       summary: { added: 0, updated: 0, removed: 0 },
+      fieldSummary: {},
+      totalChangeRecords: 0,
+      truncated: false,
       changes: [],
     };
   }
@@ -129,8 +171,15 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
       added.push({ type: 'added', course: changeCourseSummary(course), fields: [] });
       continue;
     }
-    const fields = changedFields(comparableChangeCourse(previousCourse), comparableChangeCourse(course));
-    if (fields.length > 0) updated.push({ type: 'updated', course: changeCourseSummary(course), fields });
+    const details = changedFieldDetails(previousCourse, course);
+    if (details.length > 0) {
+      updated.push({
+        type: 'updated',
+        course: changeCourseSummary(course),
+        fields: details.map((detail) => detail.field),
+        details,
+      });
+    }
   }
 
   for (const [key, course] of oldByKey) {
@@ -149,7 +198,7 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
   }), {});
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     academicYear: String(academicYear),
     semester: String(semester),
     generatedAt,
@@ -157,8 +206,8 @@ export function buildCourseChangeReport({ academicYear, semester, previousCourse
     summary,
     fieldSummary,
     totalChangeRecords: changes.length,
-    truncated: changes.length > 200,
-    changes: changes.slice(0, 200),
+    truncated: false,
+    changes,
   };
 }
 
