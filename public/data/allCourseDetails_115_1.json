@@ -3100,7 +3100,7 @@
     "baseId": "ME114",
     "classCode": "A",
     "name": "近代生物學導論",
-    "teacher": "張雅音、許崇善(KHOI CHONG SUN)",
+    "teacher": "張雅音",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=ME114&c=A",
     "deptClass": "302 機械系 3年級",
     "schedule": [
@@ -40520,7 +40520,7 @@
     "baseId": "EEB418",
     "classCode": "A",
     "name": "高科技產業介紹",
-    "teacher": "待聘",
+    "teacher": "林沂珊",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=EEB418&c=A",
     "deptClass": "312 電機系乙組 4年級",
     "schedule": [
@@ -44923,7 +44923,7 @@
     "baseId": "CH525",
     "classCode": "A",
     "name": "高等儀器分析",
-    "teacher": "廖朝光(Chau-Kuang Liau)、系主任等(Awaiting for employment)",
+    "teacher": "廖朝光(Chau-Kuang Liau)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CH525&c=A",
     "deptClass": "323 化材碩 1年級",
     "schedule": [
@@ -66860,7 +66860,7 @@
     "baseId": "CM218",
     "classCode": "C",
     "name": "總體經濟學",
-    "teacher": "待聘",
+    "teacher": "黃語華",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CM218&c=C",
     "deptClass": "505 管理學院學士班 2年級",
     "schedule": [
@@ -66970,7 +66970,7 @@
     "baseId": "CM218",
     "classCode": "D",
     "name": "總體經濟學",
-    "teacher": "待聘",
+    "teacher": "廖于翔",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CM218&c=D",
     "deptClass": "505 管理學院學士班 2年級",
     "schedule": [
@@ -72465,7 +72465,7 @@
     "baseId": "CM324",
     "classCode": "C",
     "name": "金融市場與機構",
-    "teacher": "張志翔",
+    "teacher": "張志翔(CHIH HSIANG CHANG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CM324&c=C",
     "deptClass": "505 管理學院學士班 3年級",
     "schedule": [
@@ -73071,7 +73071,7 @@
     "baseId": "CM327",
     "classCode": "D1",
     "name": "衍生性金融商品",
-    "teacher": "古裕彥(YU-YEN,KU)",
+    "teacher": "許正昇",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CM327&c=D1",
     "deptClass": "505 管理學院學士班 3年級",
     "schedule": [
@@ -80772,7 +80772,7 @@
     "baseId": "CM771",
     "classCode": "S6",
     "name": "LLM與提示工程",
-    "teacher": "曾俊貴",
+    "teacher": "曾俊貴(JUN-KUEI,ZENG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=CM771&c=S6",
     "deptClass": "531 財會碩 2年級",
     "schedule": [
@@ -94188,7 +94188,7 @@
     "name": "基礎木構造與家具實作",
     "teacher": "巫銘紘(WU MING HONG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AD163&c=A",
-    "deptClass": "603 藝設系 1年級",
+    "deptClass": "603 藝設系 2年級",
     "schedule": [
       {
         "week": "1",
@@ -95176,7 +95176,7 @@
     "baseId": "AD282",
     "classCode": "A",
     "name": "藝術與人文講座",
-    "teacher": "羅嘉惠(Chia-Hua,Lo)、林楚卿(CHOR-KHENG LIM)",
+    "teacher": "黃琬雯(WAN-WEN HUANG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AD282&c=A",
     "deptClass": "603 藝設系 2年級",
     "schedule": [
@@ -96613,7 +96613,7 @@
     "baseId": "AD411",
     "classCode": "B",
     "name": "藝術與設計創作（三）",
-    "teacher": "王弘志、邱杰森(Chiu,Chieh-Sen)、郭嘉羚、陳依純(CHEN,I-CHUN)",
+    "teacher": "王弘志、邱杰森(Chiu,Chieh-Sen)、郭嘉羚、陳依純(CHEN,I-CHUN)、龔詩文(Shih-Wen Kung)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AD411&c=B",
     "deptClass": "603 藝設系 4年級",
     "schedule": [
@@ -101281,7 +101281,7 @@
     "baseId": "IH253",
     "classCode": "A",
     "name": "藝術與人文講座",
-    "teacher": "羅嘉惠(Chia-Hua,Lo)、林楚卿(CHOR-KHENG LIM)",
+    "teacher": "黃琬雯(WAN-WEN HUANG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=IH253&c=A",
     "deptClass": "608 人社英專 2年級",
     "schedule": [
@@ -105036,7 +105036,7 @@
     "baseId": "AM654",
     "classCode": "A",
     "name": "博物館發展與當代議題",
-    "teacher": "曾肅良、龔詩文(Shih-Wen Kung)",
+    "teacher": "曾肅良",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AM654&c=A",
     "deptClass": "623 藝設碩 1年級",
     "schedule": [
@@ -108663,7 +108663,7 @@
     "name": "網路安全實務與社會課程",
     "teacher": "黃正達",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=IM358&c=C",
-    "deptClass": "701 資管系 1年級",
+    "deptClass": "701 資管系 3年級",
     "schedule": [
       {
         "week": "1",
@@ -123798,7 +123798,7 @@
     "name": "專題研究（一）",
     "teacher": "系主任等",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=IM607&c=B",
-    "deptClass": "721 資管碩 1年級",
+    "deptClass": "721 資管碩 2年級",
     "schedule": [
       {
         "week": "1",
@@ -150480,7 +150480,7 @@
     "baseId": "PL101",
     "classCode": "F2",
     "name": "體育",
-    "teacher": "待聘",
+    "teacher": "黃聰育",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=PL101&c=F2",
     "deptClass": "904 體育室 1年級",
     "schedule": [
@@ -151978,7 +151978,7 @@
     "baseId": "PL101",
     "classCode": "I",
     "name": "體育",
-    "teacher": "待聘",
+    "teacher": "黃聰育",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=PL101&c=I",
     "deptClass": "904 體育室 1年級",
     "schedule": [
@@ -172343,7 +172343,7 @@
     "baseId": "AI004",
     "classCode": "A",
     "name": "人工智慧導論",
-    "teacher": "張育珉(YU-MIN, ZHANG)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "張育珉(YU-MIN, ZHANG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI004&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -172673,7 +172673,7 @@
     "baseId": "AI505",
     "classCode": "A",
     "name": "資料探勘與應用",
-    "teacher": "簡廷因(Ting-Ying Chien)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "簡廷因(Ting-Ying Chien)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI505&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -172796,7 +172796,7 @@
     "baseId": "AI506",
     "classCode": "A",
     "name": "金融科技導論",
-    "teacher": "王川(Chuan Wang)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "王川(Chuan Wang)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI506&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -172906,7 +172906,7 @@
     "baseId": "AI507",
     "classCode": "A",
     "name": "智慧人機互動",
-    "teacher": "孫天龍(Tien-Lung Sun)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "孫天龍(Tien-Lung Sun)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI507&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -173035,7 +173035,7 @@
     "baseId": "AI508",
     "classCode": "A",
     "name": "自然語言處理",
-    "teacher": "郭文嘉(Wen-Jia Kuo)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "郭文嘉(Wen-Jia Kuo)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI508&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -173145,7 +173145,7 @@
     "baseId": "AI513",
     "classCode": "A",
     "name": "機器學習",
-    "teacher": "孫一明(Yi-Ming Sun)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher": "孫一明(Yi-Ming Sun)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=AI513&c=A",
     "deptClass": "910 AI聯盟 1年級",
     "schedule": [
@@ -174092,7 +174092,7 @@
     "baseId": "SN002",
     "classCode": "A",
     "name": "營養學",
-    "teacher": "待聘",
+    "teacher": "黃蘭茜(LAN-CHIEN,HUANG)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=SN002&c=A",
     "deptClass": "A11 護理系 2年級",
     "schedule": [
@@ -175146,7 +175146,7 @@
     "baseId": "SN302",
     "classCode": "D",
     "name": "成人護理學實習（一）",
-    "teacher": "待聘",
+    "teacher": "曹念萱",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=SN302&c=D",
     "deptClass": "A11 護理系 3年級",
     "schedule": [
@@ -175269,7 +175269,7 @@
     "baseId": "SN302",
     "classCode": "E",
     "name": "成人護理學實習（一）",
-    "teacher": "待聘",
+    "teacher": "曲天尚",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=SN302&c=E",
     "deptClass": "A11 護理系 3年級",
     "schedule": [
@@ -176065,7 +176065,7 @@
     "baseId": "SN304",
     "classCode": "E",
     "name": "產科護理學實習",
-    "teacher": "待聘",
+    "teacher": "曾湘涵",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=SN304&c=E",
     "deptClass": "A11 護理系 3年級",
     "schedule": [
@@ -176175,7 +176175,7 @@
     "baseId": "SN304",
     "classCode": "F",
     "name": "產科護理學實習",
-    "teacher": "待聘",
+    "teacher": "曾湘涵",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=SN304&c=F",
     "deptClass": "A11 護理系 3年級",
     "schedule": [
@@ -176874,7 +176874,7 @@
     "baseId": "MR511",
     "classCode": "A",
     "name": "基礎醫學專論",
-    "teacher": "羅武嘉(LO,WU-CHIA)、林恆甫(Heng-Fu Lin)、曹祐慈(TSAO,YU-TZU)",
+    "teacher": "羅武嘉(LO,WU-CHIA)、林恆甫(Heng-Fu Lin)",
     "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=MR511&c=A",
     "deptClass": "A21 醫研所 1年級",
     "schedule": [
@@ -188295,6 +188295,116 @@
         "item": "期末考",
         "midtermWeight": "",
         "finalWeight": "50%"
+      }
+    ],
+    "customGrading": []
+  },
+  "PM515_A": {
+    "id": "PM515_A",
+    "baseId": "PM515",
+    "classCode": "A",
+    "name": "巨量資料分析",
+    "teacher": "陳家正(Chia-Cheng Chen)",
+    "url": "https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=115&s=1&id=PM515&c=A",
+    "deptClass": "340 智電碩 1年級",
+    "schedule": [
+      {
+        "week": "1",
+        "content": "Big data introduction"
+      },
+      {
+        "week": "2",
+        "content": "Data preparation"
+      },
+      {
+        "week": "3",
+        "content": "Feature engineering I"
+      },
+      {
+        "week": "4",
+        "content": "Feature engineering II"
+      },
+      {
+        "week": "5",
+        "content": "Decision analysis"
+      },
+      {
+        "week": "6",
+        "content": "Multivariate analysis"
+      },
+      {
+        "week": "7",
+        "content": "Rough set theory"
+      },
+      {
+        "week": "8",
+        "content": "Midterm exam"
+      },
+      {
+        "week": "9",
+        "content": "Regression analysis"
+      },
+      {
+        "week": "10",
+        "content": "Time series analysis"
+      },
+      {
+        "week": "11",
+        "content": "Neural networks analysis I"
+      },
+      {
+        "week": "12",
+        "content": "Neural networks analysis II"
+      },
+      {
+        "week": "13",
+        "content": "Association rules I"
+      },
+      {
+        "week": "14",
+        "content": "Association rules I"
+      },
+      {
+        "week": "15",
+        "content": "Meta analysis I"
+      },
+      {
+        "week": "16",
+        "content": "Meta analysis II"
+      },
+      {
+        "week": "17",
+        "content": "Final report I"
+      },
+      {
+        "week": "18",
+        "content": "Final report II"
+      }
+    ],
+    "fixedGrading": [
+      {
+        "no": "1",
+        "item": "作業成績",
+        "midtermWeight": "0%",
+        "finalWeight": "20%"
+      },
+      {
+        "no": "2",
+        "item": "平時成績",
+        "midtermWeight": "0%",
+        "finalWeight": "20%"
+      },
+      {
+        "no": "3",
+        "item": "期中考",
+        "midtermWeight": "100%",
+        "finalWeight": "30%"
+      },
+      {
+        "no": "4",
+        "item": "期末考",
+        "midtermWeight": "",
+        "finalWeight": "30%"
       }
     ],
     "customGrading": []

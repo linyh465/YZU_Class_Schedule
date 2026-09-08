@@ -62,11 +62,11 @@
     "times": [
       {
         "schd_time": "106",
-        "room_id": "3112"
+        "room_id": "3101"
       },
       {
         "schd_time": "107",
-        "room_id": "3112"
+        "room_id": "3101"
       }
     ],
     "selection_message": "大一配班--工學院英語專班，全英課程，本課程需同時搭配DE114A AI程式設計實驗(一) 修課。第三階段始開放本系重修生選課。"
@@ -228,7 +228,7 @@
     "cos_cname": "近代生物學導論",
     "cos_ename": "ME114,A,3 Introduction to Modern Biology",
     "cos_name": "Introduction to Modern Biology",
-    "teacher_name": "張雅音、許崇善(KHOI CHONG SUN)",
+    "teacher_name": "張雅音",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "302",
@@ -923,17 +923,18 @@
     "times": [
       {
         "schd_time": "408",
-        "room_id": "3214"
+        "room_id": "3107"
       },
       {
         "schd_time": "409",
-        "room_id": "3214"
+        "room_id": "3107"
       },
       {
         "schd_time": "410",
-        "room_id": "3214"
+        "room_id": "3301"
       }
-    ]
+    ],
+    "selection_message": "須自備筆記型電腦"
   },
   {
     "cos_id": "ME384",
@@ -1804,7 +1805,7 @@
       },
       {
         "schd_time": "403",
-        "room_id": "3110"
+        "room_id": "2601"
       }
     ],
     "selection_message": "三A配班【英語授課】與工英專DE331A合班上課"
@@ -1832,7 +1833,7 @@
       },
       {
         "schd_time": "404",
-        "room_id": "3110"
+        "room_id": "2601"
       }
     ],
     "selection_message": "三B配班【英語授課】與工英專DE331B合班上課"
@@ -3001,15 +3002,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "2601"
+        "room_id": "3110"
       },
       {
         "schd_time": "403",
-        "room_id": "2601"
+        "room_id": "3110"
       },
       {
         "schd_time": "404",
-        "room_id": "2601"
+        "room_id": "3110"
       }
     ],
     "selection_message": "英語授課，配班工三B，與工院英專DE351A合班上課"
@@ -3312,15 +3313,15 @@
     "times": [
       {
         "schd_time": "502",
-        "room_id": "2601"
+        "room_id": "2621"
       },
       {
         "schd_time": "503",
-        "room_id": "2601"
+        "room_id": "2621"
       },
       {
         "schd_time": "504",
-        "room_id": "2601"
+        "room_id": "2621"
       }
     ]
   },
@@ -3630,15 +3631,15 @@
     "times": [
       {
         "schd_time": "502",
-        "room_id": "2621"
+        "room_id": "2601"
       },
       {
         "schd_time": "503",
-        "room_id": "2621"
+        "room_id": "2601"
       },
       {
         "schd_time": "504",
-        "room_id": "2621"
+        "room_id": "2601"
       }
     ],
     "selection_message": "英語授課。英語授課。"
@@ -3686,15 +3687,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "2103"
+        "room_id": "2101"
       },
       {
         "schd_time": "403",
-        "room_id": "2103"
+        "room_id": "2101"
       },
       {
         "schd_time": "404",
-        "room_id": "2103"
+        "room_id": "2101"
       }
     ],
     "selection_message": "英語授課。英語授課。"
@@ -4082,7 +4083,7 @@
         "room_id": "2620"
       }
     ],
-    "selection_message": "英語授課，工管領域_必修。",
+    "selection_message": "英語授課，工管領域_必修。英語授課，工管領域_必修。課程停開。",
     "credit": "3"
   },
   {
@@ -4188,7 +4189,7 @@
       },
       {
         "schd_time": "403",
-        "room_id": "3110"
+        "room_id": "2601"
       }
     ],
     "selection_message": "與化材系CH301A合班上課；英語授課，化材領域單一專長_必修，雙專長_選修。"
@@ -4216,7 +4217,7 @@
       },
       {
         "schd_time": "404",
-        "room_id": "3110"
+        "room_id": "2601"
       }
     ],
     "selection_message": "與化材系CH301B合班上課；英語授課，化材領域單一專長_必修，雙專長_選修。"
@@ -4236,15 +4237,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "2601"
+        "room_id": "3110"
       },
       {
         "schd_time": "403",
-        "room_id": "2601"
+        "room_id": "3110"
       },
       {
         "schd_time": "404",
-        "room_id": "2601"
+        "room_id": "3110"
       }
     ],
     "selection_message": "與工管系IE303B合班上課；英語授課，工管領域必修。"
@@ -4826,7 +4827,7 @@
     "cos_cname": "高等儀器分析",
     "cos_ename": "CH525,A,3 Advanced Instrumental Analysis",
     "cos_name": "Advanced Instrumental Analysis",
-    "teacher_name": "廖朝光(Chau-Kuang Liau)、系主任等(Awaiting for employment)",
+    "teacher_name": "廖朝光(Chau-Kuang Liau)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "323",
@@ -5070,7 +5071,7 @@
         "room_id": "2602"
       }
     ],
-    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課】"
+    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課】不開放人工加選"
   },
   {
     "cos_id": "CH623",
@@ -5122,7 +5123,7 @@
         "room_id": "2620"
       }
     ],
-    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課】"
+    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課】不開放人工加選"
   },
   {
     "cos_id": "CH701",
@@ -5139,18 +5140,18 @@
     "times": [
       {
         "schd_time": "102",
-        "room_id": "2620"
+        "room_id": "2010"
       },
       {
         "schd_time": "103",
-        "room_id": "2620"
+        "room_id": "2010"
       },
       {
         "schd_time": "104",
-        "room_id": "2620"
+        "room_id": "2010"
       }
     ],
-    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課】"
+    "selection_message": "碩博士一般生課程，碩專班學生如需選課，需另填寫「元智大學課程跨學制申請表」。【英語授課。不開放人工加選"
   },
   {
     "cos_id": "IE520",
@@ -5747,6 +5748,33 @@
       }
     ],
     "selection_message": "無開放外系所選修"
+  },
+  {
+    "cos_id": "PM515",
+    "cos_class": "A",
+    "cos_cname": "巨量資料分析",
+    "cos_name": "Big Data Analytics",
+    "teacher_name": "陳家正(Chia-Cheng Chen)",
+    "cos_type_name": "選修",
+    "dept_no": "340",
+    "dept_name_s": "340 智電碩",
+    "degree": "1",
+    "times": [
+      {
+        "schd_time": "406",
+        "room_id": "2426"
+      },
+      {
+        "schd_time": "407",
+        "room_id": "2426"
+      },
+      {
+        "schd_time": "408",
+        "room_id": "2426"
+      }
+    ],
+    "selection_message": "與IE625A合班授課",
+    "credit": "3"
   },
   {
     "cos_id": "CM001",
@@ -6515,7 +6543,7 @@
       },
       {
         "schd_time": "410",
-        "room_id": "1113"
+        "room_id": "3110"
       }
     ],
     "selection_message": "配班行銷與人資一B；410為實習課；第三階段始開放大一以上同學選課；選課優先順序：本院學生(含雙主修)→輔系、產業學程學生→外院學生。本課程為必修配班課程,如同學因故退選,導致無法選上該門必修課,應自行承擔風險。"
@@ -6643,7 +6671,7 @@
       },
       {
         "schd_time": "410",
-        "room_id": "1211"
+        "room_id": "3110"
       }
     ],
     "selection_message": "配班會計一F；410為實習課；第三階段始開放大一以上同學選課；選課優先順序：本院學生(含雙主修)→輔系、產業學程學生→外院學生。本課程為必修配班課程,如同學因故退選,導致無法選上該門必修課,應自行承擔風險。"
@@ -7103,15 +7131,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "3302"
+        "room_id": "3304"
       },
       {
         "schd_time": "403",
-        "room_id": "3302"
+        "room_id": "3304"
       },
       {
         "schd_time": "404",
-        "room_id": "3302"
+        "room_id": "3304"
       }
     ],
     "selection_message": "英專大一必修雙號配班；服務學習課程；英語授課；第三階段始開放大二以上同學選課；選課優先順序：本院學生(含雙主修)→輔系、產業學程學生→外院學生；惟本班同學應修習該班開設之必修課程為原則。院必修配班課程，如因自行退選，個人須自負屆時選不到課的風險。配班英專班一G雙號，本課程為必修配班課程，如同學因換時段退選，導致無法選上該門必修課，應自行承擔風險。"
@@ -8498,7 +8526,7 @@
     "cos_cname": "總體經濟學",
     "cos_ename": "CM218,C,3 Macroeconomics",
     "cos_name": "Macroeconomics",
-    "teacher_name": "待聘",
+    "teacher_name": "黃語華",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "505",
@@ -8526,7 +8554,7 @@
     "cos_cname": "總體經濟學",
     "cos_ename": "CM218,D,3 Macroeconomics",
     "cos_name": "Macroeconomics",
-    "teacher_name": "待聘",
+    "teacher_name": "廖于翔",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "505",
@@ -8915,15 +8943,15 @@
     "times": [
       {
         "schd_time": "502",
-        "room_id": "3307"
+        "room_id": "60402"
       },
       {
         "schd_time": "503",
-        "room_id": "3307"
+        "room_id": "60402"
       },
       {
         "schd_time": "504",
-        "room_id": "3307"
+        "room_id": "60402"
       }
     ],
     "selection_message": "本課程需自備筆記型電腦；114學年度金融科技學程必選；113學年度金融科技學程選修；112學年度(含)以前金融科技學程必選；數位應用課程；選課優先順序：依年級順序選課，依序為主修學程學生(含雙主修)→輔修學程之學生→輔系、產業學程學生→本院其他學生→外院"
@@ -9055,15 +9083,15 @@
     "times": [
       {
         "schd_time": "506",
-        "room_id": "3307"
+        "room_id": "60402"
       },
       {
         "schd_time": "507",
-        "room_id": "3307"
+        "room_id": "60402"
       },
       {
         "schd_time": "508",
-        "room_id": "3307"
+        "room_id": "60402"
       }
     ],
     "selection_message": "本課程需自備筆記型電腦；111學年度後金融科技學程選修；選課優先順序：依年級順序選課，依序為主修學程學生(含雙主修)→輔修學程之學生→輔系、產業學程學生→本院其他學生→外院"
@@ -9466,7 +9494,7 @@
     "cos_cname": "金融市場與機構",
     "cos_ename": "CM324,C,3 Financial Market and_Institution",
     "cos_name": "Financial Market and_Institution",
-    "teacher_name": "張志翔",
+    "teacher_name": "張志翔(CHIH HSIANG CHANG)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "505",
@@ -9662,7 +9690,7 @@
     "cos_cname": "衍生性金融商品",
     "cos_ename": "CM327,D1,3 Derivative Securities",
     "cos_name": "Derivative Securities",
-    "teacher_name": "古裕彥(YU-YEN,KU)",
+    "teacher_name": "許正昇",
     "credit": 3,
     "cos_type_name": "必選修",
     "dept_no": "505",
@@ -10114,15 +10142,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "3304"
+        "room_id": "3302"
       },
       {
         "schd_time": "403",
-        "room_id": "3304"
+        "room_id": "3302"
       },
       {
         "schd_time": "404",
-        "room_id": "3304"
+        "room_id": "3302"
       }
     ],
     "selection_message": "行銷學程選修；英語授課；擋修行銷管理50分；選課優先順序：依年級順序選課，依序為主修學程學生(含雙主修)→輔修學程之學生→輔系、產業學程學生→本院其他學生→外院"
@@ -10656,15 +10684,15 @@
     "times": [
       {
         "schd_time": "307",
-        "room_id": "2011"
+        "room_id": "60210"
       },
       {
         "schd_time": "308",
-        "room_id": "2011"
+        "room_id": "60210"
       },
       {
         "schd_time": "309",
-        "room_id": "2011"
+        "room_id": "60210"
       }
     ],
     "selection_message": "MBA國際企業主修領域選修課(中文授課)MBA國際企業主修領域選修課(中文授課)MBA國際企業主修領域選修課(中文授課)Elective courses in International Business (taught in Chinese) for MBA programs"
@@ -10964,15 +10992,15 @@
     "times": [
       {
         "schd_time": "302",
-        "room_id": "2011"
+        "room_id": "60309"
       },
       {
         "schd_time": "303",
-        "room_id": "2011"
+        "room_id": "60309"
       },
       {
         "schd_time": "304",
-        "room_id": "2011"
+        "room_id": "60309"
       }
     ],
     "selection_message": "MBA行銷主修領域選修課(中文授課)MBA行銷主修領域選修課(中文授課)MBA 行銷主修領域選修課(中文授課)Elective courses in Marketing (taught in Chinese) for MBA programs"
@@ -11268,15 +11296,15 @@
     "times": [
       {
         "schd_time": "106",
-        "room_id": "60203"
+        "room_id": "60208"
       },
       {
         "schd_time": "107",
-        "room_id": "60203"
+        "room_id": "60208"
       },
       {
         "schd_time": "108",
-        "room_id": "60203"
+        "room_id": "60208"
       }
     ]
   },
@@ -11349,15 +11377,15 @@
     "times": [
       {
         "schd_time": "106",
-        "room_id": "5733"
+        "room_id": "3701"
       },
       {
         "schd_time": "107",
-        "room_id": "5733"
+        "room_id": "3701"
       },
       {
         "schd_time": "108",
-        "room_id": "5733"
+        "room_id": "3701"
       }
     ]
   },
@@ -11496,7 +11524,7 @@
     "cos_cname": "LLM與提示工程",
     "cos_ename": "CM771,S6,3 LLM and_Prompt Engineering",
     "cos_name": "LLM and_Prompt Engineering",
-    "teacher_name": "曾俊貴",
+    "teacher_name": "曾俊貴(JUN-KUEI,ZENG)",
     "credit": 3,
     "cos_type_name": "必選修",
     "dept_no": "531",
@@ -11807,7 +11835,7 @@
         "room_id": "60304"
       }
     ],
-    "selection_message": "1.EMBA-選修。2.周三晚間上課。"
+    "selection_message": "停開。停開。停開。"
   },
   {
     "cos_id": "GM765",
@@ -11932,15 +11960,15 @@
     "times": [
       {
         "schd_time": "211",
-        "room_id": "60211"
+        "room_id": "60208"
       },
       {
         "schd_time": "212",
-        "room_id": "60211"
+        "room_id": "60208"
       },
       {
         "schd_time": "213",
-        "room_id": "60211"
+        "room_id": "60208"
       }
     ],
     "selection_message": "1.EMBA-選修。2.周二晚間上課。"
@@ -12538,7 +12566,7 @@
         "room_id": "5708"
       }
     ],
-    "selection_message": "數位跨語模組數位跨語模組"
+    "selection_message": "數位跨語模組，日語檢定至少N4數位跨語模組"
   },
   {
     "cos_id": "FL165",
@@ -13669,15 +13697,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "2101"
+        "room_id": "2103"
       },
       {
         "schd_time": "403",
-        "room_id": "2101"
+        "room_id": "2103"
       },
       {
         "schd_time": "404",
-        "room_id": "2101"
+        "room_id": "2103"
       }
     ],
     "selection_message": "此課程將於第三階段開放外系學生選課，惟若課程人數已滿，則無法再進行加選。"
@@ -14089,11 +14117,11 @@
     "times": [
       {
         "schd_time": "109",
-        "room_id": "2112"
+        "room_id": "5103"
       },
       {
         "schd_time": "110",
-        "room_id": "2112"
+        "room_id": "5103"
       }
     ],
     "selection_message": "此課程將於第三階段開放外系學生選課，惟若課程人數已滿，則無法再進行加選。"
@@ -14211,15 +14239,15 @@
     "times": [
       {
         "schd_time": "406",
-        "room_id": "2011"
+        "room_id": "3424"
       },
       {
         "schd_time": "407",
-        "room_id": "2011"
+        "room_id": "3424"
       },
       {
         "schd_time": "408",
-        "room_id": "2011"
+        "room_id": "3424"
       }
     ],
     "selection_message": "選課順序1.本系學生2.外系學生"
@@ -14239,15 +14267,15 @@
     "times": [
       {
         "schd_time": "406",
-        "room_id": "2010"
+        "room_id": "3426"
       },
       {
         "schd_time": "407",
-        "room_id": "2010"
+        "room_id": "3426"
       },
       {
         "schd_time": "408",
-        "room_id": "2010"
+        "room_id": "3426"
       }
     ],
     "selection_message": "選課順序1.本系學生2.外系學生"
@@ -14401,7 +14429,7 @@
     "cos_type_name": "選修",
     "dept_no": "603",
     "dept_name_s": "603 藝設系",
-    "degree": "1",
+    "degree": "2",
     "times": [
       {
         "schd_time": "308",
@@ -14614,7 +14642,7 @@
     "cos_cname": "藝術與人文講座",
     "cos_ename": "AD282,A,2 Art and_Humanity",
     "cos_name": "Art and_Humanity",
-    "teacher_name": "羅嘉惠(Chia-Hua,Lo)、林楚卿(CHOR-KHENG LIM)",
+    "teacher_name": "黃琬雯(WAN-WEN HUANG)",
     "credit": 2,
     "cos_type_name": "選修",
     "dept_no": "603",
@@ -14810,15 +14838,15 @@
     "times": [
       {
         "schd_time": "106",
-        "room_id": "3101"
+        "room_id": "3112"
       },
       {
         "schd_time": "107",
-        "room_id": "3101"
+        "room_id": "3112"
       },
       {
         "schd_time": "108",
-        "room_id": "3101"
+        "room_id": "3112"
       }
     ],
     "selection_message": "課程與人社英專班IH325A共同授課"
@@ -14929,7 +14957,7 @@
     "cos_cname": "藝術與設計創作（三）",
     "cos_ename": "AD411,B,3 Art & Design Studio(III)",
     "cos_name": "Art & Design Studio(III)",
-    "teacher_name": "王弘志、邱杰森(Chiu,Chieh-Sen)、郭嘉羚、陳依純(CHEN,I-CHUN)",
+    "teacher_name": "王弘志、邱杰森(Chiu,Chieh-Sen)、郭嘉羚、陳依純(CHEN,I-CHUN)、龔詩文(Shih-Wen Kung)",
     "credit": 3,
     "cos_type_name": "系必修",
     "dept_no": "603",
@@ -15732,11 +15760,11 @@
     "times": [
       {
         "schd_time": "406",
-        "room_id": "3214"
+        "room_id": "3107"
       },
       {
         "schd_time": "407",
-        "room_id": "3214"
+        "room_id": "3107"
       }
     ],
     "selection_message": "必修課請勿隨意退課。"
@@ -16063,7 +16091,7 @@
     "cos_cname": "藝術與人文講座",
     "cos_ename": "IH253,A,2 Art & Humanity",
     "cos_name": "Art & Humanity",
-    "teacher_name": "羅嘉惠(Chia-Hua,Lo)、林楚卿(CHOR-KHENG LIM)",
+    "teacher_name": "黃琬雯(WAN-WEN HUANG)",
     "credit": 2,
     "cos_type_name": "選修",
     "dept_no": "608",
@@ -16224,15 +16252,15 @@
     "times": [
       {
         "schd_time": "106",
-        "room_id": "3101"
+        "room_id": "3112"
       },
       {
         "schd_time": "107",
-        "room_id": "3101"
+        "room_id": "3112"
       },
       {
         "schd_time": "108",
-        "room_id": "3101"
+        "room_id": "3112"
       }
     ],
     "selection_message": "藝術設計與文化創作領域，與藝設系AD353A共同授課。"
@@ -16845,7 +16873,7 @@
     "cos_cname": "博物館發展與當代議題",
     "cos_ename": "AM654,A,3 Museum development and_current issues",
     "cos_name": "Museum development and_current issues",
-    "teacher_name": "曾肅良、龔詩文(Shih-Wen Kung)",
+    "teacher_name": "曾肅良",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "623",
@@ -16881,15 +16909,15 @@
     "times": [
       {
         "schd_time": "406",
-        "room_id": "5733"
+        "room_id": "3210"
       },
       {
         "schd_time": "407",
-        "room_id": "5733"
+        "room_id": "3210"
       },
       {
         "schd_time": "408",
-        "room_id": "5733"
+        "room_id": "3210"
       }
     ],
     "selection_message": "開放大三以上本系/外系及碩士班本所/外所學生選修。"
@@ -19738,15 +19766,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "1109"
+        "room_id": "1622"
       },
       {
         "schd_time": "403",
-        "room_id": "1109"
+        "room_id": "1622"
       },
       {
         "schd_time": "404",
-        "room_id": "1109"
+        "room_id": "1622"
       }
     ],
     "selection_message": "檢查人數下限低於人數下限不可退選"
@@ -19832,13 +19860,13 @@
     "cos_class": "C",
     "cos_cname": "網路安全實務與社會課程",
     "cos_ename": "IM358,C,3 Public Interest Cybersecurity Practices and_Society",
-    "cos_name": "Public Interest Cybersecurity Practices and_Society",
+    "cos_name": "Public Interest Cybersecurity Practices and Society",
     "teacher_name": "黃正達",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "701",
     "dept_name_s": "701 資管系",
-    "degree": "1",
+    "degree": "3",
     "times": [
       {
         "schd_time": "502",
@@ -19982,15 +20010,15 @@
     "times": [
       {
         "schd_time": "102",
-        "room_id": "1618"
+        "room_id": "1503"
       },
       {
         "schd_time": "103",
-        "room_id": "1618"
+        "room_id": "1503"
       },
       {
         "schd_time": "104",
-        "room_id": "1618"
+        "room_id": "1503"
       }
     ],
     "selection_message": "檢查人數下限低於人數下限不可退選"
@@ -21242,7 +21270,7 @@
         "room_id": "3103"
       }
     ],
-    "selection_message": "第三階段始開放加選,英語授課"
+    "selection_message": "英語授課,修課學生需自備筆電第三階段始開放加選,英語授課,修課學生需自備筆電"
   },
   {
     "cos_id": "IC420",
@@ -21858,15 +21886,15 @@
     "times": [
       {
         "schd_time": "402",
-        "room_id": "60104"
+        "room_id": "1115"
       },
       {
         "schd_time": "403",
-        "room_id": "60104"
+        "room_id": "1115"
       },
       {
         "schd_time": "404",
-        "room_id": "60104"
+        "room_id": "1115"
       }
     ],
     "selection_message": "(1) 英語授課"
@@ -22536,7 +22564,7 @@
         "room_id": "1503"
       }
     ],
-    "selection_message": "英語授課，碩博士一般生課程，碩專班學生如需選課，需於選課期間，另填寫「元智大學課程跨學制申請表」(可於教務處網頁下載)繳交至系辦申請，檢查人數下限，「雲端運算與AI應用」探索跨域微學程選修課程之一低於人數下限不可退選"
+    "selection_message": "本課程第三階段因人數不足將停開，英語授課，碩博士一般生課程，碩專班學生如需選課，需於選課期間，另填寫「元智大學課程跨學制申請表」(可於教務處網頁下載)繳交至系辦申請，檢查人數下限，「雲端運算與AI應用」探索跨域微學程選修課程之一低於人數下限不可退選"
   },
   {
     "cos_id": "IM607",
@@ -22549,7 +22577,7 @@
     "cos_type_name": "系必修",
     "dept_no": "721",
     "dept_name_s": "721 資管碩",
-    "degree": "1",
+    "degree": "2",
     "times": [
       {
         "schd_time": "時間未定",
@@ -22914,7 +22942,8 @@
         "schd_time": "404",
         "room_id": "5415"
       }
-    ]
+    ],
+    "selection_message": "英語授課/Taught in English"
   },
   {
     "cos_id": "CS514",
@@ -22987,15 +23016,15 @@
     "times": [
       {
         "schd_time": "602",
-        "room_id": "1201A"
+        "room_id": "1313"
       },
       {
         "schd_time": "603",
-        "room_id": "1201A"
+        "room_id": "1313"
       },
       {
         "schd_time": "604",
-        "room_id": "1201A"
+        "room_id": "1313"
       }
     ],
     "selection_message": "碩士在職專班課程。碩博士一般生如需選課，須另填寫「元智大學課程跨學制申請表」(教務處網頁/表單下載)，於第三階段選課結束前提出申請。"
@@ -24155,7 +24184,7 @@
         "room_id": "70103"
       }
     ],
-    "selection_message": "系必修，選課系統無法退選，請聯繫電通英專班辦R70511人工退選。全英授課；與電機甲組EEA121A合班上課；電通英專1A單號配班；不開放外系選課。"
+    "selection_message": "全英授課；與電機甲組EEA121A合班上課；電通英專1A單號配班；不開放外系選課。"
   },
   {
     "cos_id": "EI103",
@@ -24187,7 +24216,7 @@
         "room_id": "70206"
       }
     ],
-    "selection_message": "系必修，選課系統無法退選，請聯繫電通英專班辦R70511人工退選。全英授課；與電機甲組EEA121B合班上課；電通英專1A雙號配班；不開放外系選課。"
+    "selection_message": "全英授課；與電機甲組EEA121B合班上課；電通英專1A雙號配班；不開放外系選課。"
   },
   {
     "cos_id": "EI105",
@@ -24752,7 +24781,7 @@
       },
       {
         "schd_time": "210",
-        "room_id": "70110"
+        "room_id": "70308"
       }
     ],
     "selection_message": "【控制組】與電機甲組EEA323A合班上課；不開放外系選課。"
@@ -24884,15 +24913,15 @@
     "times": [
       {
         "schd_time": "102",
-        "room_id": "70304"
+        "room_id": "70206"
       },
       {
         "schd_time": "103",
-        "room_id": "70304"
+        "room_id": "70206"
       },
       {
         "schd_time": "104",
-        "room_id": "70304"
+        "room_id": "70206"
       }
     ],
     "selection_message": "全英授課【電子組】全英授課，與電機甲組EEA244A合班上課；不開放外系選課。"
@@ -25360,11 +25389,11 @@
     "times": [
       {
         "schd_time": "103",
-        "room_id": "70206"
+        "room_id": "70203"
       },
       {
         "schd_time": "104",
-        "room_id": "70206"
+        "room_id": "70203"
       },
       {
         "schd_time": "203",
@@ -25828,15 +25857,15 @@
     "times": [
       {
         "schd_time": "102",
-        "room_id": "70304"
+        "room_id": "70206"
       },
       {
         "schd_time": "103",
-        "room_id": "70304"
+        "room_id": "70206"
       },
       {
         "schd_time": "104",
-        "room_id": "70304"
+        "room_id": "70206"
       }
     ],
     "selection_message": "英語授課。為必選修課程。1.3A配班。2.第三階段結束前2天開放外系選課。3.與英專EI316A合班上課。"
@@ -25920,7 +25949,7 @@
       },
       {
         "schd_time": "210",
-        "room_id": "70110"
+        "room_id": "70308"
       }
     ],
     "selection_message": "1.第一階段選課若超過選課人數，以開課年級學生優先選課。2.第三階段結束前2天開放外系選課。3.與英專EI307A合班上課。"
@@ -27478,7 +27507,7 @@
     "cos_cname": "高科技產業介紹",
     "cos_ename": "EEB418,A,3 Introduction to High-Tech Industry",
     "cos_name": "Introduction to High-Tech Industry",
-    "teacher_name": "待聘",
+    "teacher_name": "林沂珊",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "312",
@@ -28701,7 +28730,8 @@
         "room_id": "70734"
       }
     ],
-    "credit": "3"
+    "credit": "3",
+    "selection_message": "1.碩士在職專班生加選，請填寫「元智大學課程跨學制申請表」申請。2.外系生加選請於第三階段至70512辦公室申請。"
   },
   {
     "cos_id": "EEA658",
@@ -28722,7 +28752,7 @@
       },
       {
         "schd_time": "503",
-        "room_id": "70734"
+        "room_id": "70406"
       },
       {
         "schd_time": "504",
@@ -29612,15 +29642,15 @@
     "times": [
       {
         "schd_time": "102",
-        "room_id": "70203"
+        "room_id": "3216"
       },
       {
         "schd_time": "103",
-        "room_id": "70203"
+        "room_id": "3216"
       },
       {
         "schd_time": "104",
-        "room_id": "70203"
+        "room_id": "3216"
       }
     ],
     "selection_message": "大三加修請填寫「選課問題處理申請表」送授課老師簽名。EMI課程。英語授課。碩博士一般生課程。本組大四以上及研究所同學可選修。為大學部「半導體暨綠能學程之核心必修課程。大三加修請填寫「選課問題處理申請表」送授課老師簽名。大學部同學須具備半導體物理知識且修過課程，方可修習本課程。"
@@ -29759,7 +29789,7 @@
         "room_id": "2010"
       }
     ],
-    "selection_message": "本課程採英語授課，開放大學部4年級以上學生選修。"
+    "selection_message": "本課程即將停開，請學生們自行退選。"
   },
   {
     "cos_id": "BI538",
@@ -29870,7 +29900,7 @@
     "cos_cname": "營養學",
     "cos_ename": "SN002,A,2 Nutrition",
     "cos_name": "Nutrition",
-    "teacher_name": "待聘",
+    "teacher_name": "黃蘭茜(LAN-CHIEN,HUANG)",
     "credit": 2,
     "cos_type_name": "必選修",
     "dept_no": "A11",
@@ -29959,7 +29989,8 @@
         "schd_time": "309",
         "room_id": "2102"
       }
-    ]
+    ],
+    "selection_message": "認證本系數位應用、AI數位應用相關課程"
   },
   {
     "cos_id": "SN101",
@@ -30170,7 +30201,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "亞東醫院8G病房(115.10.14-115.11.13)，每周3-5。"
   },
   {
     "cos_id": "SN302",
@@ -30189,7 +30221,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "亞東醫院7D病房(115.11318-115.12.18)每周3-5。"
   },
   {
     "cos_id": "SN302",
@@ -30208,7 +30241,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "亞東醫院10G病房(115.10.14-115.11.13)，每周3-5。"
   },
   {
     "cos_id": "SN302",
@@ -30216,7 +30250,7 @@
     "cos_cname": "成人護理學實習（一）",
     "cos_ename": "SN302,D,3 Adult Health Nursing Practice (I)",
     "cos_name": "Adult Health Nursing Practice (I)",
-    "teacher_name": "待聘",
+    "teacher_name": "曹念萱",
     "credit": 3,
     "cos_type_name": "系必修",
     "dept_no": "A11",
@@ -30227,7 +30261,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "北醫腎臟內科，115.10.14-115.11.13，每周3-5。"
   },
   {
     "cos_id": "SN302",
@@ -30235,7 +30270,7 @@
     "cos_cname": "成人護理學實習（一）",
     "cos_ename": "SN302,E,3 Adult Health Nursing Practice (I)",
     "cos_name": "Adult Health Nursing Practice (I)",
-    "teacher_name": "待聘",
+    "teacher_name": "曲天尚",
     "credit": 3,
     "cos_type_name": "系必修",
     "dept_no": "A11",
@@ -30246,7 +30281,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "北醫腎臟內科，115.11.18-115.12.18，每周3-5。"
   },
   {
     "cos_id": "SN302",
@@ -30265,7 +30301,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "亞東醫院10G病房，115.11.18-115.12.18，每周4-6。"
   },
   {
     "cos_id": "SN303",
@@ -30312,7 +30349,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "亞東，115.10.14-115.11.13，每周3-5。"
   },
   {
     "cos_id": "SN304",
@@ -30331,7 +30369,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "台大，115.11.18-115.12.18，每周3-5。"
   },
   {
     "cos_id": "SN304",
@@ -30350,7 +30389,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "竹馬兒醫，115.10.14-115.11.13，每周3-5。"
   },
   {
     "cos_id": "SN304",
@@ -30369,7 +30409,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "竹馬兒醫，115.11.18-115.12.18，每周3-5。"
   },
   {
     "cos_id": "SN304",
@@ -30377,7 +30418,7 @@
     "cos_cname": "產科護理學實習",
     "cos_ename": "SN304,E,3 Maternity Nursing Practice",
     "cos_name": "Maternity Nursing Practice",
-    "teacher_name": "待聘",
+    "teacher_name": "曾湘涵",
     "credit": 3,
     "cos_type_name": "系必修",
     "dept_no": "A11",
@@ -30388,7 +30429,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "台大，115.10.14-115.11.13，每周3-5。"
   },
   {
     "cos_id": "SN304",
@@ -30396,7 +30438,7 @@
     "cos_cname": "產科護理學實習",
     "cos_ename": "SN304,F,3 Maternity Nursing Practice",
     "cos_name": "Maternity Nursing Practice",
-    "teacher_name": "待聘",
+    "teacher_name": "曾湘涵",
     "credit": 3,
     "cos_type_name": "系必修",
     "dept_no": "A11",
@@ -30407,7 +30449,8 @@
         "schd_time": "時間未定",
         "room_id": "地點未定"
       }
-    ]
+    ],
+    "selection_message": "台大，115.11.18-115.12.18，每周3-5。"
   },
   {
     "cos_id": "MR501",
@@ -30555,7 +30598,7 @@
     "cos_cname": "基礎醫學專論",
     "cos_ename": "MR511,A,3 Introduction to Basic Medical Sciences",
     "cos_name": "Introduction to Basic Medical Sciences",
-    "teacher_name": "羅武嘉(LO,WU-CHIA)、林恆甫(Heng-Fu Lin)、曹祐慈(TSAO,YU-TZU)",
+    "teacher_name": "羅武嘉(LO,WU-CHIA)、林恆甫(Heng-Fu Lin)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "A21",
@@ -30676,11 +30719,11 @@
     "times": [
       {
         "schd_time": "403",
-        "room_id": "1115"
+        "room_id": "60104"
       },
       {
         "schd_time": "404",
-        "room_id": "1115"
+        "room_id": "60104"
       }
     ],
     "selection_message": "大一配班--管理學院會計班F,第二階段始開放大二以上同學選課，重修生請於電腦選課階段完成選課。【檢查下限】"
@@ -31012,11 +31055,11 @@
     "times": [
       {
         "schd_time": "503",
-        "room_id": "3208"
+        "room_id": "5103"
       },
       {
         "schd_time": "504",
-        "room_id": "3208"
+        "room_id": "5103"
       }
     ],
     "selection_message": "大一配班--資傳B,第二階段始開放大二以上同學選課，重修生請於電腦選課階段完成選課。【檢查下限】"
@@ -31228,11 +31271,11 @@
     "times": [
       {
         "schd_time": "401",
-        "room_id": "1115"
+        "room_id": "60104"
       },
       {
         "schd_time": "402",
-        "room_id": "1115"
+        "room_id": "60104"
       }
     ],
     "selection_message": "大一配班--社政系,第二階段始開放大二以上同學選課，重修生請於電腦選課階段完成選課。【檢查下限】"
@@ -32603,7 +32646,7 @@
         "room_id": "3105"
       }
     ],
-    "selection_message": "社會科學，大一配班-社政系通識必選"
+    "selection_message": "社會科學社會科學社會科學"
   },
   {
     "cos_id": "GS372",
@@ -32747,7 +32790,7 @@
         "room_id": "2008"
       }
     ],
-    "selection_message": "社會科學社會科學社會科學，(化材系3-6年級選課)"
+    "selection_message": "社會科學社會科學社會科學"
   },
   {
     "cos_id": "GS418",
@@ -32771,7 +32814,7 @@
         "room_id": "70112"
       }
     ],
-    "selection_message": "社會科學社會科學社會科學，大一配班---應外系。"
+    "selection_message": "社會科學社會科學社會科學"
   },
   {
     "cos_id": "GS418",
@@ -32795,7 +32838,7 @@
         "room_id": "3310"
       }
     ],
-    "selection_message": "社會科學,英語授課。社會科學,英語授課。Social science; Taught in English。英語授課。For IBSC in first stage"
+    "selection_message": "社會科學,英語授課。社會科學,英語授課。Social science; Taught in English。英語授課。"
   },
   {
     "cos_id": "GS425",
@@ -33220,14 +33263,14 @@
     "times": [
       {
         "schd_time": "503",
-        "room_id": "5103"
+        "room_id": "3208"
       },
       {
         "schd_time": "504",
-        "room_id": "5103"
+        "room_id": "3208"
       }
     ],
-    "selection_message": "通識跨域課程(第一階段開放大四以上學生優先加選)"
+    "selection_message": "通識跨域課程(目前第三階段開放名額大四以上學生優先加選)"
   },
   {
     "cos_id": "ID008",
@@ -34771,7 +34814,7 @@
     "cos_cname": "體育",
     "cos_ename": "PL101,F2,0 Physical Education",
     "cos_name": "Physical Education",
-    "teacher_name": "待聘",
+    "teacher_name": "黃聰育",
     "credit": 0,
     "cos_type_name": "共同必修",
     "dept_no": "904",
@@ -35059,7 +35102,7 @@
     "cos_cname": "體育",
     "cos_ename": "PL101,I,0 Physical Education",
     "cos_name": "Physical Education",
-    "teacher_name": "待聘",
+    "teacher_name": "黃聰育",
     "credit": 0,
     "cos_type_name": "共同必修",
     "dept_no": "904",
@@ -37886,11 +37929,11 @@
     "times": [
       {
         "schd_time": "406",
-        "room_id": "3107"
+        "room_id": "3214"
       },
       {
         "schd_time": "407",
-        "room_id": "3107"
+        "room_id": "3214"
       }
     ],
     "selection_message": "大二主題式英語課程;僅供管院、醫護學院學生選課"
@@ -37934,11 +37977,11 @@
     "times": [
       {
         "schd_time": "408",
-        "room_id": "3107"
+        "room_id": "3214"
       },
       {
         "schd_time": "409",
-        "room_id": "3107"
+        "room_id": "3214"
       }
     ],
     "selection_message": "大二主題式英語課程;僅供管院、醫護學院學生選課"
@@ -38894,11 +38937,11 @@
     "times": [
       {
         "schd_time": "101",
-        "room_id": "1213"
+        "room_id": "2425"
       },
       {
         "schd_time": "102",
-        "room_id": "1213"
+        "room_id": "2425"
       }
     ],
     "selection_message": "僅供外籍生選課；先修課程為華語(一)、(二)"
@@ -38942,11 +38985,11 @@
     "times": [
       {
         "schd_time": "103",
-        "room_id": "1213"
+        "room_id": "2425"
       },
       {
         "schd_time": "104",
-        "room_id": "1213"
+        "room_id": "2425"
       }
     ],
     "selection_message": "僅供外籍生選課；先修課程為華語(一)、(二)"
@@ -39466,11 +39509,11 @@
     "times": [
       {
         "schd_time": "101",
-        "room_id": "3209"
+        "room_id": "1213"
       },
       {
         "schd_time": "102",
-        "room_id": "3209"
+        "room_id": "1213"
       }
     ],
     "selection_message": "管院英專大一英語配班課程,不開放選課,欲加選課程請洽語文中心。"
@@ -39658,11 +39701,11 @@
     "times": [
       {
         "schd_time": "103",
-        "room_id": "3209"
+        "room_id": "1213"
       },
       {
         "schd_time": "104",
-        "room_id": "3209"
+        "room_id": "1213"
       }
     ],
     "selection_message": "大一英語配班課程,不開放選課,欲加選課程請洽語文中心。"
@@ -40378,11 +40421,11 @@
     "times": [
       {
         "schd_time": "101",
-        "room_id": "3216"
+        "room_id": "3209"
       },
       {
         "schd_time": "102",
-        "room_id": "3216"
+        "room_id": "3209"
       }
     ],
     "selection_message": "大一英語配班課程,不開放選課,欲加選課程請洽語文中心。"
@@ -40642,11 +40685,11 @@
     "times": [
       {
         "schd_time": "103",
-        "room_id": "3216"
+        "room_id": "3209"
       },
       {
         "schd_time": "104",
-        "room_id": "3216"
+        "room_id": "3209"
       }
     ],
     "selection_message": "大一英語配班課程,不開放選課,欲加選課程請洽語文中心。"
@@ -40917,7 +40960,7 @@
         "room_id": "3211"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】學士班課程，陽明交大-?宏斌教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週一 9:00-12:00。實體期中評量時間：11/2 9:00-12:00、實體期末評量時間：12/21 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】學士班課程，陽明交大-?宏斌教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週一 9:00-12:00。實體期中評量時間：11/2 9:00-12:00、實體期末評量時間：12/21 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。"
   },
   {
     "cos_id": "AI004",
@@ -40925,7 +40968,7 @@
     "cos_cname": "人工智慧導論",
     "cos_ename": "AI004,A,3 Introduction to Artificial Intelligence",
     "cos_name": "Introduction to Artificial Intelligence",
-    "teacher_name": "張育珉(YU-MIN, ZHANG)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "張育珉(YU-MIN, ZHANG)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -40945,7 +40988,7 @@
         "room_id": "70301"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】大學部課程，國立成功大學-朱威達教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 13:10-16:00。實體同步評量時間：12/10 13:10-16:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生選課建議：課堂作業包括程式作業，修課學生需具備程式撰寫能力以及演算法的基本知識。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】大學部課程，國立成功大學-朱威達教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 13:10-16:00。實體同步評量時間：12/10 13:10-16:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生選課建議：課堂作業包括程式作業，修課學生需具備程式撰寫能力以及演算法的基本知識。"
   },
   {
     "cos_id": "AI007",
@@ -40973,7 +41016,7 @@
         "room_id": "3312"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)This is an English-medium course. English must be used at all times in class, including for discussions, exams, and all other course-related work. We will use NTU COOL to share course materials and announcements. Students are expected to check both NTU COOL and their school email daily to stay informed and up to date. All communication devices should be turned off or silenced during class."
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)This is an English-medium course. English must be used at all times in class, including for discussions, exams, and all other course-related work. We will use NTU COOL to share course materials and announcements. Students are expected to check both NTU COOL and their school email daily to stay informed and up to date. All communication devices should be turned off or silenced during class."
   },
   {
     "cos_id": "AI502",
@@ -41001,7 +41044,7 @@
         "room_id": "1111"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】大學部課程，國立政治大學-蔡炎龍教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週二 16:00-19:00。2026/12/22 在 Gather.town 線上研討會型式的期末專題成果分享"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】碩士班課程，國立政治大學-蔡炎龍教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週二 16:00-19:00。2026/12/22 在 Gather.town 線上研討會型式的期末專題成果分享"
   },
   {
     "cos_id": "AI505",
@@ -41009,7 +41052,7 @@
     "cos_cname": "資料探勘與應用",
     "cos_ename": "AI505,A,3 Data Mining : Concepts, Techniques, and_Applications",
     "cos_name": "Data Mining : Concepts, Techniques, and_Applications",
-    "teacher_name": "簡廷因(Ting-Ying Chien)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "簡廷因(Ting-Ying Chien)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -41029,7 +41072,7 @@
         "room_id": "1313"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，英語授課，陽明交大-?宏斌教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週一 9:00-12:00。實體期中評量時間：11/2 9:00-12:00、實體期末評量時間：12/21 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，英語授課，陽明交大-?宏斌教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週一 9:00-12:00。實體期中評量時間：11/2 9:00-12:00、實體期末評量時間：12/21 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。"
   },
   {
     "cos_id": "AI506",
@@ -41037,7 +41080,7 @@
     "cos_cname": "金融科技導論",
     "cos_ename": "AI506,A,3 Introduction to FinTech",
     "cos_name": "Introduction to FinTech",
-    "teacher_name": "王川(Chuan Wang)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "王川(Chuan Wang)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -41057,7 +41100,7 @@
         "room_id": "70111"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，國立台灣大學-張智星教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週三 9:10-12:10。實體同步評量時間：12/23 9:10-12:10（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生選課建議：先修課程要求● Percentages○ Calculus ■ Basic differentiation, differentiation to find optimum ○ Linear algebra ■ Matrix operations, determinant, eigenvalue/eigenvector ○ Probability ■ Discrete/continuous random variables ○ Machine learning ■ Basic idea of training/test for model construction, preferably with hands-on experience"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，國立台灣大學-張智星教授上課。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週三 9:10-12:10。實體同步評量時間：12/23 9:10-12:10（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生選課建議：先修課程要求● Percentages○ Calculus ■ Basic differentiation, differentiation to find optimum ○ Linear algebra ■ Matrix operations, determinant, eigenvalue/eigenvector ○ Probability ■ Discrete/continuous random variables ○ Machine learning ■ Basic idea of training/test for model construction, preferably with hands-on experience"
   },
   {
     "cos_id": "AI507",
@@ -41065,7 +41108,7 @@
     "cos_cname": "智慧人機互動",
     "cos_ename": "AI507,A,3 Human-AI Interaction",
     "cos_name": "Human-AI Interaction",
-    "teacher_name": "孫天龍(Tien-Lung Sun)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "孫天龍(Tien-Lung Sun)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -41085,7 +41128,7 @@
         "room_id": "3312"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，國立台北科技大學-韓秉軒教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 13:10-16:00。\"與聯盟學校於12/26(六)共同展示及交流（此外，為讓各校老師們與同學們有更多交流，也歡迎各種形式自由參加 12/26(六) 主導課程所舉辦之期末展，例如：推薦期末作品參展、讓同學作品賞析或觀展心得。本主導課程將在期中收集各校協同老師的想法後，會進一步規劃此交流活動的細節。）學生選課建議：本課程建議學生先修習「生成式人工智慧導論」課程,或其他與人工智慧、自然語言處理相關之課程,具備基礎的 AI 概念與應用經驗。此外,應具備基本的多媒體程式設計能力,並熟悉 Unity Editor 的操作與 Unity SDK 的基礎開發技能。若尚未接觸過 Unity,建議可先參考以下入門資源進行預習:- Unity 官方教學平台:https://learn.unity.com/ - OPENEDU 線上課程《互動程式設計 I》:https://www.openedu.tw/course?id=1328"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，國立台北科技大學-韓秉軒教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 13:10-16:00。\"與聯盟學校於12/26(六)共同展示及交流（此外，為讓各校老師們與同學們有更多交流，也歡迎各種形式自由參加 12/26(六) 主導課程所舉辦之期末展，例如：推薦期末作品參展、讓同學作品賞析或觀展心得。本主導課程將在期中收集各校協同老師的想法後，會進一步規劃此交流活動的細節。）學生選課建議：本課程建議學生先修習「生成式人工智慧導論」課程,或其他與人工智慧、自然語言處理相關之課程,具備基礎的 AI 概念與應用經驗。此外,應具備基本的多媒體程式設計能力,並熟悉 Unity Editor 的操作與 Unity SDK 的基礎開發技能。若尚未接觸過 Unity,建議可先參考以下入門資源進行預習:- Unity 官方教學平台:https://learn.unity.com/ - OPENEDU 線上課程《互動程式設計 I》:https://www.openedu.tw/course?id=1328"
   },
   {
     "cos_id": "AI508",
@@ -41093,7 +41136,7 @@
     "cos_cname": "自然語言處理",
     "cos_ename": "AI508,A,3 Natural Language Processing",
     "cos_name": "Natural Language Processing",
-    "teacher_name": "郭文嘉(Wen-Jia Kuo)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "郭文嘉(Wen-Jia Kuo)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -41113,7 +41156,7 @@
         "room_id": "1202"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，國立清華大學-高宏宇教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 9:00-12:00。實體期末評量時間：12/10 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生修課建議：建議學生須先具Python程式語言的先備知識。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，國立清華大學-高宏宇教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週四 9:00-12:00。實體期末評量時間：12/10 9:00-12:00（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生修課建議：建議學生須先具Python程式語言的先備知識。"
   },
   {
     "cos_id": "AI513",
@@ -41121,7 +41164,7 @@
     "cos_cname": "機器學習",
     "cos_ename": "AI513,A,3 Machine Learning",
     "cos_name": "Machine Learning",
-    "teacher_name": "孫一明(Yi-Ming Sun)、TAICA教師(Awaiting for employment)、TAICA教師(TAICA Instructor)",
+    "teacher_name": "孫一明(Yi-Ming Sun)",
     "credit": 3,
     "cos_type_name": "選修",
     "dept_no": "910",
@@ -41141,7 +41184,7 @@
         "room_id": "3212"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，國立臺灣大學-林軒田教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週三 9:10-12:10。實體期末評量時間：12/9 9:10-12:10（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生修課建議：建議學生須具Computer Programming, Calculus, Probability, Linear Algebra的先備知識。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，國立臺灣大學-林軒田教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週三 9:10-12:10。實體期末評量時間：12/9 9:10-12:10（所有學生需同步進行，在此時段無法實體應考的學生請勿修課）。學生修課建議：建議學生須具Computer Programming, Calculus, Probability, Linear Algebra的先備知識。"
   },
   {
     "cos_id": "AI514",
@@ -41169,7 +41212,7 @@
         "room_id": "3312"
       }
     ],
-    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5903)【課程備註】研究所課程，國立陽明交通大學-陳奕廷教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週二 13:20-16:20。"
+    "selection_message": "本課程為全國性聯盟課程，請詳閱【課程備註】後審慎評估再選課。退選者請填寫【選課問題處理申請單】送至AI中心(R5309)【課程備註】研究所課程，國立陽明交通大學-陳奕廷教師教授。欲加選課程者請確認能配合開課學校開學上課時間，課程為混合式遠距教學課程，同步上課時間：每週二 13:20-16:20。"
   },
   {
     "cos_id": "EXA101",
