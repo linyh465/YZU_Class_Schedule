@@ -3,6 +3,7 @@ import path from 'path';
 import * as cheerio from 'cheerio';
 import { fileURLToPath } from 'url';
 import { buildCourseMetadata } from './courseDataVersioning.js';
+import { readSyllabusHtml, writeSyllabusHtml } from './syllabusHtmlCache.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,6 +24,10 @@ const REQUEST_DELAY_MS = Number.isFinite(requestedDelayMs) ? Math.max(1000, requ
 const suffix = `${YEAR}_${SMTR}`;
 const dataDir = path.resolve(getOption('data-dir', path.join(__dirname, '..', 'public', 'data')));
 const cacheDir = path.resolve(getOption('cache-dir', dataDir));
+const htmlCacheOption = getOption('html-cache-dir', '');
+const htmlCacheDir = htmlCacheOption ? path.resolve(htmlCacheOption) : '';
+let officialRequestCount = 0;
+let htmlCacheHitCount = 0;
 const coursesPath = path.join(dataDir, `courses_${suffix}.json`);
 const outPath = path.join(dataDir, `allCourseDetails_${suffix}.json`);
 const cachePath = path.join(cacheDir, `allCourseDetails_${suffix}.json`);
@@ -42,16 +47,22 @@ async function crawlCourse(course) {
 
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await delay(REQUEST_DELAY_MS);
     try {
-      const res = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; YZU-Class-Schedule/1.1; +https://github.com/linyh465/YZU_Class_Schedule)'
-        },
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = await res.text();
+      let html = readSyllabusHtml(htmlCacheDir, url);
+      if (html) htmlCacheHitCount += 1;
+      else {
+        await delay(REQUEST_DELAY_MS);
+        officialRequestCount += 1;
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; YZU-Class-Schedule/1.1; +https://github.com/linyh465/YZU_Class_Schedule)'
+          },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        html = await res.text();
+        writeSyllabusHtml(htmlCacheDir, url, html);
+      }
       const $ = cheerio.load(html);
 
       // 1. 開課系所班級
@@ -153,11 +164,14 @@ async function main() {
   )));
   const staleKeys = Object.keys(results).filter((key) => !currentCourseKeys.has(key));
   results = Object.fromEntries(Object.entries(results).filter(([key]) => currentCourseKeys.has(key)));
-  const toFetch = courses.filter((course) => {
+  const uniqueCourses = [...new Map(courses.map((course) => [
+    `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`, course,
+  ])).values()];
+  const toFetch = uniqueCourses.filter((course) => {
     const key = `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`;
     return !results[key];
   });
-  console.log(`Pruned ${staleKeys.length} stale syllabi; ${toFetch.length} new syllabi require official requests.`);
+  console.log(`Pruned ${staleKeys.length} stale syllabi; ${toFetch.length} syllabi require parsing (downloaded HTML is reused when available).`);
 
   for (let index = 0; index < toFetch.length; index += 1) {
     const result = await crawlCourse(toFetch[index]);
@@ -201,9 +215,11 @@ async function main() {
     generatedAt,
     source: {
       ...previousSource,
+      officialRequestCount: Number(previousSource.officialRequestCount || 0) + officialRequestCount,
       syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/',
       syllabusFetchedAt: toFetch.length > 0 ? generatedAt : previousSource.syllabusFetchedAt,
-      syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + toFetch.length,
+      syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + officialRequestCount,
+      syllabusHtmlCacheHitCount: htmlCacheHitCount,
       syllabusRequestDelayMs: REQUEST_DELAY_MS,
       prunedSyllabusCount: Number(previousSource.prunedSyllabusCount || 0) + staleKeys.length,
       syllabusCacheNormalizedAt: generatedAt,
@@ -214,7 +230,7 @@ async function main() {
   metadata.statistics.syllabusContentIncompleteCount = incompleteSyllabusCount;
   fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2) + '\n', 'utf-8');
   
-  console.log(`\nSyllabus crawling complete! Total ${Object.keys(results).length} syllabi saved to ${outPath}; synchronized ${synchronizedHeaderCount} name/teacher headers and ${synchronizedDeptClassCount} department/grade headers; ${incompleteSyllabusCount} syllabi have no weekly content.`);
+  console.log(`\nSyllabus crawling complete! Total ${Object.keys(results).length} syllabi saved to ${outPath}; ${officialRequestCount} official requests, ${htmlCacheHitCount} HTML cache hits; synchronized ${synchronizedHeaderCount} name/teacher headers and ${synchronizedDeptClassCount} department/grade headers; ${incompleteSyllabusCount} syllabi have no weekly content.`);
 }
 
 main().catch((error) => {

@@ -16,9 +16,14 @@
 - 支援工作表**新增、複製、重新命名、刪除**，資料即時保存在本機 `localStorage`。
 
 ### 🔍 全校課程資料庫 (All Courses Database)
-- 收錄 115-1 全校全系所、各年級超過 **1,500+ 門完整課程**。
+- 提供 **115-2** 最新課程，並保留 115-1、114-2、114-1 歷史學期與獨立排課工作區。
 - 支援依**開課系所**、**年級**、**修別（必修/選修/通識/必選修）**多維度篩選。
 - 即時搜尋課名、課號、授課教師。
+
+### 📣 選課資訊、優選資格與規則
+- 「選課資訊」整合 115-2 三階段選課、兩階段抽籤、減修、停修與清單確認的日期和時刻。
+- 說明優選資格的問卷條件、Portal 查詢路徑、疑義處理期限與官方名單入口。
+- 提供本學期選課規則摘要和官方原文連結；歷史課表不會套用 115-2 公告。
 
 ### ⚡ 智慧衝堂檢測與彈性開關 (Conflict Engine)
 - **防衝堂警示**：加選時自動檢查時段衝突並即時提示。
@@ -105,18 +110,23 @@ http://localhost:5173/YZU_Class_Schedule/guide.html
 
 ```bash
 # 1. 由官方 Portal 擷取全校課程、教師、時間、教室、修別與選課訊息至候選區
-npm run data:messages -- --year 115 --semester 1 --delay 1500
+# 新學期尚無前版時，會逐筆查官方課綱取得學分；HTML 可供同批課綱作業共用
+npm run data:messages -- --year 115 --semester 2 --delay 1500 --html-cache-dir .crawler-backups/1152-syllabus-html-20261104
 
 # 2. 保留舊版英文課名、清理完全重複訊息，僅補查新課的官方英文課名
-node scripts/finalize_official_candidate.js --year 115 --semester 1 --delay 1500
+node scripts/finalize_official_candidate.js --year 115 --semester 2 --delay 1500
 
 # 3. 沿用正式課綱快取，刪除下架課綱並逐筆補抓新課，不重抓全校課綱
-npm run data:syllabi -- --year 115 --semester 1 --data-dir public/test-data --cache-dir public/data --delay 1500
+npm run data:syllabi -- --year 115 --semester 2 --data-dir public/test-data --cache-dir public/data --delay 1500 --html-cache-dir .crawler-backups/1152-syllabus-html-20261104
 
 # 4. 檢查候選 metadata、changes、課程數與課綱數一致後，先備份再升級正式檔案
 ```
 
 官方課程爬蟲有課程筆數、系所失敗、學分缺漏與選課訊息匹配等安全門檻；任何完整爬取失敗都不會寫入候選檔。新課若沒有前版學分，會逐筆查官方課綱補齊。每次更新會同步產生 `course_metadata_<學年>_<學期>.json` 與 `course_changes_<學年>_<學期>.json`，其中 metadata 保留官方請求次數、節流間隔與來源時間。
+
+`--html-cache-dir` 僅供同一批次更新共用與中斷後重試；不同更新批次請更換目錄名稱。快取依完整 URL（包含學期與班別）隔離，避免使用其他學期內容。課綱官方未填寫的每週進度會保持空白，並在資料更新中心顯示未完整提供的數量。
+
+`data:courses` 使用的第三方備援 API 可能晚於官方 Portal 更新（本次 115-2 僅回傳 13 門，已由安全門檻拒絕寫入）；首次建檔應直接用上述官方爬蟲，不需先執行備援 API。
 
 `data:messages` 預設只更新 `public/test-data/`，供 `/test/` 測試站使用。不要使用 `--promote` 重新查詢後直接覆蓋正式資料；應在審核後備份並複製同一份候選的 `courses`、`allCourseDetails`、`course_metadata` 與 `course_changes` 四個檔案，避免發布內容與已審核版本不同，也避免對官方伺服器重複發送請求。
 
@@ -141,7 +151,7 @@ YZU_Class_Schedule/
 ├── src/
 │   ├── components/         # 課表網格、匯出版型、QR Code 彈窗
 │   ├── App.jsx             # 經典版主程式
-│   ├── NewApp.jsx          # 115-1 全校版主程式
+│   ├── NewApp.jsx          # 多學期全校版主程式（預設 115-2）
 │   └── data.js             # 預設資料與常數
 ├── index.html              # 經典版入口
 ├── new.html                # 全校版入口

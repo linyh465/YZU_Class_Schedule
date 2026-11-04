@@ -1,9 +1,14 @@
 {
   "defaultTerm": {
     "academicYear": "115",
-    "semester": "1"
+    "semester": "2"
   },
   "terms": [
+    {
+      "academicYear": "115",
+      "semester": "2",
+      "label": "115-2"
+    },
     {
       "academicYear": "115",
       "semester": "1",

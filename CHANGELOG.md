@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-04 — 115-2 catalog and registration information
+
+- Added the official 115-2 course catalog and same-term syllabi; made 115-2 the default while preserving historical workspaces and 115-1 legacy migration.
+- Added semester-specific registration dates, priority eligibility, lottery instructions, and rule summaries with official sources.
+- Enabled the official crawler to bootstrap a newly released term and reuse its syllabus downloads for credit and syllabus extraction.
+- Exposed missing official weekly syllabus content in the data status view and detailed export.
+
 ## 1.1.0 — 2026-08-30
 
 - Added separate, locally persisted workspaces for 114-1, 114-2, and 115-1; existing schedules migrate only to 115-1.

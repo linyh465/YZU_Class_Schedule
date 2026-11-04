@@ -19,6 +19,7 @@ test('migrates existing multi-sheet schedules into 115-1 only', () => {
 
   assert.equal(migrated, true);
   assert.deepEqual(getWorkspace(state, DEFAULT_TERM).sheets, legacySheets);
+  assert.equal(getWorkspace(state, { academicYear: '115', semester: '2' }).sheets[0].courses.length, 0);
   assert.deepEqual(getWorkspace(state, { academicYear: '114', semester: '1' }).sheets, [{
     id: 'sheet-default', name: '主要課表', courses: [],
   }]);
@@ -31,6 +32,7 @@ test('migrates the older single-schedule storage into 115-1 only', () => {
 
   assert.equal(migrated, true);
   assert.deepEqual(getWorkspace(state, DEFAULT_TERM).sheets[0].courses, [course]);
+  assert.equal(getWorkspace(state, { academicYear: '115', semester: '2' }).sheets[0].courses.length, 0);
   assert.equal(getWorkspace(state, { academicYear: '114', semester: '2' }).sheets[0].courses.length, 0);
 });
 

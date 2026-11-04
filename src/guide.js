@@ -23,7 +23,7 @@ function normalizedYear() {
 function selectedTerm() {
   return {
     year: normalizedYear(),
-    semester: String(semesterSelect.value || '1'),
+    semester: String(semesterSelect.value || '2'),
   };
 }
 

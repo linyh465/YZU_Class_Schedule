@@ -91,6 +91,11 @@ export default function DataStatusModal({
             <strong className="text-[#8A651C]">{statistics.unscheduledCourseCount ?? '—'} 門</strong>
           </div>
           {metadata?.dataVersion && <div className="mt-2 break-all text-[10px] text-[#A89F91]">資料版本：{metadata.dataVersion}</div>}
+          {statistics.syllabusContentIncompleteCount > 0 && (
+            <p className="mt-3 border-t border-[#EAE3D9] pt-3 leading-relaxed text-[#8A651C]">
+              已取得課綱中有 {statistics.syllabusContentIncompleteCount} 門的官方每週進度尚未填寫，請以官方後續更新為準。
+            </p>
+          )}
         </div>
 
         <div className={`mt-4 rounded-xl border p-3 text-xs ${

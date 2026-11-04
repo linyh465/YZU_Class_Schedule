@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "academicYear": "115",
+  "semester": "2",
+  "generatedAt": "2026-11-04T13:58:51.503Z",
+  "dataVersion": "115-2-a27583f81e63",
+  "source": {
+    "courseListSource": "https://portalfun.yzu.edu.tw/cosSelect/index.aspx?D=G",
+    "courseListFetchedAt": "2026-11-04T13:58:14.199Z",
+    "courseListDepartmentCount": 77,
+    "officialRequestCount": 1729,
+    "officialSupplementRequestCount": 1574,
+    "requestDelayMs": 1500,
+    "selectionMessageSource": "https://portalfun.yzu.edu.tw/cosSelect/index.aspx?D=G",
+    "selectionMessageFetchedAt": "2026-11-04T13:58:14.199Z",
+    "selectionMessageDepartmentCount": 77,
+    "officialEnglishSupplementRequestCount": 0,
+    "candidateNormalizedAt": "2026-11-04T13:58:32.072Z",
+    "syllabusBaseUrl": "https://portalfun.yzu.edu.tw/cosSelect/",
+    "syllabusFetchedAt": "2026-11-04T13:58:51.503Z",
+    "syllabusRequestCount": 0,
+    "syllabusHtmlCacheHitCount": 1574,
+    "syllabusRequestDelayMs": 1500,
+    "prunedSyllabusCount": 0,
+    "syllabusCacheNormalizedAt": "2026-11-04T13:58:51.503Z",
+    "syllabusHeaderSyncCount": 0,
+    "syllabusDeptClassSyncCount": 1574
+  },
+  "statistics": {
+    "courseCount": 1574,
+    "departmentCount": 52,
+    "syllabusCount": 1574,
+    "unscheduledCourseCount": 120,
+    "selectionMessageCount": 1375,
+    "syllabusContentIncompleteCount": 1400
+  }
+}

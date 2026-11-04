@@ -72,14 +72,38 @@ test('metadata matches checked-in course data', () => {
   const courses = JSON.parse(fs.readFileSync(path.join(dataDir, 'courses_115_1.json'), 'utf-8'));
   const syllabi = JSON.parse(fs.readFileSync(path.join(dataDir, 'allCourseDetails_115_1.json'), 'utf-8'));
   const checkedInMetadata = JSON.parse(fs.readFileSync(path.join(dataDir, 'course_metadata_115_1.json'), 'utf-8'));
-  const currentTerm = JSON.parse(fs.readFileSync(path.join(dataDir, 'current_term.json'), 'utf-8'));
   const metadata = buildCourseMetadata({ academicYear: '115', semester: '1', courses, syllabusCount: Object.keys(syllabi).length });
 
   assert.equal(courses.length, checkedInMetadata.statistics.courseCount);
   assert.equal(Object.keys(syllabi).length, checkedInMetadata.statistics.syllabusCount);
   assert.equal(metadata.statistics.departmentCount, checkedInMetadata.statistics.departmentCount);
   assert.equal(metadata.statistics.unscheduledCourseCount, checkedInMetadata.statistics.unscheduledCourseCount);
-  assert.equal(currentTerm.academicYear, checkedInMetadata.academicYear);
-  assert.equal(currentTerm.semester, checkedInMetadata.semester);
   assert.ok(checkedInMetadata.dataVersion);
+});
+
+test('every available term has consistent metadata and only its own syllabus URLs', () => {
+  const dataDir = path.resolve('public/data');
+  const catalog = JSON.parse(fs.readFileSync(path.join(dataDir, 'available_terms.json'), 'utf8'));
+  const activeTerm = JSON.parse(fs.readFileSync(path.join(dataDir, 'current_term.json'), 'utf8'));
+  assert.deepEqual(catalog.defaultTerm, { academicYear: activeTerm.academicYear, semester: activeTerm.semester });
+  assert.ok(catalog.terms.some((term) => term.academicYear === activeTerm.academicYear && term.semester === activeTerm.semester));
+  for (const term of catalog.terms) {
+    const suffix = `${term.academicYear}_${term.semester}`;
+    const courses = JSON.parse(fs.readFileSync(path.join(dataDir, `courses_${suffix}.json`), 'utf8'));
+    const metadata = JSON.parse(fs.readFileSync(path.join(dataDir, `course_metadata_${suffix}.json`), 'utf8'));
+    assert.equal(metadata.academicYear, term.academicYear);
+    assert.equal(metadata.semester, term.semester);
+    assert.equal(metadata.statistics.courseCount, courses.length);
+    const syllabusFile = path.join(dataDir, `allCourseDetails_${suffix}.json`);
+    if (!fs.existsSync(syllabusFile)) continue;
+    const syllabi = JSON.parse(fs.readFileSync(syllabusFile, 'utf8'));
+    const courseKeys = new Set(courses.map((course) => `${course.cos_id}_${course.cos_class}`));
+    assert.equal(metadata.statistics.syllabusCount, Object.keys(syllabi).length);
+    for (const [key, detail] of Object.entries(syllabi)) {
+      assert.ok(courseKeys.has(key), key);
+      const url = new URL(detail.url);
+      assert.equal(url.searchParams.get('y'), term.academicYear);
+      assert.equal(url.searchParams.get('s'), term.semester);
+    }
+  }
 });

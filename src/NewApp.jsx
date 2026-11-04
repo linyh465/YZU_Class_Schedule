@@ -12,6 +12,7 @@ import QRCodeModal from './components/QRCodeModal';
 import SyncImportModal from './components/SyncImportModal';
 import NewExportTemplate from './components/NewExportTemplate';
 import NoticeModal from './components/NoticeModal';
+import { getRegistrationInfo, registrationEventStatus } from './lib/registrationInfo';
 import ImportExportModal from './components/ImportExportModal';
 import DataStatusModal from './components/DataStatusModal';
 import MobileToolsDrawer from './components/MobileToolsDrawer';
@@ -46,7 +47,8 @@ import {
 
 const STORAGE_ALLOW_CONFLICT_KEY = 'yzu_allow_conflict';
 const STORAGE_HIDE_NOTICE_KEY = 'yzu_hide_notice_v1';
-const DEFAULT_TERM = { academicYear: '115', semester: '1' };
+// This controls the website fallback, independently of the legacy 115-1 migration.
+const DEFAULT_TERM = { academicYear: '115', semester: '2' };
 
 function termFileName(prefix, term) {
   return `${prefix}_${term.academicYear}_${term.semester}.json`;
@@ -690,7 +692,7 @@ export default function NewApp({
     }));
   };
 
-  // 讀取可使用的學期與網站預設學期；使用者可切換，但預設 115-1 不會被歷史資料覆寫。
+  // 讀取可使用的學期與網站預設學期；舊版工作區仍保留在 115-1。
   useEffect(() => {
     const controller = new AbortController();
     const loadJson = (file) => fetch(dataFileUrl(normalizedDataDirectory, file), { signal: controller.signal })
@@ -1687,6 +1689,10 @@ export default function NewApp({
     return hasSaturday ? ['一', '二', '三', '四', '五', '六'] : ['一', '二', '三', '四', '五'];
   }, [hasSaturday]);
 
+  const registrationInfo = getRegistrationInfo(courseTerm);
+  const priorityReview = registrationInfo?.events.find((event) => event.id === 'priority-review');
+  const isPriorityReviewPending = priorityReview && registrationEventStatus(priorityReview) !== 'ended';
+
   return (
     <>
       <Toaster position="top-center" toastOptions={{ duration: 2500 }} />
@@ -1696,6 +1702,7 @@ export default function NewApp({
       <NoticeModal 
         isOpen={showNoticeModal} 
         onClose={() => setShowNoticeModal(false)}
+        term={courseTerm}
         doNotShowAgain={hideNoticeOnStartup}
         onDoNotShowAgainChange={setHideNoticeOnStartup}
       />
@@ -1883,9 +1890,9 @@ export default function NewApp({
             <button 
               onClick={() => setShowNoticeModal(true)}
               className="flex items-center gap-1.5 bg-transparent border border-[#8B7B6B] text-[#8B7B6B] hover:bg-[#8B7B6B] hover:text-white p-1.5 md:px-3 md:py-1.5 rounded text-xs md:text-sm transition-colors duration-300"
-              title="查看注意事項與系統聲明"
+              title="查看選課時程、優選資格、規則與注意事項"
             >
-              <Info size={16} /> <span className="hidden sm:inline">注意事項</span>
+              <Info size={16} /> <span className="hidden sm:inline">選課資訊</span>
             </button>
 
             {/* 匯入 / 匯出 整合彈窗按鈕 */}
@@ -1923,12 +1930,12 @@ export default function NewApp({
               type="button"
               onClick={() => setShowNoticeModal(true)}
               className="flex items-center justify-center rounded border border-[#8B7B6B] p-2 text-[#8B7B6B] transition-colors hover:bg-[#8B7B6B] hover:text-white"
-              title="查看注意事項與系統聲明"
-              aria-label="注意事項"
+              title="查看選課時程、優選資格、規則與注意事項"
+              aria-label="選課資訊"
             >
               <Info size={16} />
-              <span className="text-xs font-bold sm:hidden">注意</span>
-              <span className="hidden text-sm font-bold sm:inline">注意事項</span>
+              <span className="text-xs font-bold sm:hidden">選課</span>
+              <span className="hidden text-sm font-bold sm:inline">選課資訊</span>
             </button>
             <button
               type="button"
@@ -1947,6 +1954,18 @@ export default function NewApp({
             </button>
           </div>
         </header>
+
+        {registrationInfo && (
+          <button
+            type="button"
+            onClick={() => setShowNoticeModal(true)}
+            className="flex shrink-0 items-center justify-center gap-2 border-b border-[#D9CFC1] bg-[#EDE7DC] px-3 py-2 text-left text-[11px] text-[#5C5346] hover:bg-[#E6DECF] sm:text-xs"
+          >
+            <Info size={14} className="shrink-0" />
+            <span><strong>115-2 選課資訊</strong>・{isPriorityReviewPending ? '優選資格疑義請於 115/11/05 前反映' : '選課時程／優選資格／抽籤與規則公告'}</span>
+            <span className="shrink-0 font-bold">查看 →</span>
+          </button>
+        )}
 
         {isAppUpdateAvailable && (
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-[#E6C687] bg-[#FDF3D7] px-3 py-2 text-xs text-[#72571D]" role="status">
@@ -2144,7 +2163,7 @@ export default function NewApp({
             <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-2.5">
               {loading ? (
                 <div className="text-center text-[#A89F91] py-16 text-sm">
-                  正在載入全校 115-1 課程資料庫...
+                  正在載入全校 {getTermKey(courseTerm)} 課程資料庫...
                 </div>
               ) : filteredCourses.length === 0 ? (
                 <div className="text-center text-[#A89F91] py-16 text-sm">

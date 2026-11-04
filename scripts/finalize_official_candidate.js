@@ -88,7 +88,7 @@ async function main() {
   const candidateMetadataFile = path.join(candidateDir, `course_metadata_${suffix}.json`);
   const candidateMetadata = readJson(candidateMetadataFile, {});
   const previousMetadata = readJson(path.join(sourceDir, `course_metadata_${suffix}.json`), {});
-  if (!sourceCourses.length || !candidateCourses.length) throw new Error('找不到正式資料或候選資料，無法完成正規化。');
+  if (!candidateCourses.length) throw new Error('找不到候選資料，無法完成正規化。');
 
   const sourceByOffering = new Map(sourceCourses.map((course) => [offeringKey(course), course]));
   let englishSupplementRequestCount = 0;
@@ -128,16 +128,10 @@ async function main() {
 
   const generatedAt = new Date().toISOString();
   const previousEnglishSupplementCount = Number(candidateMetadata.source?.officialEnglishSupplementRequestCount || 0);
-  const inferredEnglishSupplementCount = candidateCourses.filter((course) => (
-    !sourceByOffering.has(offeringKey(course)) && course.cos_name && course.cos_name !== course.cos_cname
-  )).length;
   const source = {
     ...(candidateMetadata.source || {}),
     officialRequestCount: Number(candidateMetadata.source?.officialRequestCount || 0) + englishSupplementRequestCount,
-    officialEnglishSupplementRequestCount: Math.max(
-      previousEnglishSupplementCount + englishSupplementRequestCount,
-      inferredEnglishSupplementCount,
-    ),
+    officialEnglishSupplementRequestCount: previousEnglishSupplementCount + englishSupplementRequestCount,
     candidateNormalizedAt: generatedAt,
   };
   const metadata = buildCourseMetadata({

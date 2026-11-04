@@ -1,0 +1,32 @@
+{
+  "validatedAt": "2026-11-04T13:59:21.621Z",
+  "academicYear": "115",
+  "semester": "2",
+  "dataVersion": "115-2-a27583f81e63",
+  "statistics": {
+    "courseCount": 1574,
+    "departmentCount": 52,
+    "syllabusCount": 1574,
+    "unscheduledCourseCount": 120,
+    "selectionMessageCount": 1375,
+    "syllabusContentIncompleteCount": 1400
+  },
+  "uniqueCourseClasses": 1574,
+  "meetingDays": {
+    "1": 736,
+    "2": 850,
+    "3": 663,
+    "4": 877,
+    "5": 626,
+    "6": 29
+  },
+  "officialCreditCrossChecks": 1574,
+  "historicalDataUnchanged": true,
+  "candidateMatchesProduction": true,
+  "sha256": {
+    "courses_115_2.json": "e78457ebfedde21f73e5cf8d46de05e824d5450787b436916dd7de08df785f17",
+    "allCourseDetails_115_2.json": "db16687a2993f6bbb0a54db2e4f02b9a4e2c526c479ef6c5bdaefbe4f23b28e8",
+    "course_metadata_115_2.json": "c2679f0162f5defaad69481a4ccadb4665f14b94336ae322e3faffefcfeb30d4",
+    "course_changes_115_2.json": "ee48d4deec653ee8f63bc892fad7af0e16e71e2477942eeb97c3adb66083bbec"
+  }
+}

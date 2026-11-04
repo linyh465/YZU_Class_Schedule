@@ -84,7 +84,7 @@
               <span>學期</span>
               <select id="semester">
                 <option value="1">第一學期</option>
-                <option value="2">第二學期</option>
+                <option value="2" selected>第二學期</option>
                 <option value="3">暑期</option>
               </select>
             </label>
@@ -226,7 +226,7 @@
           <header class="section-heading">
             <p class="section-index">01 · Operations runbook</p>
             <h2>完整爬蟲：人工監督的暫行流程</h2>
-            <p>下列流程以 <span class="term-label">115-1</span> 為例，欄位會跟著頁首選擇自動更新。它能完成資料更新，但尚不是全管線 staging 或原子發布。</p>
+            <p>下列流程以 <span class="term-label">115-2</span> 為例，欄位會跟著頁首選擇自動更新。新學期請優先依 README 的官方 Portal 候選流程操作，第三方 API 可能尚未同步。</p>
           </header>
 
           <div class="callout callout-warning">
@@ -500,7 +500,7 @@ npm run build"></pre>
 
           <h3 class="subheading">執行期載入順序</h3>
           <ol class="sequence">
-            <li><span>1</span><div><strong>取得學期</strong><p>讀取 <code>available_terms.json</code> 與 <code>current_term.json</code>，失敗時回退預設 115-1。</p></div></li>
+            <li><span>1</span><div><strong>取得學期</strong><p>讀取 <code>available_terms.json</code> 與 <code>current_term.json</code>，失敗時回退預設 115-2；舊版課表遷移仍固定至 115-1。</p></div></li>
             <li><span>2</span><div><strong>載入清單</strong><p>依所選學期載入 courses、metadata、changes；由課程資料即時建立系所篩選清單。</p></div></li>
             <li><span>3</span><div><strong>隔離工作區</strong><p>以 <code>academicYear-semester</code> 為 key 讀寫課表，不讓不同學期混在一起。</p></div></li>
             <li><span>4</span><div><strong>按需載入課綱</strong><p>超過 5 MB 的課綱 JSON 不在首屏下載；使用者需要詳細匯出時才載入。</p></div></li>

@@ -107,7 +107,7 @@ export default function NewExportTemplate({
   mySchedule,
   scheduleTitle = '我的課表',
   courseDetailsMap = {},
-  academicTerm = { academicYear: '115', semester: '1' },
+  academicTerm = { academicYear: '115', semester: '2' },
 }) {
   const currentDate = new Date().toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' });
   const totalCredits = mySchedule.reduce((sum, c) => sum + Number(c.credits || c.credit || 0), 0);
@@ -322,7 +322,7 @@ export default function NewExportTemplate({
                       </tr>
                     </thead>
                     <tbody>
-                      {details.schedule && details.schedule.length > 0 ? (
+                      {details.schedule?.some((item) => String(item.content || '').trim()) ? (
                         details.schedule.map((item, i) => (
                           <tr key={i} className="bg-white">
                             <td className="border border-[#EAE3D9] p-2 text-center font-bold text-[#8B7B6B]">{item.week}</td>
@@ -330,7 +330,7 @@ export default function NewExportTemplate({
                           </tr>
                         ))
                       ) : (
-                        <tr><td colSpan="2" className="p-4 text-center text-[#A89F91]">無課程進度資料</td></tr>
+                        <tr><td colSpan="2" className="p-4 text-center text-[#A89F91]">官方尚未提供課程進度</td></tr>
                       )}
                     </tbody>
                   </table>

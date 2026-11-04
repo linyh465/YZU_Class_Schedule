@@ -5,6 +5,7 @@ import * as cheerio from 'cheerio';
 import { buildCourseChangeReport, buildCourseMetadata, courseKey } from './courseDataVersioning.js';
 import { formatDepartmentName } from './departmentNames.js';
 import { buildAvailableTermCatalog } from './termCatalog.js';
+import { readSyllabusHtml, writeSyllabusHtml } from './syllabusHtmlCache.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -148,8 +149,8 @@ function offeringKey(course) {
 
 /**
  * Parses the authoritative course fields exposed by the official Portal result
- * table. Credit and English-name fields are not present on this page and are
- * retained from the previous normalized snapshot during the merge step.
+ * table. Credits are read from the same-term official syllabus when there is
+ * no previous snapshot; the downloaded HTML can also serve the syllabus crawl.
  */
 export function parseOfficialCourses(html, {
   departmentValue = '',
@@ -424,12 +425,19 @@ export function parseOfficialCredit(html) {
   return creditIndex >= 0 ? values[creditIndex] : '';
 }
 
-async function fetchOfficialCredit(course, { year, semester, delayMs, metrics }) {
+async function fetchOfficialCredit(course, { year, semester, delayMs, metrics, htmlCacheDir }) {
   const url = new URL(SYLLABUS_BASE_URL);
   url.searchParams.set('y', String(year));
   url.searchParams.set('s', String(semester));
   url.searchParams.set('id', course.cos_id);
   url.searchParams.set('c', course.cos_class || 'A');
+
+  const cachedHtml = readSyllabusHtml(htmlCacheDir, url);
+  if (cachedHtml) {
+    const credit = parseOfficialCredit(cachedHtml);
+    if (!credit) throw new Error(`課綱快取未包含 ${courseKey(course)} 學分`);
+    return credit;
+  }
 
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -442,8 +450,10 @@ async function fetchOfficialCredit(course, { year, semester, delayMs, metrics })
         signal: AbortSignal.timeout(30000),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const credit = parseOfficialCredit(await response.text());
+      const html = await response.text();
+      const credit = parseOfficialCredit(html);
       if (!credit) throw new Error('課綱頁未回傳學分');
+      writeSyllabusHtml(htmlCacheDir, url, html);
       return credit;
     } catch (error) {
       lastError = error;
@@ -472,20 +482,23 @@ async function main() {
   const departmentValue = getOption('department', '');
   const dryRun = process.argv.includes('--dry-run');
   const sourceDir = path.resolve(getOption('source-dir', path.join(__dirname, '../public/data')));
+  const htmlCacheOption = getOption('html-cache-dir', '');
+  const htmlCacheDir = htmlCacheOption ? path.resolve(htmlCacheOption) : '';
   const promote = process.argv.includes('--promote');
   const defaultOutputDir = promote ? sourceDir : path.join(__dirname, '../public/test-data');
   const outputDir = path.resolve(getOption('output-dir', defaultOutputDir));
   const suffix = `${year}_${semester}`;
   const sourceCourseFile = path.join(sourceDir, `courses_${suffix}.json`);
-  const sourceCourses = readJson(sourceCourseFile);
-  if (!Array.isArray(sourceCourses) || sourceCourses.length === 0) {
-    throw new Error(`找不到可擴充的課程資料：${sourceCourseFile}`);
+  const sourceCourses = readJson(sourceCourseFile, []);
+  if (!Array.isArray(sourceCourses) || (fs.existsSync(sourceCourseFile) && sourceCourses.length === 0)) {
+    throw new Error(`既有課程資料無效：${sourceCourseFile}`);
   }
   if (promote && (limit > 0 || departmentValue)) {
     throw new Error('不可用部分系所結果更新正式資料；請移除 --limit／--department 後再使用 --promote。');
   }
 
   console.log(`開始擷取 ${year}-${semester} 官方課程與選課訊息（每次官方請求至少間隔 ${delayMs}ms）。`);
+  if (sourceCourses.length === 0) console.log('新學期尚無前版資料，將由官方課綱逐筆取得學分。');
   const collected = await collectCourseMessages({ year, semester, delayMs, limit, departmentValue });
   const merged = mergeOfficialCourses(sourceCourses, collected.courses);
   const enrichedCourses = merged.courses;
@@ -496,6 +509,7 @@ async function main() {
       semester,
       delayMs,
       metrics: supplementMetrics,
+      htmlCacheDir,
     });
     console.log(`已由官方課綱補齊 ${courseKey(course)}（${course.cos_cname}）學分：${course.credit}`);
   }
