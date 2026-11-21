@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 // Builds both index.html (main branch) and new.html (new branch) under /YZU_Class_Schedule/
 export default defineConfig({
-  base: '/YZU_Class_Schedule/',
+  base: process.env.VITE_SITE_BASE || '/YZU_Class_Schedule/',
   plugins: [react()],
   build: {
     rollupOptions: {

@@ -97,6 +97,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/catalog/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl())));

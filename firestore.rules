@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 唯一開放的文件：scheduleUsers/{uid}/workspaces/current
+    match /scheduleUsers/{uid}/workspaces/{workspaceId} {
+      function isOwner() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && workspaceId == 'current';
+      }
+
+      // 與 firebaseSchedule.js 契約一致：{ revision:int, payload:string, updatedAt:serverTimestamp }
+      // JS 端限制 UTF-8 位元組 <= 250000（>= 字元數），因此一定符合 size() <= 250000。
+      function validDoc(d) {
+        return d.keys().hasOnly(['revision', 'payload', 'updatedAt'])
+          && d.keys().hasAll(['revision', 'payload', 'updatedAt'])
+          && d.revision is int
+          && d.payload is string
+          && d.payload.size() > 0
+          && d.payload.size() <= 250000
+          && d.updatedAt is timestamp
+          && d.updatedAt == request.time;
+      }
+
+      allow get: if isOwner();
+      allow list: if false;
+      allow create: if isOwner()
+        && validDoc(request.resource.data)
+        && request.resource.data.revision == 1;
+      allow update: if isOwner()
+        && validDoc(request.resource.data)
+        && resource.data.revision is int
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if isOwner();
+    }
+
+    // 預設拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

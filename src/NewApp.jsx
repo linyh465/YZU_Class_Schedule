@@ -17,6 +17,8 @@ import ImportExportModal from './components/ImportExportModal';
 import DataStatusModal from './components/DataStatusModal';
 import MobileToolsDrawer from './components/MobileToolsDrawer';
 import { createScheduleBackup, parseScheduleBackup } from './lib/scheduleBackup';
+import { getCatalogDirectory } from './lib/catalogLocation';
+import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from './lib/workspaceBackup';
 import {
   LEGACY_SCHEDULE_STORAGE_KEY,
   LEGACY_SHEETS_STORAGE_KEY,
@@ -61,6 +63,10 @@ function normalizeDataDirectory(directory) {
 function dataFileUrl(directory, file) {
   const base = import.meta.env.BASE_URL || '/YZU_Class_Schedule/';
   return `${base}${normalizeDataDirectory(directory)}/${file}`;
+}
+
+async function fetchCatalogFile(directory, file, request) {
+  return fetch(dataFileUrl(await getCatalogDirectory(directory), file), request);
 }
 
 function scopedStorageKey(namespace, key) {
@@ -301,6 +307,8 @@ export default function NewApp({
   storageNamespace = '',
   releaseLabel = '',
   enableCourseMessageReview = true,
+  scheduleController = null,
+  accountTools = null,
 } = {}) {
   const normalizedDataDirectory = normalizeDataDirectory(dataDirectory);
   const normalizedCourseDetailsDirectory = normalizeDataDirectory(courseDetailsDirectory);
@@ -619,7 +627,8 @@ export default function NewApp({
   }, []);
 
   // 每一學期使用獨立的工作表工作區。既有資料只遷移到 115-1，避免歷史資料混入目前課表。
-  const [termScheduleState, setTermScheduleState] = useState(() => {
+  const [guestScheduleState, setGuestScheduleState] = useState(() => {
+    if (scheduleController) return loadTermScheduleState().state;
     try {
       return loadTermScheduleState({
         storedValue: localStorage.getItem(termSchedulesStorageKey),
@@ -632,6 +641,8 @@ export default function NewApp({
       return loadTermScheduleState().state;
     }
   });
+  const termScheduleState = scheduleController?.state ?? guestScheduleState;
+  const setTermScheduleState = scheduleController?.setState ?? setGuestScheduleState;
 
   const [editingSheetId, setEditingSheetId] = useState(null);
   const [editingName, setEditingName] = useState('');
@@ -640,12 +651,13 @@ export default function NewApp({
 
   // 保存依學期隔離的工作表至 localStorage，保留舊 key 作為回復來源而不再覆寫。
   useEffect(() => {
+    if (scheduleController) return;
     try {
-      localStorage.setItem(termSchedulesStorageKey, JSON.stringify(termScheduleState));
+      localStorage.setItem(termSchedulesStorageKey, JSON.stringify(guestScheduleState));
     } catch (e) {
       console.error('Save term schedules failed:', e);
     }
-  }, [termScheduleState, termSchedulesStorageKey]);
+  }, [guestScheduleState, scheduleController, termSchedulesStorageKey]);
 
   const activeWorkspace = useMemo(
     () => getWorkspace(termScheduleState, courseTerm),
@@ -695,7 +707,7 @@ export default function NewApp({
   // 讀取可使用的學期與網站預設學期；舊版工作區仍保留在 115-1。
   useEffect(() => {
     const controller = new AbortController();
-    const loadJson = (file) => fetch(dataFileUrl(normalizedDataDirectory, file), { signal: controller.signal })
+    const loadJson = (file) => fetchCatalogFile(normalizedDataDirectory, file, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`無法載入 ${file}（HTTP ${response.status}）`);
         return response.json();
@@ -744,7 +756,7 @@ export default function NewApp({
   // 載入目前選擇學期的課程資料與資料版本資訊。完整課綱在使用者匯出時才按需載入，避免首屏多下載 5MB 以上資料。
   useEffect(() => {
     const controller = new AbortController();
-    const loadJson = (file) => fetch(dataFileUrl(normalizedDataDirectory, file), { signal: controller.signal })
+    const loadJson = (file) => fetchCatalogFile(normalizedDataDirectory, file, { signal: controller.signal })
       .then(r => {
         if (!r.ok) throw new Error(`無法載入 ${file}（HTTP ${r.status}）`);
         return r.json();
@@ -800,7 +812,7 @@ export default function NewApp({
     if (courseDetailsPromiseRef.current) return courseDetailsPromiseRef.current;
 
     const requestTermKey = getTermKey(courseTerm);
-    courseDetailsPromiseRef.current = fetch(dataFileUrl(normalizedCourseDetailsDirectory, termFileName('allCourseDetails', courseTerm)))
+    courseDetailsPromiseRef.current = fetchCatalogFile(normalizedCourseDetailsDirectory, termFileName('allCourseDetails', courseTerm))
       .then(r => {
         if (!r.ok) throw new Error(`無法載入課綱資料（HTTP ${r.status}）`);
         return r.json();
@@ -1236,6 +1248,10 @@ export default function NewApp({
         toast.error('未讀取到有效的課表內容', toastStyle);
         return false;
       }
+      if (content.length > MAX_BACKUP_BYTES) {
+        toast.error('備份檔案過大，請使用較小的課表備份。', toastStyle);
+        return false;
+      }
       // 1. PDF 內嵌資料辨識
       const startMarker = "###YZU_SCHEDULE_DATA###";
       const endMarker = "###YZU_SCHEDULE_DATA_END###";
@@ -1268,6 +1284,12 @@ export default function NewApp({
 
       // 2. 直接 JSON 格式解析
       const data = JSON.parse(content.trim());
+      if (data?.format === WORKSPACE_BACKUP_FORMAT) {
+        const imported = validateWorkspaceState(data);
+        setTermScheduleState((previous) => mergeWorkspaceBackup(previous, imported));
+        toast.success(`已帶入 ${Object.keys(imported.workspaces).length} 個學期的工作表。`, toastStyle);
+        return true;
+      }
       const isSingleScheduleArray = Array.isArray(data) && (data.length === 0 || data[0]?.courses === undefined);
       const imported = parseScheduleBackup(data);
       const importedCourses = imported.sheets.flatMap((sheet) => sheet.courses || []);
@@ -1289,8 +1311,7 @@ export default function NewApp({
       setActiveSheetId(imported.sheets[0].id);
       toast.success(`成功匯入 ${imported.sheets.length} 個工作表！`, toastStyle);
       return true;
-    } catch (err) {
-      console.error(err);
+    } catch {
       toast.error('解析檔案失敗，請確認是否為本系統匯出之 JSON 或 PDF 檔案', toastStyle);
       return false;
     }
@@ -1299,6 +1320,10 @@ export default function NewApp({
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      toast.error('備份檔案過大，請使用較小的課表備份。', toastStyle);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -1798,6 +1823,7 @@ export default function NewApp({
       </div>
 
       <div className="bg-[#FAF8F5] text-[#3A352F] h-screen flex flex-col overflow-hidden tracking-wide font-serif">
+        {accountTools}
         
         {/* Header 頂部導覽 */}
         <header className="bg-[#FAF8F5] text-[#3A352F] px-3 md:px-4 py-2.5 border-b border-[#EAE3D9] flex justify-between items-center shrink-0 relative z-[70] gap-2">

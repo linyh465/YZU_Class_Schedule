@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!cloud/
+!cloud/*.js
+!scripts/
+!scripts/*.js
+!public/
+!public/data/
+!public/data/*.json

@@ -9,6 +9,25 @@
 
 ---
 
+## GCP 部署與維運
+
+正式站使用 Firebase Hosting、Google 登入與台灣區 Firestore。未登入仍可在瀏覽器排課。個人課表以 Google 帳號的 Firebase UID 隔離，使用者可以在新站匯入舊站下載的所有學期備份。個人課表和私密憑證應保留在雲端服務與使用者裝置上。
+
+在已授權的 Cloud Shell 執行 `bash cloud/deploy.sh PROJECT_ID` 可建立或更新公開課程讀取服務、私有快照儲存桶與 Cloud Run Job。Cloud Scheduler 以獨立服務帳戶在每週一 03:30（台灣時間）觸發全校課程抓取。預設抓取 115-2，換學期時以 `YZU_YEAR`、`YZU_SEMESTER` 指定。課程使用元智大學官方查詢頁，檢查各系所涵蓋率與課程量後才切換快照。爬蟲失敗時網站繼續提供上一版課程。
+
+在指定專案建立 Firebase Web App，在 Authentication 啟用 Google，加入正式網域與 `https://<正式網域>/__/auth/handler` 回呼。使用 Firebase CLI 取得公開 Web SDK 設定後進行建置和部署。
+
+```sh
+npm ci
+npm run lint
+npm test
+firebase apps:sdkconfig WEB "$YZU_FIREBASE_APP_ID" --project "$YZU_GCP_PROJECT" --json > /tmp/yzu-web-sdk.json
+node scripts/buildCloud.js /tmp/yzu-web-sdk.json yzu-class.piyou.me
+firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
+```
+
+驗收正式網址、登入同步、跨帳號拒絕與首批發布後，將 GitHub Actions 的 `ENABLE_GCP_REDIRECT` 設為 `true` 並執行 Pages 部署。舊站有本機課表時，彈窗會提供所有學期的下載。若要恢復舊站，將該變數改回 `false` 並重跑 Pages 部署。
+
 ## ✨ 核心特色 (Key Features)
 
 ### 📊 多工作表排課 (Multi-Sheet Scheduling)

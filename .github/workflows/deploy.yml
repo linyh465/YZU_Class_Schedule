@@ -44,6 +44,7 @@ jobs:
         env:
           VITE_APP_VERSION: v${{ github.run_number }}
           VITE_APP_BUILD_NUMBER: ${{ github.run_number }}
+          VITE_LEGACY_REDIRECT: ${{ vars.ENABLE_GCP_REDIRECT }}
         run: npm run build
 
       - name: Generate deployment version
