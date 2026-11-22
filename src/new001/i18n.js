@@ -94,6 +94,7 @@ const zh = {
   legendGe: '通識・共同',
   legendClash: '衝堂',
   allowConflict: '允許衝堂加選',
+  allowConflictHint: '開啟後，和課表衝堂的課也能加入',
 
   // 檢視
   viewMode: '檢視方式',
@@ -439,6 +440,7 @@ const en = {
   legendGe: 'General & common',
   legendClash: 'Conflict',
   allowConflict: 'Allow conflicts',
+  allowConflictHint: 'When on, courses that clash with your schedule can still be added',
 
   viewMode: 'View',
   viewDay: 'Day',

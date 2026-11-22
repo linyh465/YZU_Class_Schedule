@@ -47,6 +47,9 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
           {DAYS.map((value) => <option key={value} value={value}>{dayLabel(value, lang, 'long')}</option>)}
         </select>
         <button type="button" className="chip" aria-pressed={filters.noConflict} onClick={() => update({ noConflict: !filters.noConflict })}>{t('noConflict')}</button>
+        {/* 加選設定（不是篩選）：放在找課，手機版也能切換。 */}
+        <button type="button" className="chip" aria-pressed={ws.allowConflict} title={t('allowConflictHint')}
+          onClick={() => ws.setAllowConflict(!ws.allowConflict)}>{t('allowConflict')}</button>
       </div>
 
       {ws.catalog.status === 'loading' && <p className="muted" role="status">{t('loadingCourses')}</p>}
