@@ -4,6 +4,8 @@
 !package-lock.json
 !cloud/
 !cloud/*.js
+!shared/
+!shared/*.js
 !scripts/
 !scripts/*.js
 !public/
