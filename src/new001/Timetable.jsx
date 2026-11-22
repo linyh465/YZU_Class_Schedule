@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { DAY_EN, DAY_NAMES, PERIOD_TIMES, blocksFor, courseCategory, courseKey, courseName, credits, roomsByCode, teacherName } from './model.js';
+import { PERIOD_TIMES, blocksFor, courseCategory, courseKey, courseName, courseTypeLabel, credits, dayLabel, roomLabel, roomsByCode, teacherName } from './model.js';
+import { useI18n } from './i18n.js';
 
 const ROW = 58;
 const HEADER = 48;
@@ -30,23 +31,24 @@ function layout(courses, conflicts) {
   return { blocks, days: usesSaturday ? 6 : 5, lastPeriod };
 }
 
-function roomOf(block) {
-  const room = roomsByCode(block.course)[block.day * 100 + block.start];
-  return room && room !== '地點未定' ? room : '地點未定';
+function roomOf(block, lang) {
+  return roomLabel(roomsByCode(block.course)[block.day * 100 + block.start], lang);
 }
 
 function BlockButton({ block, onOpen, style }) {
+  const { t, lang } = useI18n();
   const { course } = block;
+  const name = courseName(course, lang);
   const category = block.clash ? 'clash' : courseCategory(course);
   const tall = block.end - block.start >= 1;
   return (
     <button type="button" className={`block ${category}`} style={style} onClick={() => onOpen(course)}
-      aria-label={`${courseName(course)}，週${DAY_NAMES[block.day - 1]}第 ${block.start}${block.end > block.start ? `–${block.end}` : ''} 節${block.clash ? '，衝堂' : ''}`}>
-      <span className="name">{courseName(course)}</span>
-      {block.clash ? <span className="flag">衝堂</span> : (
+      aria-label={t('blockAria', name, dayLabel(block.day, lang, 'long'), block.start, block.end, block.clash)}>
+      <span className="name">{name}</span>
+      {block.clash ? <span className="flag">{t('clash')}</span> : (
         <>
-          {tall && <span className="sub">{teacherName(course)}・{roomOf(block)}</span>}
-          <span className="code">{courseKey(course).replace('_', '')} · {String(course.type || '').replace('Required', '必修')} · {credits(course)}</span>
+          {tall && <span className="sub">{teacherName(course, lang)}{lang === 'en' ? ' · ' : '・'}{roomOf(block, lang)}</span>}
+          <span className="code">{courseKey(course).replace('_', '')} · {courseTypeLabel(course, lang)} · {credits(course)}</span>
         </>
       )}
     </button>
@@ -54,15 +56,16 @@ function BlockButton({ block, onOpen, style }) {
 }
 
 export function WeekGrid({ courses, conflicts, onOpen, compact = false }) {
+  const { t, lang } = useI18n();
   const { blocks, days, lastPeriod } = useMemo(() => layout(courses, conflicts), [courses, conflicts]);
   const periods = Array.from({ length: lastPeriod }, (_, index) => index + 1);
   const columns = `${compact ? 64 : 76}px repeat(${days}, minmax(${compact ? 90 : 110}px, 1fr))`;
   return (
     <div className="grid-wrap">
-      <div className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px repeat(${periods.length}, ${ROW}px)` }} role="table" aria-label="週課表">
+      <div className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px repeat(${periods.length}, ${ROW}px)` }} role="table" aria-label={t('weekGrid')}>
         <div className="corner" role="columnheader" style={{ gridColumn: 1, gridRow: 1 }} />
         {Array.from({ length: days }, (_, index) => (
-          <div key={index} className="dayh" role="columnheader" style={{ gridColumn: index + 2, gridRow: 1 }}>週{DAY_NAMES[index]}{!compact && <small>{DAY_EN[index]}</small>}</div>
+          <div key={index} className="dayh" role="columnheader" style={{ gridColumn: index + 2, gridRow: 1 }}>{dayLabel(index + 1, lang)}</div>
         ))}
         {periods.map((period) => (
           <React.Fragment key={period}>
@@ -89,41 +92,42 @@ export function WeekGrid({ courses, conflicts, onOpen, compact = false }) {
 }
 
 export function DayView({ courses, conflicts, day, setDay, onOpen }) {
+  const { t, lang } = useI18n();
   const { blocks, days } = useMemo(() => layout(courses, conflicts), [courses, conflicts]);
   const today = blocks.filter((block) => block.day === day).sort((a, b) => a.start - b.start);
   const rows = [];
   today.forEach((block, index) => {
     const previous = today[index - 1];
     if (previous && block.start > previous.end + 1) {
-      rows.push(<div key={`gap-${index}`} className="gap">空堂　{PERIOD_TIMES[previous.end][1]} – {PERIOD_TIMES[block.start][0]}</div>);
+      rows.push(<div key={`gap-${index}`} className="gap">{t('freePeriod', PERIOD_TIMES[previous.end][1], PERIOD_TIMES[block.start][0])}</div>);
     }
     rows.push(
       <div key={`${courseKey(block.course)}-${block.start}`} className="agenda-row">
         <div className="agenda-time">{PERIOD_TIMES[block.start][0]}<small>{PERIOD_TIMES[block.end][1]}</small></div>
         <button type="button" className={`block ${block.clash ? 'clash' : courseCategory(block.course)}`} onClick={() => onOpen(block.course)}>
-          <span className="name" style={{ fontSize: 17 }}>{courseName(block.course)}</span>
-          <span className="sub">第 {block.start}{block.end > block.start ? `–${block.end}` : ''} 節・{teacherName(block.course)}・{roomOf(block)}</span>
-          <span className="code">{courseKey(block.course).replace('_', '')} · {block.course.type} · {credits(block.course)}{block.clash ? ' · 衝堂' : ''}</span>
+          <span className="name" style={{ fontSize: 17 }}>{courseName(block.course, lang)}</span>
+          <span className="sub">{[t('periodsLabel', block.start, block.end), teacherName(block.course, lang), roomOf(block, lang)].join(lang === 'en' ? ' · ' : '・')}</span>
+          <span className="code">{courseKey(block.course).replace('_', '')} · {courseTypeLabel(block.course, lang)} · {credits(block.course)}{block.clash ? ` · ${t('clash')}` : ''}</span>
         </button>
       </div>,
     );
   });
   return (
     <>
-      <div className="daybar" style={{ '--days': days }} role="tablist" aria-label="選擇星期">
+      <div className="daybar" style={{ '--days': days }} role="tablist" aria-label={t('chooseDay')}>
         {Array.from({ length: days }, (_, index) => {
           const list = blocks.filter((block) => block.day === index + 1);
           const clash = list.some((block) => block.clash);
           const count = new Set(list.map((block) => courseKey(block.course))).size;
           return (
             <button key={index} type="button" role="tab" className={`daybtn ${clash ? 'clash' : ''}`} aria-pressed={day === index + 1} aria-selected={day === index + 1} onClick={() => setDay(index + 1)}>
-              <b>{DAY_NAMES[index]}</b><small>{clash ? '衝堂' : count}</small>
+              <b>{dayLabel(index + 1, lang, 'short')}</b><small>{clash ? t('clash') : count}</small>
             </button>
           );
         })}
       </div>
       <div className="agenda">
-        {rows.length ? rows : <p className="muted" style={{ textAlign: 'center', padding: '28px 0' }}>週{DAY_NAMES[day - 1]}沒有課。</p>}
+        {rows.length ? rows : <p className="muted" style={{ textAlign: 'center', padding: '28px 0' }}>{t('noClassesOn', dayLabel(day, lang, 'long'))}</p>}
       </div>
     </>
   );

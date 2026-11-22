@@ -4,6 +4,16 @@ import { termKey } from '../lib/termScheduleStore.js';
 
 export const DAY_NAMES = ['一', '二', '三', '四', '五', '六'];
 export const DAY_EN = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LONG_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** 星期標籤。style：short（一／Mon）、week（週一／Mon）、long（週一／Monday）。 */
+export function dayLabel(day, lang = 'zh', style = 'week') {
+  const index = Number(day) - 1;
+  if (lang === 'en') return (style === 'long' ? DAY_LONG_EN : DAY_SHORT_EN)[index] || String(day);
+  const name = DAY_NAMES[index] || String(day);
+  return style === 'short' ? name : `週${name}`;
+}
 export const PERIOD_TIMES = {
   1: ['08:10', '09:00'], 2: ['09:10', '10:00'], 3: ['10:10', '11:00'], 4: ['11:10', '12:00'],
   5: ['12:10', '13:00'], 6: ['13:10', '14:00'], 7: ['14:10', '15:00'], 8: ['15:10', '16:00'],
@@ -16,13 +26,37 @@ export function courseKey(course) {
   return `${course.baseId || course.cos_id}_${course.classCode || course.cos_class || 'A'}`;
 }
 
-export function courseName(course) {
-  const name = String(course?.name || course?.cos_cname || course?.cos_name || course?.cos_id || '');
-  return name.replace(/^[^,]+,[^,]+,[^ ]+\s*/, '').trim() || course?.cos_id || '未命名課程';
+const stripPrefix = (name) => String(name || '').replace(/^[^,]+,[^,]+,[^ ]+\s*/, '').trim();
+const hasHan = (text) => /[㐀-鿿]/.test(String(text || ''));
+
+/** 課名。英文介面用官方英文課名（cos_name），沒有時才退回中文課名。 */
+export function courseName(course, lang = 'zh') {
+  if (lang === 'en') {
+    const english = stripPrefix(course?.cos_name);
+    if (english && !hasHan(english)) return english;
+  }
+  const name = stripPrefix(course?.name || course?.cos_cname || course?.cos_name || course?.cos_id);
+  return name || course?.cos_id || (lang === 'en' ? 'Untitled course' : '未命名課程');
 }
 
-export function teacherName(course) {
-  return String(course?.teacher_name || course?.teacher || '教師未定').replace(/\([^()]*\)/g, '').trim() || '教師未定';
+const titleCase = (word) => String(word || '').toLowerCase().replace(/(^|[-\s])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+
+/** 教師姓名。英文介面用括號內的拼音（例如「陳子秝(TZU-LI,CHEN)」→ Tzu-Li Chen）。 */
+export function teacherName(course, lang = 'zh') {
+  const raw = String(course?.teacher_name || course?.teacher || '');
+  if (lang === 'en') {
+    const romanized = [...raw.matchAll(/\(([^()]*)\)/g)]
+      .map(([, inner]) => inner.trim())
+      .filter((inner) => inner && !hasHan(inner))
+      .map((inner) => {
+        const [given, family] = inner.split(',').map((part) => part.trim());
+        return family ? `${titleCase(given)} ${titleCase(family)}` : titleCase(given);
+      });
+    if (romanized.length) return romanized.join(', ');
+    const plain = raw.replace(/\([^()]*\)/g, '').trim();
+    return plain && !hasHan(plain) ? plain : 'TBA';
+  }
+  return raw.replace(/\([^()]*\)/g, '').trim() || '教師未定';
 }
 
 export function selectionMessage(course) {
@@ -55,6 +89,53 @@ export function courseCategory(course) {
 }
 
 export const CATEGORY_LABEL = { req: '必修', ele: '選修', ge: '通識・共同' };
+const CATEGORY_LABEL_EN = { req: 'Required', ele: 'Elective', ge: 'General & common' };
+
+export function categoryLabel(category, lang = 'zh') {
+  return (lang === 'en' ? CATEGORY_LABEL_EN : CATEGORY_LABEL)[category] || category;
+}
+
+/** 課別文字：中文沿用官方選別（院必修、系必修…），英文用三大類。 */
+export function courseTypeLabel(course, lang = 'zh') {
+  if (lang === 'en') return categoryLabel(courseCategory(course), 'en');
+  return String(course?.cos_type_name || course?.type || '').replace('Required', '必修') || categoryLabel(courseCategory(course));
+}
+
+/** 教室；「地點未定」在英文介面顯示 TBA。 */
+export function roomLabel(room, lang = 'zh') {
+  if (!room || room === '地點未定') return lang === 'en' ? 'TBA' : '地點未定';
+  return room;
+}
+
+// 官方資料只有中文系所簡稱，英文名稱在此對照（找不到時顯示系所代碼）。
+const DEPT_EN = {
+  300: 'College of Engineering', 302: 'Mechanical Engineering', 303: 'Chemical Engineering & Materials Science',
+  304: 'Computer Science & Engineering', 305: 'Industrial Engineering & Management', 309: 'International Program in Engineering',
+  310: 'International Program in Electrical & Communication Engineering', 311: 'Electrical Engineering (Group A)',
+  312: 'Electrical Engineering (Group B)', 313: 'Electrical Engineering (Group C)', 322: 'Mechanical Engineering (Master)',
+  323: 'Chemical Engineering & Materials Science (Master)', 325: 'Industrial Engineering & Management (Master)',
+  326: 'Electrical Engineering (Master)', 329: 'Biotechnology (Master)', 331: 'Electrical Engineering (Master, Group A)',
+  332: 'Electrical Engineering (Master, Group B)', 333: 'Electrical Engineering (Master, Group C)',
+  340: 'Intelligent Electrical Engineering (Master)', 505: 'College of Management Bachelor Program',
+  530: 'Business Administration (Master)', 531: 'Finance & Accounting (Master)', 532: 'Management (Executive Master)',
+  554: 'Management (PhD)', 600: 'College of Humanities & Social Sciences', 601: 'Applied Foreign Languages',
+  602: 'Chinese Linguistics & Literature', 603: 'Art & Design', 604: 'Social & Policy Sciences',
+  608: 'International Program in Humanities & Social Sciences', 621: 'Applied Foreign Languages (Master)',
+  622: 'Chinese Linguistics & Literature (Master)', 623: 'Art & Design (Master)', 624: 'Social & Policy Sciences (Master)',
+  656: 'Cultural Industries (PhD)', 700: 'College of Informatics', 701: 'Information Management',
+  702: 'Information Communication', 705: 'International Program in Informatics', 721: 'Information Management (Master)',
+  722: 'Information Communication (Master)', 724: 'Computer Science & Engineering (Master)', 725: 'Biomedical Engineering (Master)',
+  800: 'College of Electrical & Communication Engineering', 901: 'General Education', 903: 'Military Training Office',
+  904: 'Physical Education Office', 906: 'International Language & Culture Center', 909: 'Interdisciplinary Exploration',
+  910: 'AI Alliance', A00: 'College of Medicine & Nursing', A11: 'Nursing', A21: 'Graduate Institute of Medical Research',
+};
+
+/** 系所顯示名稱：中文用官方簡稱（含代碼），英文用對照表；對照表沒有的只顯示代碼。 */
+export function deptLabel(no, zhName = '', lang = 'zh') {
+  const code = String(no || '').trim();
+  if (lang === 'en') return DEPT_EN[code] ? `${code} ${DEPT_EN[code]}` : `Dept. ${code}`;
+  return zhName || code;
+}
 
 export function credits(course) {
   const value = Number(course?.credits ?? course?.credit ?? 0);
@@ -116,13 +197,13 @@ export function conflictsWith(course, courses) {
 }
 
 /** 「週二 8–10」這種精簡寫法；跨日以「、」分隔。 */
-export function formatTimes(course) {
+export function formatTimes(course, lang = 'zh') {
   const byDay = new Map();
   for (const code of timeCodes(course)) {
     const day = Math.floor(code / 100);
     byDay.set(day, [...(byDay.get(day) || []), code % 100]);
   }
-  if (!byDay.size) return '時間未定';
+  if (!byDay.size) return lang === 'en' ? 'TBA' : '時間未定';
   return [...byDay.entries()].sort((a, b) => a[0] - b[0]).map(([day, periods]) => {
     const sorted = [...new Set(periods)].sort((a, b) => a - b);
     const ranges = [];
@@ -131,8 +212,8 @@ export function formatTimes(course) {
       if (last && p === last[1] + 1) last[1] = p;
       else ranges.push([p, p]);
     }
-    return `週${DAY_NAMES[day - 1] || day} ${ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(',')}`;
-  }).join('、');
+    return `${dayLabel(day, lang)} ${ranges.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(',')}`;
+  }).join(lang === 'en' ? ', ' : '、');
 }
 
 /** 連續節次合併成一個區塊，供課表格線繪製。 */
@@ -158,8 +239,9 @@ export function blocksFor(courses) {
   return blocks;
 }
 
-export function termLabel(term) {
+export function termLabel(term, lang = 'zh') {
   const year = String(term?.academicYear || '');
+  if (lang === 'en') return `AY ${year} ${{ 1: 'Fall', 2: 'Spring', 3: 'Summer' }[String(term?.semester)] || ''}`.trim();
   const words = year.split('').map((digit) => CHINESE_DIGITS[Number(digit)] || digit).join('');
   const semester = { 1: '上學期', 2: '下學期', 3: '暑期' }[String(term?.semester)] || '';
   return `${words}學年度　${semester}`;
@@ -172,7 +254,7 @@ export function filterCourses(allCourses, { query = '', dept = 'ALL', category =
     if (category !== 'ALL' && courseCategory(course) !== category) return false;
     if (day !== 'ALL' && !timeCodes(course).some((code) => Math.floor(code / 100) === Number(day))) return false;
     if (q) {
-      const haystack = `${courseName(course)} ${course.cos_name || ''} ${course.teacher_name || ''} ${course.cos_id || ''}`.toLowerCase();
+      const haystack = `${courseName(course)} ${course.cos_name || ''} ${course.teacher_name || ''} ${teacherName(course, 'en')} ${course.cos_id || ''}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     if (noConflictWith && conflictsWith(course, noConflictWith).length) return false;
@@ -210,8 +292,9 @@ export function parseShareHash(hash) {
 const ICS_TIMES = Object.fromEntries(Object.entries(PERIOD_TIMES).map(([p, [s, e]]) => [p, [s.replace(':', '') + '00', e.replace(':', '') + '00']]));
 
 /** 每週重複 18 週的行事曆；startDate 為學期第一週任一天（台北時間）。 */
-export function buildIcs(courses, term, startDate = new Date()) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//YZU Classes//new001//ZH-TW', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:元智課表 ${termKey(term)}`];
+export function buildIcs(courses, term, startDate = new Date(), lang = 'zh') {
+  const calendarName = lang === 'en' ? `YZU schedule ${termKey(term)}` : `元智課表 ${termKey(term)}`;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//YZU Classes//new001//${lang === 'en' ? 'EN' : 'ZH-TW'}`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${calendarName}`];
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const weekday = startDate.getDay() || 7;
   for (const block of blocksFor(courses)) {
@@ -226,9 +309,9 @@ export function buildIcs(courses, term, startDate = new Date()) {
       `DTSTART;TZID=Asia/Taipei:${ymd}T${ICS_TIMES[block.start][0]}`,
       `DTEND;TZID=Asia/Taipei:${ymd}T${ICS_TIMES[block.end][1]}`,
       'RRULE:FREQ=WEEKLY;COUNT=18',
-      `SUMMARY:${courseName(block.course).replace(/[,;\\]/g, ' ')}`,
+      `SUMMARY:${courseName(block.course, lang).replace(/[,;\\]/g, ' ')}`,
       `LOCATION:${String(room === '地點未定' ? '' : room).replace(/[,;\\]/g, ' ')}`,
-      `DESCRIPTION:${courseKey(block.course).replace('_', ' ')}・${teacherName(block.course).replace(/[,;\\]/g, ' ')}`,
+      `DESCRIPTION:${courseKey(block.course).replace('_', ' ')}${lang === 'en' ? ' · ' : '・'}${teacherName(block.course, lang).replace(/[,;\\]/g, ' ')}`,
       'END:VEVENT',
     );
   }

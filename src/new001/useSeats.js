@@ -61,7 +61,7 @@ export function useSeats({ user, db, permissions, term }) {
     },
     refresh: async (deptNos) => {
       const unique = [...new Set(deptNos.filter(Boolean))].slice(0, 5);
-      if (!unique.length) throw new Error('這門課缺少系所資料，無法查詢。');
+      if (!unique.length) throw Object.assign(new Error('這門課缺少系所資料，無法查詢。'), { code: 'seats/no-dept' });
       const result = await seatApi(user, 'POST', 'refresh', { term: key, deptNos: unique });
       const now = new Date();
       setBoard((previous) => ({ ...previous, ...Object.fromEntries(Object.entries(result.seats).map(([k, s]) => [k, { ...s, at: now }])) }));

@@ -1,38 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Clock, Copy, Download, FileText, Image as ImageIcon, QrCode, RefreshCw, ScrollText, Trash2, Upload } from 'lucide-react';
+import { CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Pencil, QrCode, RefreshCw, ScrollText, Trash2, Upload, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { buildIcs, shareUrl } from './model.js';
 import { formatRegistrationDate, getRegistrationInfo, registrationEventStatus } from '../lib/registrationInfo.js';
 import { termKey } from '../lib/termScheduleStore.js';
+import { errorMessage, useI18n } from './i18n.js';
+import { formatGregorianDate, registrationEnglish } from './registrationEn.js';
 
-async function captureGrid(theme) {
+async function captureGrid(theme, t) {
   const node = document.getElementById('n1-grid');
-  if (!node) throw new Error('找不到課表畫面。');
+  if (!node) throw new Error(t('gridMissing'));
   const { default: html2canvas } = await import('html2canvas');
   return html2canvas(node, { backgroundColor: theme === 'night' ? '#121822' : '#FFFDF8', scale: 2, useCORS: false, logging: false });
 }
 
 export function useExports(ws, theme) {
   const toast = useToast();
+  const { t, lang } = useI18n();
   const name = `YZU_${termKey(ws.term)}_${ws.activeSheet.name}`;
   const guard = () => {
-    if (!ws.courses.length) { toast('目前工作表沒有課程。', 'error'); return false; }
-    if (ws.conflicts.length) toast('注意：課表仍有衝堂。');
+    if (!ws.courses.length) { toast(t('sheetEmpty'), 'error'); return false; }
+    if (ws.conflicts.length) toast(t('stillClash'));
     return true;
   };
   return {
     image: async () => {
       if (!guard()) return;
       try {
-        const canvas = await captureGrid(theme);
-        canvas.toBlob((blob) => { download(`${name}.png`, blob); toast('已存成圖片。'); }, 'image/png');
-      } catch (error) { toast(error.message || '存成圖片失敗。', 'error'); }
+        const canvas = await captureGrid(theme, t);
+        canvas.toBlob((blob) => { download(`${name}.png`, blob); toast(t('imageSaved')); }, 'image/png');
+      } catch { toast(t('imageFailed'), 'error'); }
     },
     pdf: async () => {
       if (!guard()) return;
       try {
-        const [canvas, { jsPDF }] = await Promise.all([captureGrid(theme), import('jspdf')]);
+        const [canvas, { jsPDF }] = await Promise.all([captureGrid(theme, t), import('jspdf')]);
         const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
         const width = pdf.internal.pageSize.getWidth() - 48;
         const height = Math.min(pdf.internal.pageSize.getHeight() - 48, (canvas.height / canvas.width) * width);
@@ -41,88 +44,97 @@ export function useExports(ws, theme) {
         // 與舊版相同：在 PDF 結尾附上課表資料，之後可用「匯入課表備份」從 PDF 還原。
         const data = JSON.stringify(ws.exportBackup());
         download(`${name}.pdf`, new Blob([pdf.output('blob'), '\n###YZU_SCHEDULE_DATA###\n', data, '\n###YZU_SCHEDULE_DATA_END###\n'], { type: 'application/pdf' }));
-        toast('已匯出 PDF。');
-      } catch (error) { toast(error.message || '匯出 PDF 失敗。', 'error'); }
+        toast(t('pdfSaved'));
+      } catch { toast(t('pdfFailed'), 'error'); }
     },
     ics: () => {
       if (!guard()) return;
-      download(`${name}.ics`, buildIcs(ws.courses, ws.term), 'text/calendar;charset=utf-8');
-      toast('已產生行事曆檔，可匯入手機或 Google 日曆。');
+      download(`${name}.ics`, buildIcs(ws.courses, ws.term, new Date(), lang), 'text/calendar;charset=utf-8');
+      toast(t('icsSaved'));
     },
     backup: () => {
       try {
-        download(`${name}_備份.json`, JSON.stringify(ws.exportBackup(), null, 2), 'application/json');
-        toast('已下載備份。');
-      } catch (error) { toast(error.message, 'error'); }
+        download(`${t('backupName', name)}.json`, JSON.stringify(ws.exportBackup(), null, 2), 'application/json');
+        toast(t('backupSaved'));
+      } catch (error) { toast(errorMessage(error, lang), 'error'); }
     },
   };
 }
 
 export function ShareDialog({ ws, onClose }) {
   const toast = useToast();
+  const { t } = useI18n();
   const url = shareUrl(ws.sheets, ws.term);
   const [qr, setQr] = useState('');
   useEffect(() => {
     QRCode.toDataURL(url, { margin: 1, width: 440, errorCorrectionLevel: 'M' }).then(setQr).catch(() => setQr(''));
   }, [url]);
   return (
-    <Dialog label="分享課表" onClose={onClose}>
-      <DialogHead kicker="SHARE · 分享" title="分享課表" sub="連結只包含課號，不含個人資料。對方打開後可選擇覆蓋或合併。" onClose={onClose} />
-      {qr ? <img className="qr" src={qr} alt="分享連結的 QR Code" /> : <p className="note">連結太長，無法產生 QR Code。</p>}
-      <label className="label" htmlFor="n1-share" style={{ marginTop: 16 }}>連結</label>
+    <Dialog label={t('shareTitle')} onClose={onClose}>
+      <DialogHead kicker={t('shareKicker')} title={t('shareTitle')} sub={t('shareSub')} onClose={onClose} />
+      {qr ? <img className="qr" src={qr} alt={t('shareQrAlt')} /> : <p className="note">{t('shareTooLong')}</p>}
+      <label className="label" htmlFor="n1-share" style={{ marginTop: 16 }}>{t('shareLinkLabel')}</label>
       <input id="n1-share" className="field mono" readOnly value={url} onFocus={(event) => event.target.select()} style={{ fontSize: 12 }} />
       <div className="actions">
         <button type="button" className="btn primary" onClick={async () => {
-          try { await navigator.clipboard.writeText(url); toast('已複製連結。'); } catch { toast('無法複製，請手動選取連結。', 'error'); }
-        }}>複製連結</button>
+          try { await navigator.clipboard.writeText(url); toast(t('linkCopied')); } catch { toast(t('copyFailed'), 'error'); }
+        }}>{t('copyLink')}</button>
       </div>
     </Dialog>
   );
 }
 
 export function ScheduleDialog({ ws, onClose }) {
+  const { t, lang } = useI18n();
   const info = getRegistrationInfo(ws.term);
+  const english = lang === 'en' ? registrationEnglish(termKey(ws.term)) : null;
+  const date = lang === 'en' ? formatGregorianDate : formatRegistrationDate;
+  // 英文介面只顯示有翻譯的項目，避免中英混雜。
+  const events = !info ? [] : info.events
+    .map((event) => (lang === 'en' ? (english?.events[event.id] ? { ...event, title: english.events[event.id][0], audience: english.events[event.id][1] } : null) : event))
+    .filter(Boolean);
+  const rules = !info ? [] : lang === 'en' ? (english?.rules || []).map(([title, text]) => ({ title, text })) : info.rules;
   return (
-    <Dialog label="選課時程與規則" onClose={onClose} wide>
-      <DialogHead kicker={`REGISTRATION · ${termKey(ws.term)}`} title="選課時程與規則" onClose={onClose} />
-      {!info ? <p className="note">這個學期還沒有整理好的官方時程。</p> : (
+    <Dialog label={t('registration')} onClose={onClose} wide>
+      <DialogHead kicker={t('regKicker', termKey(ws.term))} title={t('registration')} onClose={onClose} />
+      {!info || (lang === 'en' && !english) ? <p className="note">{t('regNone')}</p> : (
         <>
           <ol className="timeline" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {info.events.map((event) => {
+            {events.map((event) => {
               const status = registrationEventStatus(event);
               return (
                 <li key={event.id} style={{ opacity: status === 'ended' ? 0.55 : 1 }}>
-                  <div className="when">{formatRegistrationDate(event.startDate)}{event.startTime ? ` ${event.startTime}` : ''}{event.endDate ? ` – ${formatRegistrationDate(event.endDate)}${event.endTime ? ` ${event.endTime}` : ''}` : ''}</div>
-                  <div className={status === 'active' ? 'active' : ''}>{event.title}{status === 'active' ? '（進行中）' : ''}</div>
+                  <div className="when">{date(event.startDate)}{event.startTime ? ` ${event.startTime}` : ''}{event.endDate ? ` – ${date(event.endDate)}${event.endTime ? ` ${event.endTime}` : ''}` : ''}</div>
+                  <div className={status === 'active' ? 'active' : ''}>{event.title}{status === 'active' ? t('regActive') : ''}</div>
                   <div className="note">{event.audience}</div>
                 </li>
               );
             })}
           </ol>
           <div className="rule" />
-          {info.rules.map((rule) => (
+          {rules.map((rule) => (
             <div key={rule.title} style={{ marginBottom: 12 }}>
               <div className="label">{rule.title}</div>
               <p className="note" style={{ margin: 0 }}>{rule.text}</p>
             </div>
           ))}
-          <p className="note">資料於 {info.checkedAt} 整理自 <a href={info.sources.timetable.url} target="_blank" rel="noreferrer noopener">官方選課時間表</a>，以學校公告為準。</p>
+          <p className="note">{t('regSource', date(info.checkedAt))} <a href={info.sources.timetable.url} target="_blank" rel="noreferrer noopener">{t('regSourceLink')}</a>{t('regSourceTail')}</p>
         </>
       )}
     </Dialog>
   );
 }
 
-export function ToolList({ ws, theme, onShare, onSchedule, onGuide, phone = false }) {
+/**
+ * 所有工具的定義（手機清單與電腦版果凍選單共用）。
+ * 回傳 { groups: [{ id, title, items: [{ id, icon, label, onClick, danger, end }] }], input }。
+ */
+export function useToolGroups({ ws, theme, onShare, onSchedule, onGuide, onRename }) {
   const toast = useToast();
+  const { t, lang } = useI18n();
   const exports = useExports(ws, theme);
   const fileRef = useRef(null);
   const updated = ws.catalog.meta?.generatedAt ? new Date(ws.catalog.meta.generatedAt) : null;
-  const item = (icon, label, onClick, extra = {}) => (
-    <button type="button" className={`tool ${extra.danger ? 'danger' : ''}`} onClick={onClick}>
-      {icon}<span>{label}</span>{extra.end && <span className="end">{extra.end}</span>}
-    </button>
-  );
   const onFile = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -136,46 +148,131 @@ export function ToolList({ ws, theme, onShare, onSchedule, onGuide, phone = fals
         if (start >= 0 && end > start) text = text.slice(start + 23, end);
         toast(ws.importBackup(text));
       } catch (error) {
-        toast(error instanceof SyntaxError ? '這不是有效的課表備份。' : error.message, 'error');
+        toast(error instanceof SyntaxError ? t('invalidBackup') : errorMessage(error, lang), 'error');
       }
     };
     reader.readAsText(file);
   };
-  const exportsGroup = (
-    <>
-      {item(<ImageIcon size={17} />, '存成圖片', exports.image)}
-      {item(<FileText size={17} />, 'PDF（可再匯入）', exports.pdf)}
-      {item(<CalendarDays size={17} />, '加入手機行事曆（.ics）', exports.ics)}
-      {item(<Download size={17} />, '下載課表備份（.json）', exports.backup)}
-      {item(<QrCode size={17} />, '分享連結・QR Code', onShare)}
-      {item(<Upload size={17} />, '匯入課表備份', () => fileRef.current?.click())}
-    </>
-  );
-  const infoGroup = (
-    <>
-      {!phone && item(<Copy size={17} />, '複製目前工作表', () => { ws.duplicateSheet(); toast('已複製工作表。'); })}
-      {item(<Clock size={17} />, '選課時程與規則', onSchedule)}
-      {item(<RefreshCw size={17} />, '資料更新', () => toast(updated ? `課程資料 ${updated.toLocaleString('zh-TW')} 更新。` : '課程資料更新時間未知。'), { end: updated ? `${updated.getMonth() + 1}/${updated.getDate()}` : '' })}
-      {item(<ScrollText size={17} />, '使用說明・隱私權政策', onGuide)}
-    </>
-  );
+  const sheetName = ws.activeSheet.name;
+  const groups = [
+    {
+      id: 'export',
+      title: t('groupExport'),
+      items: [
+        { id: 'image', icon: ImageIcon, label: t('saveImage'), onClick: exports.image },
+        { id: 'pdf', icon: FileText, label: t('exportPdf'), onClick: exports.pdf },
+        { id: 'ics', icon: CalendarDays, label: t('exportIcs'), onClick: exports.ics },
+        { id: 'backup', icon: Download, label: t('downloadBackup'), onClick: exports.backup },
+        { id: 'share', icon: QrCode, label: t('shareLink'), onClick: onShare },
+        { id: 'import', icon: Upload, label: t('importBackup'), onClick: () => fileRef.current?.click() },
+      ],
+    },
+    {
+      id: 'sheet',
+      title: t('groupSheet'),
+      items: [
+        { id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename },
+        { id: 'duplicate', icon: Copy, label: t('duplicateSheet'), onClick: () => { ws.duplicateSheet(); toast(t('sheetDuplicated')); } },
+        { id: 'clear', icon: Eraser, label: t('clearSheet'), danger: true, onClick: () => {
+          if (window.confirm(t('clearSheetConfirm', sheetName))) { ws.clearSheet(); toast(t('sheetCleared')); }
+        } },
+        ...(ws.sheets.length > 1 ? [{ id: 'delete', icon: Trash2, label: t('deleteSheet'), danger: true, onClick: () => {
+          if (window.confirm(t('deleteSheetConfirm', sheetName))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
+        } }] : []),
+      ],
+    },
+    {
+      id: 'info',
+      title: t('groupInfo'),
+      items: [
+        { id: 'registration', icon: Clock, label: t('registration'), onClick: onSchedule },
+        { id: 'data', icon: RefreshCw, label: t('dataUpdate'), end: updated ? `${updated.getMonth() + 1}/${updated.getDate()}` : '',
+          onClick: () => toast(updated ? t('dataUpdatedAt', updated.toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW')) : t('dataUpdateUnknown')) },
+        { id: 'guide', icon: ScrollText, label: t('guidePrivacy'), onClick: onGuide },
+      ],
+    },
+  ];
   const input = <input ref={fileRef} type="file" accept=".json,.pdf,application/json,application/pdf" hidden onChange={onFile} />;
-  if (phone) {
-    return (
-      <>
-        {input}
-        <div className="panel"><div className="kicker" style={{ padding: '10px 0 4px' }}>Export · 匯出與分享</div><div className="list">{exportsGroup}</div></div>
-        <div className="panel"><div className="kicker" style={{ padding: '10px 0 4px' }}>Info · 資訊</div><div className="list">{infoGroup}</div></div>
-        <div className="panel"><div className="list">{item(<Trash2 size={17} />, '清空目前工作表', () => {
-          if (window.confirm(`確定清空「${ws.activeSheet.name}」？`)) { ws.clearSheet(); toast('已清空。'); }
-        }, { danger: true })}{ws.sheets.length > 1 && item(<Trash2 size={17} />, '刪除目前工作表', () => {
-          if (window.confirm(`刪除工作表「${ws.activeSheet.name}」？`)) { ws.deleteSheet(ws.activeSheet.id); toast('已刪除工作表。'); }
-        }, { danger: true })}</div></div>
-      </>
-    );
-  }
-  const removeSheet = ws.sheets.length > 1 && item(<Trash2 size={17} />, '刪除目前工作表', () => {
-    if (window.confirm(`刪除工作表「${ws.activeSheet.name}」？`)) { ws.deleteSheet(ws.activeSheet.id); toast('已刪除工作表。'); }
-  }, { danger: true });
-  return <>{input}{exportsGroup}{infoGroup}{removeSheet}</>;
+  return { groups, input };
+}
+
+/** 手機「工具」分頁：分組清單。 */
+export function ToolList(props) {
+  const { groups, input } = useToolGroups(props);
+  return (
+    <>
+      {input}
+      {groups.map((group) => (
+        <div key={group.id} className="panel">
+          <div className="kicker" style={{ padding: '10px 0 4px' }}>{group.title}</div>
+          <div className="list">
+            {group.items.map(({ id, icon: Icon, label, onClick, danger, end }) => (
+              <button key={id} type="button" className={`tool ${danger ? 'danger' : ''}`} onClick={onClick}>
+                <Icon size={17} /><span>{label}</span>{end && <span className="end">{end}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * 電腦版與平板：左上角「工具」按鈕彈出的果凍選單，蓋住側欄的找課區，列出所有工具。
+ * 點選工具、按 Esc 或點選單外面都會關閉。groups 由外層的 useToolGroups 產生（檔案選擇框也放在外層，
+ * 選單關閉後「匯入課表備份」仍收得到選好的檔案）。
+ */
+export function ToolMenu({ groups, onClose, anchorRef }) {
+  const { t } = useI18n();
+  const ref = useRef(null);
+  const [closing, setClosing] = useState(false);
+  const close = () => {
+    if (closing) return;
+    setClosing(true);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(onClose, reduce ? 0 : 170);
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    ref.current?.querySelector('.jelly-item')?.focus();
+    const onKey = (event) => { if (event.key === 'Escape') closeRef.current(); };
+    const onDown = (event) => {
+      if (ref.current?.contains(event.target) || anchorRef?.current?.contains(event.target)) return;
+      closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown); };
+  }, [anchorRef]);
+
+  let index = 0;
+  return (
+    <div ref={ref} className={`jelly-menu ${closing ? 'closing' : ''}`} role="dialog" aria-label={t('tools')}>
+      <div className="jelly-head">
+        <span className="jelly-title">{t('tools')}</span>
+        <button type="button" className="btn icon ghost" aria-label={t('close')} onClick={close}><X size={16} /></button>
+      </div>
+      {groups.map((group) => (
+        <section key={group.id} className="jelly-group" aria-label={group.title}>
+          <div className="kicker">{group.title}</div>
+          <div className="jelly-grid">
+            {group.items.map(({ id, icon: Icon, label, onClick, danger, end }) => {
+              index += 1;
+              return (
+                <button key={id} type="button" className={`jelly-item ${danger ? 'danger' : ''}`} style={{ '--i': index }}
+                  onClick={() => { close(); onClick?.(); }}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{label}</span>
+                  {end && <small>{end}</small>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 }

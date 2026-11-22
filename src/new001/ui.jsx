@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from './i18n.js';
 
 // ---------- 晝夜主題 ----------
 const THEME_KEY = 'yzu_new001_theme';
@@ -86,6 +87,7 @@ export function Dialog({ label, onClose, children, wide = false, sheet = true })
 }
 
 export function DialogHead({ kicker, title, sub, onClose, lead = null }) {
+  const { t } = useI18n();
   return (
     <div className="dialog-head">
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', minWidth: 0 }}>
@@ -96,14 +98,14 @@ export function DialogHead({ kicker, title, sub, onClose, lead = null }) {
           {sub && <div className="muted" style={{ marginTop: 4 }}>{sub}</div>}
         </div>
       </div>
-      <button type="button" className="btn icon ghost" aria-label="關閉" data-close onClick={onClose}><X size={16} /></button>
+      <button type="button" className="btn icon ghost" aria-label={t('close')} data-close onClick={onClose}><X size={16} /></button>
     </div>
   );
 }
 
-export function initialOf(user, profile) {
-  const name = profile?.displayName || user?.displayName || user?.email || '訪';
-  return [...String(name).trim()][0] || '訪';
+export function initialOf(user, profile, fallback = '訪') {
+  const name = profile?.displayName || user?.displayName || user?.email || fallback;
+  return [...String(name).trim()][0] || fallback;
 }
 
 export function download(filename, content, type) {

@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
+import { CalendarRange, Clock, Copy, Download, LayoutGrid, Menu, Moon, Pencil, Plus, Search as SearchIcon, Sun, Trash2, User, Wrench } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
-import { DAY_NAMES, courseName, parseShareHash, termLabel } from './model.js';
+import { courseName, dayLabel, parseShareHash, termLabel } from './model.js';
 import { Dialog, DialogHead, ToastHost, useTheme, useToast } from './ui.jsx';
 import { DayView, WeekGrid } from './Timetable.jsx';
 import SearchPanel from './Search.jsx';
 import CourseDetail from './CourseDetail.jsx';
-import { ScheduleDialog, ShareDialog, ToolList } from './Tools.jsx';
-import { Avatar, AvatarMenu, CalendarMark, ProfileDialog, SchoolLoginDialog, VaultDialog, Welcome, useProfile } from './Account.jsx';
+import { ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
+import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, VaultDialog, Welcome, useProfile } from './Account.jsx';
+import { useI18n } from './i18n.js';
 import './new001.css';
 
 const WELCOME_KEY = 'yzu_new001_welcomed_v1';
@@ -25,21 +26,19 @@ function useMedia(query) {
   return match;
 }
 
-function conflictText(conflicts) {
+function conflictText(conflicts, t, lang) {
   const byPair = new Map();
   for (const { code, courses } of conflicts) {
-    const names = courses.map(courseName).join('與');
+    const names = courses.map((course) => courseName(course, lang));
     const day = Math.floor(code / 100);
-    const id = `${day}|${names}`;
+    const id = `${day}|${names.join('|')}`;
     const entry = byPair.get(id) || { day, names, periods: [] };
     entry.periods.push(code % 100);
     byPair.set(id, entry);
   }
-  return [...byPair.values()].map(({ day, names, periods }) => {
-    const first = Math.min(...periods);
-    const last = Math.max(...periods);
-    return `週${DAY_NAMES[day - 1]}第 ${first}${last > first ? `–${last}` : ''} 節：${names}衝堂`;
-  }).join('；');
+  return [...byPair.values()].map(({ day, names, periods }) => (
+    t('conflictLine', dayLabel(day, lang, lang === 'en' ? 'long' : 'week'), Math.min(...periods), Math.max(...periods), names)
+  )).join(t('conflictJoin'));
 }
 
 function GoogleMark() {
@@ -48,9 +47,10 @@ function GoogleMark() {
 
 function Inner({ account }) {
   const { user, db, permissions, controller, sync, onSignIn, onSignOut, isAdmin } = account;
+  const { t, lang } = useI18n();
   const toast = useToast();
   const theme = useTheme();
-  const ws = useWorkspace({ controller });
+  const ws = useWorkspace({ controller, t });
   const seats = useSeats({ user, db, permissions, term: ws.term });
   const [profile, setProfile] = useProfile();
   const phone = useMedia('(max-width: 767px)');
@@ -62,11 +62,13 @@ function Inner({ account }) {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [tab, setTab] = useState('schedule');
   const [drawer, setDrawer] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [view, setView] = useState('day');
   const [day, setDay] = useState(() => { const d = new Date().getDay(); return d >= 1 && d <= 5 ? d : 1; });
   const [renaming, setRenaming] = useState(null);
   const [incoming, setIncoming] = useState(null);
-  const searchRef = useRef(null);
+  const toolsButtonRef = useRef(null);
+  const sep = lang === 'en' ? ' · ' : '・';
 
   // 個人資料的系所當作找課預設篩選。
   useEffect(() => {
@@ -79,31 +81,58 @@ function Inner({ account }) {
     const shared = parseShareHash(window.location.hash);
     if (!shared) return;
     if (shared.term && termKey(shared.term) !== termKey(ws.term)) {
-      if (ws.terms.some((t) => termKey(t) === termKey(shared.term))) ws.setTerm(shared.term);
-      else toast(`分享的課表屬於 ${termKey(shared.term)}，目前沒有該學期資料。`, 'error');
+      if (ws.terms.some((item) => termKey(item) === termKey(shared.term))) ws.setTerm(shared.term);
+      else toast(t('sharedTermMissing', termKey(shared.term)), 'error');
       return;
     }
     setIncoming(shared);
   }, [ws.catalog.status, ws.term]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleCourse = useCallback((course) => {
+    const name = courseName(course, lang);
     if (ws.hasCourse(course)) {
       ws.removeCourse(course);
-      toast(`已移出 ${courseName(course)}。`);
+      toast(t('removed', name));
       return;
     }
     const result = ws.addCourse(course);
-    if (result.ok) toast(result.clashes?.length ? `已加入 ${courseName(course)}（衝堂）。` : `已加入 ${courseName(course)}。`);
-    else if (result.reason === 'conflict') toast(`與 ${courseName(result.clashes[0])} 衝堂。可在課表下方勾選「允許衝堂加選」。`, 'error');
-  }, [toast, ws]);
+    if (result.ok) toast(result.clashes?.length ? t('addedClash', name) : t('added', name));
+    else if (result.reason === 'conflict') toast(t('blockedClash', courseName(result.clashes[0], lang)), 'error');
+  }, [lang, t, toast, ws]);
+
+  const startRename = useCallback(() => {
+    setTab('schedule');
+    setRenaming({ id: ws.activeSheet.id, name: ws.activeSheet.name });
+  }, [ws.activeSheet.id, ws.activeSheet.name]);
+  const finishRename = () => {
+    if (!renaming) return;
+    const changed = renaming.name.trim() && renaming.name.trim() !== ws.sheets.find((sheet) => sheet.id === renaming.id)?.name;
+    ws.renameSheet(renaming.id, renaming.name);
+    setRenaming(null);
+    if (changed) toast(t('sheetRenamed'));
+  };
+  const addSheet = () => { ws.addSheet(t('newSheetName', ws.sheets.length + 1)); toast(t('sheetAdded')); };
+  const duplicateSheet = () => { ws.duplicateSheet(); toast(t('sheetDuplicated')); };
+  const deleteSheet = () => {
+    if (window.confirm(t('deleteSheetConfirm', ws.activeSheet.name))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
+  };
+
+  const toolProps = { ws, theme: theme.theme, onShare: () => setDialog('share'), onSchedule: () => setDialog('schedule'), onGuide: () => setDialog('guide'), onRename: startRename };
+  // 電腦版果凍選單的工具與檔案選擇框放在這一層，選單關閉後匯入仍能收到檔案。
+  const desktopTools = useToolGroups(toolProps);
 
   const sheetIndex = Math.max(0, ws.sheets.findIndex((sheet) => sheet.id === ws.activeSheet.id)) + 1;
   const clashPairs = new Set(ws.conflicts.flatMap(({ courses }) => courses.flatMap((a, i) => courses.slice(i + 1).map((b) => [a.id, b.id].sort().join('|')))));
   const stats = { courses: ws.courses.length, credits: ws.totalCredits, clashes: clashPairs.size };
   const unscheduled = ws.courses.filter((course) => !(course.times || []).length);
   const openSearch = () => {
+    setToolsOpen(false);
     if (phone) setTab('search');
     else { setDrawer(true); setTimeout(() => document.getElementById('n1-q')?.focus(), 50); }
+  };
+  const openTools = () => {
+    if (tablet && !phone) setDrawer(true);
+    setToolsOpen((open) => !open);
   };
 
   if (!welcomed) {
@@ -114,85 +143,76 @@ function Inner({ account }) {
     );
   }
 
-  const themeButton = (
-    <button type="button" className="pill" onClick={theme.toggle} aria-label="切換晝夜主題">
-      {theme.theme === 'night' ? <Moon size={14} style={{ color: 'var(--accent)' }} /> : <Sun size={14} style={{ color: 'var(--accent)' }} />}
-      {theme.theme === 'night' ? '夜' : '晝'}
-    </button>
-  );
+  const themeIcon = theme.theme === 'night' ? <Moon size={14} style={{ color: 'var(--accent)' }} /> : <Sun size={14} style={{ color: 'var(--accent)' }} />;
 
   const termPicker = (
     <div className="section" style={{ borderTop: 'none' }}>
-      <label htmlFor="n1-term" className="kicker">Semester · 學期</label>
+      <label htmlFor="n1-term" className="kicker">{t('semester')}</label>
       <select id="n1-term" className="field" value={termKey(ws.term)} onChange={(event) => {
-        const next = ws.terms.find((t) => termKey(t) === event.target.value);
+        const next = ws.terms.find((item) => termKey(item) === event.target.value);
         if (next) ws.setTerm(next);
       }}>
-        {ws.terms.map((t) => <option key={termKey(t)} value={termKey(t)}>{termLabel(t)}（{termKey(t)}）</option>)}
+        {ws.terms.map((item) => <option key={termKey(item)} value={termKey(item)}>{termLabel(item, lang)} ({termKey(item)})</option>)}
       </select>
     </div>
   );
 
-  const sheetPicker = (
-    <div className="section">
-      <div className="section-head">
-        <span className="kicker">Worksheets · 工作表</span>
-        <button type="button" className="btn icon" style={{ width: 28, height: 28 }} aria-label="新增工作表" onClick={() => { ws.addSheet(); toast('已新增工作表。'); }}><Plus size={13} /></button>
-      </div>
-      <div className="sheets">
-        {ws.sheets.map((sheet) => (
-          <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''}`} onClick={() => ws.setActiveSheet(sheet.id)}
-            onDoubleClick={() => setRenaming({ id: sheet.id, name: sheet.name })} title="點兩下重新命名">
-            {sheet.name}
-          </button>
-        ))}
-      </div>
-      <span className="note" style={{ fontSize: 12 }}>點兩下工作表可重新命名</span>
-    </div>
-  );
-
   const searchSection = (
-    <div className="section" ref={searchRef}>
-      <span className="kicker">Search · 找課</span>
+    <div className="section">
+      <span className="kicker">{t('search')}</span>
       <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} />
     </div>
   );
 
-  const toolsSection = (
-    <div className="tools">
-      <span className="kicker" style={{ marginBottom: 6 }}>Tools · 工具</span>
-      <ToolList ws={ws} theme={theme.theme} onShare={() => setDialog('share')} onSchedule={() => setDialog('schedule')} onGuide={() => setDialog('guide')} />
+  // 課表上方的工作表列：切換、新增、重新命名、複製、刪除。
+  const sheetBar = (
+    <div className="sheetbar" role="toolbar" aria-label={t('sheetActions')}>
+      <div className="sheets" aria-label={t('worksheets')}>
+        {ws.sheets.map((sheet) => (
+          <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''}`} aria-pressed={sheet.id === ws.activeSheet.id}
+            onClick={() => ws.setActiveSheet(sheet.id)} onDoubleClick={() => setRenaming({ id: sheet.id, name: sheet.name })}>
+            {sheet.name}
+          </button>
+        ))}
+        <button type="button" className="chip" aria-label={t('addSheet')} title={t('addSheet')} onClick={addSheet}><Plus size={13} /></button>
+      </div>
+      <div className="sheet-actions">
+        <button type="button" className="btn ghost sm" aria-label={t('renameSheet')} title={t('renameSheet')} onClick={startRename}><Pencil size={14} />{!phone && t('renameShort')}</button>
+        <button type="button" className="btn ghost sm" aria-label={t('duplicateSheet')} title={t('duplicateSheet')} onClick={duplicateSheet}><Copy size={14} />{!phone && t('duplicateShort')}</button>
+        {ws.sheets.length > 1 && <button type="button" className="btn ghost sm danger" aria-label={t('deleteSheet')} title={t('deleteSheet')} onClick={deleteSheet}><Trash2 size={14} />{!phone && t('deleteShort')}</button>}
+      </div>
     </div>
   );
 
   const header = (
     <div className="head">
       <div style={{ minWidth: 0 }}>
-        <div className="kicker gold">{termKey(ws.term)} · {user ? `Worksheet ${String(sheetIndex).padStart(2, '0')}` : 'Guest · 存在這台裝置'}</div>
-        {renaming?.id === ws.activeSheet.id ? (
-          <form onSubmit={(event) => { event.preventDefault(); ws.renameSheet(renaming.id, renaming.name); setRenaming(null); }}>
-            <input className="field" style={{ fontSize: 24, height: 48, marginTop: 6 }} autoFocus maxLength={40} aria-label="工作表名稱" value={renaming.name}
-              onChange={(event) => setRenaming({ ...renaming, name: event.target.value })} onBlur={() => { ws.renameSheet(renaming.id, renaming.name); setRenaming(null); }} />
+        <div className="kicker gold">{termKey(ws.term)} · {user ? t('worksheetNo', sheetIndex) : t('guestKicker')}</div>
+        {renaming ? (
+          <form className="rename" onSubmit={(event) => { event.preventDefault(); finishRename(); }}>
+            <input className="field" autoFocus maxLength={40} aria-label={t('sheetName')} value={renaming.name}
+              onChange={(event) => setRenaming({ ...renaming, name: event.target.value })} onBlur={finishRename}
+              onKeyDown={(event) => { if (event.key === 'Escape') setRenaming(null); }} />
           </form>
         ) : (
-          <button type="button" className="title" onClick={() => setRenaming({ id: ws.activeSheet.id, name: ws.activeSheet.name })} title="點一下重新命名">{ws.activeSheet.name}</button>
+          <div className="title-row">
+            <button type="button" className="title" onClick={startRename} title={t('renameHint')}>{ws.activeSheet.name}</button>
+            <button type="button" className="btn icon ghost" aria-label={t('renameSheet')} title={t('renameSheet')} onClick={startRename}><Pencil size={15} /></button>
+          </div>
         )}
       </div>
       <div className="stats">
-        {!phone && <div className="stat"><b>{stats.courses}</b><span>門課</span></div>}
-        {!phone && <div className="stat"><b>{stats.credits}</b><span>學分</span></div>}
-        {!phone && <div className={`stat ${stats.clashes ? 'bad' : ''}`}><b>{stats.clashes}</b><span>衝堂</span></div>}
+        {!phone && <div className="stat"><b>{stats.courses}</b><span>{t('statCourses')}</span></div>}
+        {!phone && <div className="stat"><b>{stats.credits}</b><span>{t('statCredits')}</span></div>}
+        {!phone && <div className={`stat ${stats.clashes ? 'bad' : ''}`}><b>{stats.clashes}</b><span>{t('statClashes')}</span></div>}
         {!phone && <div className="divider" />}
-        {user ? (
-          <>
-            {!phone && <span className="note" role="status" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span className={`dot ${sync.tone}`} />{sync.short}</span>}
-            <Avatar user={user} profile={profile} onClick={(event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)} />
-          </>
-        ) : (
+        {user && !phone && <span className="note" role="status" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><span className={`dot ${sync.tone}`} />{sync.short}</span>}
+        {!user && (
           <button type="button" className="pill" style={{ height: phone ? 36 : 42, padding: phone ? '0 12px' : '0 16px', fontSize: phone ? 13 : 14, borderColor: 'var(--accent)' }} onClick={onSignIn} disabled={!onSignIn}>
-            <GoogleMark /> {phone ? '登入同步' : 'Google 登入同步'}
+            <GoogleMark /> {phone ? t('signIn') : t('signInGoogle')}
           </button>
         )}
+        {(user || !phone) && <Avatar user={user} profile={profile} onClick={(event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)} />}
       </div>
     </div>
   );
@@ -200,17 +220,17 @@ function Inner({ account }) {
   const banners = (
     <>
       {sync.banner && <div className="banner" role="alert">{sync.banner}</div>}
-      {ws.conflicts.length > 0 && <div className="banner" role="status">⚠ {conflictText(ws.conflicts)}，點選課程可移出。</div>}
-      {ws.catalog.status === 'error' && <div className="banner" role="alert">課程資料載入失敗：{ws.catalog.error}</div>}
+      {ws.conflicts.length > 0 && <div className="banner" role="status">⚠ {conflictText(ws.conflicts, t, lang)}{t('conflictTail')}</div>}
+      {ws.catalog.status === 'error' && <div className="banner" role="alert">{t('catalogError', ws.catalog.error)}</div>}
     </>
   );
 
   const legend = (
     <div className="legend">
-      <span><i className="req" />必修</span><span><i className="ele" />選修</span><span><i className="ge" />通識・共同</span><span><i className="clash" />衝堂</span>
+      <span><i className="req" />{t('legendReq')}</span><span><i className="ele" />{t('legendEle')}</span><span><i className="ge" />{t('legendGe')}</span><span><i className="clash" />{t('legendClash')}</span>
       <span className="spacer" />
       <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', color: 'var(--ink)' }}>
-        <input type="checkbox" checked={ws.allowConflict} onChange={(event) => ws.setAllowConflict(event.target.checked)} /> 允許衝堂加選
+        <input type="checkbox" checked={ws.allowConflict} onChange={(event) => ws.setAllowConflict(event.target.checked)} /> {t('allowConflict')}
       </label>
     </div>
   );
@@ -219,21 +239,20 @@ function Inner({ account }) {
     <>
       {header}
       {banners}
+      {sheetBar}
       {phone ? (
         <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <span className="muted" style={{ fontSize: 15 }}>{stats.courses} 門課・{stats.credits} 學分{ws.conflicts.length ? <span className="warn">・有衝堂</span> : ''}</span>
-            <div className="seg" role="group" aria-label="檢視方式">
-              <button type="button" aria-pressed={view === 'day'} onClick={() => setView('day')}>日</button>
-              <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>週</button>
+            <span className="muted" style={{ fontSize: 15 }}>{t('phoneSummary', stats.courses, stats.credits)}{ws.conflicts.length ? <span className="warn">{t('phoneHasClash')}</span> : ''}</span>
+            <div className="seg" role="group" aria-label={t('viewMode')}>
+              <button type="button" aria-pressed={view === 'day'} onClick={() => setView('day')}>{t('viewDay')}</button>
+              <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>{t('viewWeek')}</button>
             </div>
           </div>
-          <div className="sheets">{ws.sheets.map((sheet) => <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''}`} onClick={() => ws.setActiveSheet(sheet.id)}>{sheet.name}</button>)}
-            <button type="button" className="chip" aria-label="新增工作表" onClick={() => ws.addSheet()}><Plus size={13} /></button></div>
           {view === 'day'
             ? <DayView courses={ws.courses} conflicts={ws.conflicts} day={day} setDay={setDay} onOpen={setOpenCourse} />
             : <div id="n1-grid"><WeekGrid courses={ws.courses} conflicts={ws.conflicts} onOpen={setOpenCourse} compact /></div>}
-          <p className="note" style={{ textAlign: 'center' }}>點課程可看課綱與選課訊息。</p>
+          <p className="note" style={{ textAlign: 'center' }}>{t('tapHint')}</p>
         </>
       ) : (
         <>
@@ -241,38 +260,38 @@ function Inner({ account }) {
           {legend}
         </>
       )}
-      {unscheduled.length > 0 && <p className="unscheduled">時間未定：{unscheduled.map(courseName).join('、')}</p>}
+      {unscheduled.length > 0 && <p className="unscheduled">{t('unscheduled', unscheduled.map((course) => courseName(course, lang)))}</p>}
       {!ws.courses.length && ws.catalog.status === 'ready' && (
-        <div className="banner info">這張工作表還沒有課。<button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={openSearch}><SearchIcon size={14} /> 找課</button></div>
+        <div className="banner info">{t('emptySheet')}<button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={openSearch}><SearchIcon size={14} /> {t('search')}</button></div>
       )}
     </>
   );
 
   const meView = (
     <>
-      <div className="kicker gold">Me · 我的</div>
-      <h1 className="title" style={{ cursor: 'default' }}>{profile.displayName || user?.displayName || '訪客'}</h1>
+      <div className="kicker gold">{t('me')}</div>
+      <h1 className="title" style={{ cursor: 'default' }}>{profile.displayName || user?.displayName || t('guest')}</h1>
       <div className="panel">
         <div className="list">
-          {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>立即同步</button>}</div>}
-          <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />個人資料・系所・學號</button>
-          <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />選課機器人帳密（本機）</button>
-          {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />學校登入（餘額）{seats.signedInSchool ? '・已登入' : ''}</button>}
-          {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />權限管理</a>}
+          {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>{t('syncNow')}</button>}</div>}
+          <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />{t('profileItem')}</button>
+          <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>
+          {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
+          {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />{t('adminItem')}</a>}
         </div>
       </div>
-      <div className="panel" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px' }}>
-        <b>主題</b>
-        <div className="seg" role="group" aria-label="主題">
-          <button type="button" aria-pressed={theme.mode === 'day'} onClick={() => theme.choose('day')}>晝</button>
-          <button type="button" aria-pressed={theme.mode === 'night'} onClick={() => theme.choose('night')}>夜</button>
-          <button type="button" aria-pressed={theme.mode === 'system'} onClick={() => theme.choose('system')}>跟隨系統</button>
-        </div>
+      <div className="panel setting-row">
+        <b>{t('language')}</b>
+        <LanguageSwitch />
+      </div>
+      <div className="panel setting-row">
+        <b>{t('theme')}</b>
+        <ThemeSwitch theme={theme} />
       </div>
       {user
-        ? <button type="button" className="btn danger" onClick={onSignOut}>登出</button>
-        : <button type="button" className="btn primary" style={{ height: 48 }} onClick={onSignIn} disabled={!onSignIn}>使用 Google 登入同步</button>}
-      <p className="note" style={{ textAlign: 'center' }}>{termKey(ws.term)}・<a href="/classic">回到舊版介面</a></p>
+        ? <button type="button" className="btn danger" onClick={onSignOut}>{t('signOut')}</button>
+        : <button type="button" className="btn primary" style={{ height: 48 }} onClick={onSignIn} disabled={!onSignIn}>{t('signInGoogleLong')}</button>}
+      <p className="note" style={{ textAlign: 'center' }}>{termKey(ws.term)}{sep}<a href="/classic">{t('backToClassic')}</a></p>
     </>
   );
 
@@ -280,17 +299,17 @@ function Inner({ account }) {
   if (phone && tab === 'search') {
     main = (
       <>
-        <div className="kicker gold">Search · {termKey(ws.term)}</div>
-        <h1 className="title" style={{ cursor: 'default' }}>找課</h1>
+        <div className="kicker gold">{termKey(ws.term)}</div>
+        <h1 className="title" style={{ cursor: 'default' }}>{t('search')}</h1>
         <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} autoFocus />
       </>
     );
   } else if (phone && tab === 'tools') {
     main = (
       <>
-        <div className="kicker gold">Tools</div>
-        <h1 className="title" style={{ cursor: 'default' }}>工具</h1>
-        <ToolList ws={ws} theme={theme.theme} onShare={() => setDialog('share')} onSchedule={() => setDialog('schedule')} onGuide={() => setDialog('guide')} phone />
+        <div className="kicker gold">{termKey(ws.term)}</div>
+        <h1 className="title" style={{ cursor: 'default' }}>{t('tools')}</h1>
+        <ToolList {...toolProps} />
       </>
     );
   } else if (phone && tab === 'me') {
@@ -301,54 +320,59 @@ function Inner({ account }) {
 
   return (
     <div className="n1" data-theme={theme.theme}>
+      {!phone && desktopTools.input}
       <div className="layout">
         {tablet && !phone && (
-          <nav className="rail" aria-label="主要功能">
+          <nav className="rail" aria-label={t('mainNav')}>
             <span className="brand-mark" aria-hidden="true" style={{ marginBottom: 14 }}><CalendarMark /></span>
-            <button type="button" aria-pressed={drawer} onClick={() => setDrawer(!drawer)}><Menu size={18} />選單</button>
-            <button type="button" aria-pressed={!drawer} onClick={() => setDrawer(false)}><LayoutGrid size={18} />課表</button>
-            <button type="button" onClick={openSearch}><SearchIcon size={18} />找課</button>
-            <button type="button" onClick={() => setDialog('share')}><Download size={18} />分享</button>
-            <button type="button" onClick={() => setDialog('schedule')}><Clock size={18} />時程</button>
+            <button type="button" aria-pressed={drawer && !toolsOpen} onClick={() => { setToolsOpen(false); setDrawer(!drawer); }}><Menu size={18} />{t('navMenu')}</button>
+            <button type="button" aria-pressed={!drawer} onClick={() => { setToolsOpen(false); setDrawer(false); }}><LayoutGrid size={18} />{t('navSchedule')}</button>
+            <button type="button" onClick={openSearch}><SearchIcon size={18} />{t('navSearch')}</button>
+            <button type="button" aria-pressed={toolsOpen} onClick={openTools}><Wrench size={18} />{t('navTools')}</button>
+            <button type="button" onClick={() => setDialog('share')}><Download size={18} />{t('navShare')}</button>
+            <button type="button" onClick={() => setDialog('schedule')}><Clock size={18} />{t('navDates')}</button>
             <span className="spacer" />
-            <button type="button" onClick={theme.toggle} aria-label="切換晝夜主題">{theme.theme === 'night' ? <Moon size={18} /> : <Sun size={18} />}{theme.theme === 'night' ? '夜' : '晝'}</button>
+            <button type="button" onClick={theme.toggle} aria-label={t('themeToggle')}>{theme.theme === 'night' ? <Moon size={18} /> : <Sun size={18} />}{theme.theme === 'night' ? t('themeNight') : t('themeDay')}</button>
           </nav>
         )}
         {!phone && (
-          <aside className={`side ${drawer ? 'open' : ''}`} aria-label="工作區">
+          <aside className={`side ${drawer ? 'open' : ''}`} aria-label={t('workspace')}>
             <div className="brand">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="brand-mark" aria-hidden="true"><CalendarMark size={18} /></span>
-                <div><div className="brand-name">元智排課</div><div className="kicker">YZU Classes</div></div>
+              <button ref={toolsButtonRef} type="button" className="tools-pill" aria-expanded={toolsOpen} aria-haspopup="dialog" aria-label={t('toolsOpen')} onClick={() => setToolsOpen((open) => !open)}>
+                <Wrench size={15} aria-hidden="true" /><span>{t('tools')}</span>
+              </button>
+              <div className="brand-text">
+                <div className="brand-name">{t('brandName')}</div>
+                <div className="kicker">{t('brandSub')}</div>
               </div>
-              {themeButton}
+              <button type="button" className="pill icon-pill" onClick={theme.toggle} aria-label={t('themeToggle')} title={t('themeToggle')}>{themeIcon}</button>
             </div>
             <div className="rule" style={{ margin: '0 22px' }} />
             <div className="side-scroll">
               {termPicker}
-              {sheetPicker}
               {searchSection}
-              {toolsSection}
             </div>
+            {toolsOpen && <ToolMenu groups={desktopTools.groups} anchorRef={toolsButtonRef} onClose={() => setToolsOpen(false)} />}
           </aside>
         )}
-        <main className="main" onClick={() => { if (drawer && tablet) setDrawer(false); }}>
+        <main className="main" onClick={() => { if (drawer && tablet) { setDrawer(false); setToolsOpen(false); } }}>
           {main}
         </main>
       </div>
 
       {phone && (
-        <nav className="tabs" aria-label="主要功能">
-          <button type="button" aria-pressed={tab === 'schedule'} onClick={() => setTab('schedule')}><CalendarRange size={20} />課表</button>
-          <button type="button" aria-pressed={tab === 'search'} onClick={() => setTab('search')}><SearchIcon size={20} />找課</button>
-          <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}><Menu size={20} />工具</button>
-          <button type="button" aria-pressed={tab === 'me'} onClick={() => setTab('me')}><User size={20} />我的</button>
+        <nav className="tabs" aria-label={t('mainNav')}>
+          <button type="button" aria-pressed={tab === 'schedule'} onClick={() => setTab('schedule')}><CalendarRange size={20} />{t('navSchedule')}</button>
+          <button type="button" aria-pressed={tab === 'search'} onClick={() => setTab('search')}><SearchIcon size={20} />{t('navSearch')}</button>
+          <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}><Menu size={20} />{t('navTools')}</button>
+          <button type="button" aria-pressed={tab === 'me'} onClick={() => setTab('me')}><User size={20} />{t('navMe')}</button>
         </nav>
       )}
 
       {menuAnchor && (
         <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats}
-          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onSchool={() => setDialog('school')} onSignOut={onSignOut} />
+          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onSchool={() => setDialog('school')}
+          onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
       {openCourse && <CourseDetail course={openCourse} ws={ws} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
       {dialog === 'share' && <ShareDialog ws={ws} onClose={() => setDialog(null)} />}
@@ -357,25 +381,25 @@ function Inner({ account }) {
       {dialog === 'vault' && <VaultDialog onClose={() => setDialog(null)} />}
       {dialog === 'school' && seats.enabled && <SchoolLoginDialog seats={seats} onClose={() => setDialog(null)} />}
       {dialog === 'guide' && (
-        <Dialog label="使用說明與隱私權" onClose={() => setDialog(null)}>
-          <DialogHead kicker="Guide · 使用說明" title="使用說明・隱私權" onClose={() => setDialog(null)} />
+        <Dialog label={t('guideLabel')} onClose={() => setDialog(null)}>
+          <DialogHead kicker={t('guideKicker')} title={t('guideTitle')} onClose={() => setDialog(null)} />
           <Welcome theme={theme} onStart={() => setDialog(null)} />
         </Dialog>
       )}
       {incoming && (
-        <Dialog label="收到分享的課表" onClose={() => { setIncoming(null); window.history.replaceState(null, '', window.location.pathname); }}>
-          <DialogHead kicker="SHARED · 分享" title="收到分享的課表" sub={incoming.sheets.map((s) => `${s.name}（${s.keys.length} 門）`).join('、')}
+        <Dialog label={t('incomingLabel')} onClose={() => { setIncoming(null); window.history.replaceState(null, '', window.location.pathname); }}>
+          <DialogHead kicker={t('incomingKicker')} title={t('incomingLabel')} sub={incoming.sheets.map((sheet) => t('incomingSheet', sheet.name, sheet.keys.length)).join(t('incomingJoin'))}
             onClose={() => { setIncoming(null); window.history.replaceState(null, '', window.location.pathname); }} />
-          <p className="note">合併會加成新的工作表；覆蓋會取代 {termKey(ws.term)} 的所有工作表。</p>
+          <p className="note">{t('incomingNote', termKey(ws.term))}</p>
           <div className="actions">
             {['merge', 'replace'].map((mode) => (
               <button key={mode} type="button" className={`btn ${mode === 'merge' ? 'primary' : ''}`} onClick={() => {
-                if (mode === 'replace' && !window.confirm('確定覆蓋目前學期的所有工作表？')) return;
+                if (mode === 'replace' && !window.confirm(t('replaceConfirm'))) return;
                 const count = ws.importShared(incoming, mode);
-                toast(count ? `已${mode === 'merge' ? '合併' : '覆蓋'} ${count} 張工作表。` : '分享內容沒有可用的課程。', count ? 'info' : 'error');
+                toast(count ? t(mode === 'merge' ? 'mergedCount' : 'replacedCount', count) : t('sharedEmpty'), count ? 'info' : 'error');
                 setIncoming(null);
                 window.history.replaceState(null, '', window.location.pathname);
-              }}>{mode === 'merge' ? '合併' : '覆蓋'}</button>
+              }}>{mode === 'merge' ? t('merge') : t('replace')}</button>
             ))}
           </div>
         </Dialog>

@@ -14,6 +14,7 @@ import {
 import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup.js';
 import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
 import { conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
+import { translator } from './i18n.js';
 
 const FALLBACK_TERM = { academicYear: '115', semester: '2' };
 const ALLOW_CONFLICT_KEY = 'yzu_new001_allow_conflict';
@@ -23,9 +24,9 @@ function dataUrl(directory, file) {
   return `${base}${String(directory).replace(/^\/+|\/+$/g, '')}/${file}`;
 }
 
-async function loadJson(file, signal) {
+async function loadJson(file, signal, t = translator('zh')) {
   const response = await fetch(dataUrl(await getCatalogDirectory('data'), file), { signal });
-  if (!response.ok) throw new Error(`無法載入 ${file}（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(t('loadFileFailed', file, response.status));
   return response.json();
 }
 
@@ -39,7 +40,10 @@ function readGuestState() {
   }
 }
 
-export function useWorkspace({ controller = null } = {}) {
+export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
+  // 文字依目前語言產生；用 ref 讓語言切換不會重建所有操作函式。
+  const tRef = useRef(t);
+  tRef.current = t;
   const [terms, setTerms] = useState([FALLBACK_TERM]);
   const [term, setTerm] = useState(FALLBACK_TERM);
   const [catalog, setCatalog] = useState({ status: 'loading', courses: [], departments: [], meta: null, changes: null });
@@ -96,8 +100,8 @@ export function useWorkspace({ controller = null } = {}) {
     detailsRef.current = { key: null, promise: null, value: null };
     (async () => {
       try {
-        const courses = await loadJson(fileFor('courses', term), abort.signal);
-        if (!Array.isArray(courses)) throw new Error('課程資料格式錯誤');
+        const courses = await loadJson(fileFor('courses', term), abort.signal, tRef.current);
+        if (!Array.isArray(courses)) throw new Error(tRef.current('catalogFormat'));
         const departments = [...new Map(courses.filter((c) => c.dept_no).map((c) => [String(c.dept_no), c.dept_name_s || String(c.dept_no)])).entries()]
           .map(([no, name]) => ({ no, name })).sort((a, b) => a.no.localeCompare(b.no));
         const [meta, changes] = await Promise.all([
@@ -115,7 +119,7 @@ export function useWorkspace({ controller = null } = {}) {
   const workspace = useMemo(() => (state ? getWorkspace(state, term) : { sheets: [], activeSheetId: null }), [state, term]);
   const sheets = workspace.sheets;
   const activeSheet = useMemo(
-    () => sheets.find((sheet) => sheet.id === workspace.activeSheetId) || sheets[0] || { id: 'sheet-default', name: '主要課表', courses: [] },
+    () => sheets.find((sheet) => sheet.id === workspace.activeSheetId) || sheets[0] || { id: 'sheet-default', name: tRef.current('defaultSheetName'), courses: [] },
     [sheets, workspace.activeSheetId],
   );
   const courses = useMemo(() => activeSheet.courses || [], [activeSheet]);
@@ -168,13 +172,13 @@ export function useWorkspace({ controller = null } = {}) {
 
   const addSheet = useCallback((name) => {
     const id = `sheet-${Date.now()}`;
-    updateSheets((list) => [...list, { id, name: name || `課表 ${list.length + 1}`, courses: [] }]);
+    updateSheets((list) => [...list, { id, name: String(name || tRef.current('newSheetName', list.length + 1)).slice(0, 40), courses: [] }]);
     setActiveSheet(id);
   }, [setActiveSheet, updateSheets]);
 
   const duplicateSheet = useCallback(() => {
     const id = `sheet-${Date.now()}`;
-    updateSheets((list) => [...list, { id, name: `${activeSheet.name}（複製）`.slice(0, 40), courses: structuredClone(activeSheet.courses || []) }]);
+    updateSheets((list) => [...list, { id, name: `${activeSheet.name}${tRef.current('copySuffix')}`.slice(0, 40), courses: structuredClone(activeSheet.courses || []) }]);
     setActiveSheet(id);
   }, [activeSheet, setActiveSheet, updateSheets]);
 
@@ -199,7 +203,7 @@ export function useWorkspace({ controller = null } = {}) {
   const importShared = useCallback((shared, mode) => {
     const built = shared.sheets.map((sheet, index) => ({
       id: `sheet-shared-${Date.now()}-${index}`,
-      name: mode === 'merge' ? `[分享] ${sheet.name}`.slice(0, 40) : sheet.name,
+      name: mode === 'merge' ? `${tRef.current('sharedPrefix')}${sheet.name}`.slice(0, 40) : sheet.name,
       courses: sheet.keys.map((key) => catalogByKey.get(key)).filter(Boolean).map((course, i) => toScheduleEntry(course, term, i)),
     }));
     if (!built.length) return 0;
@@ -212,29 +216,30 @@ export function useWorkspace({ controller = null } = {}) {
 
   /** 匯入舊版或新版的備份 JSON；回傳結果文字或丟出錯誤。 */
   const importBackup = useCallback((text) => {
-    if (typeof text !== 'string' || !text.trim()) throw new Error('檔案是空的。');
-    if (text.length > MAX_BACKUP_BYTES) throw new Error('備份檔案過大。');
+    const tr = tRef.current;
+    if (typeof text !== 'string' || !text.trim()) throw new Error(tr('backupEmptyFile'));
+    if (text.length > MAX_BACKUP_BYTES) throw new Error(tr('backupTooLarge'));
     const data = JSON.parse(text);
     if (data?.format === WORKSPACE_BACKUP_FORMAT) {
       const imported = validateWorkspaceState(data);
       setState((previous) => mergeWorkspaceBackup(previous, imported));
-      return `已帶入 ${Object.keys(imported.workspaces).length} 個學期的工作表。`;
+      return tr('backupTerms', Object.keys(imported.workspaces).length);
     }
     const imported = parseScheduleBackup(data);
     if (isValidTerm(imported) && termKey(imported) !== termKey(term)) {
-      throw new Error(`這份備份屬於 ${termKey(imported)}，請先切換到該學期再匯入。`);
+      throw new Error(tr('backupWrongTerm', termKey(imported)));
     }
-    if (!imported.sheets.length) throw new Error('備份中沒有工作表。');
+    if (!imported.sheets.length) throw new Error(tr('backupNoSheets'));
     updateSheets(() => imported.sheets);
     setActiveSheet(imported.sheets[0].id);
-    return `已匯入 ${imported.sheets.length} 個工作表。`;
+    return tr('backupSheets', imported.sheets.length);
   }, [setActiveSheet, setState, term, updateSheets]);
 
   const loadDetails = useCallback(async () => {
     const key = termKey(term);
     if (detailsRef.current.key === key && detailsRef.current.value) return detailsRef.current.value;
     if (detailsRef.current.key === key && detailsRef.current.promise) return detailsRef.current.promise;
-    const promise = loadJson(fileFor('allCourseDetails', term)).then((value) => {
+    const promise = loadJson(fileFor('allCourseDetails', term), undefined, tRef.current).then((value) => {
       if (detailsRef.current.key === key) detailsRef.current.value = value;
       return value;
     });

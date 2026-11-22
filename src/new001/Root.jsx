@@ -6,8 +6,12 @@ import { useCloudSchedule } from '../lib/useCloudSchedule.js';
 import { isSuperAdmin, loadPermissions, resolvePermissions, touchUserDirectory } from '../lib/permissions.js';
 import { hasSavedSchedules, mergeWorkspaceBackup, readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
 import New001App from './App.jsx';
+import { I18nProvider, useI18n } from './i18n.js';
 
-const GUEST_SYNC = { label: '課表存在這台裝置', short: '本機', tone: 'idle', retry: null, banner: null };
+function guestSync(t) {
+  const [label, short] = t('syncGuest');
+  return { label, short, tone: 'idle', retry: null, banner: null };
+}
 const GUEST_PERMISSIONS = resolvePermissions(null, null);
 
 let redirectCompletion;
@@ -34,6 +38,7 @@ function Loading({ text }) {
 }
 
 function CloudSynced({ auth, db, user, permissions }) {
+  const { t } = useI18n();
   const [state, setState] = useState(createTermScheduleState);
   const [dismissedGuest, setDismissedGuest] = useState(false);
   const { ready, status, errorCode, retry, keepLocal, acceptRemote, hasUnsyncedChanges } = useCloudSchedule({
@@ -48,7 +53,7 @@ function CloudSynced({ auth, db, user, permissions }) {
   }, [hasUnsyncedChanges]);
 
   const leave = async () => {
-    if (hasUnsyncedChanges && !window.confirm('仍有未同步的變更，確定要登出嗎？')) return;
+    if (hasUnsyncedChanges && !window.confirm(t('unsyncedLeave'))) return;
     await signOut(auth).catch(() => {});
   };
 
@@ -58,28 +63,28 @@ function CloudSynced({ auth, db, user, permissions }) {
   const offerGuest = ready && !dismissedGuest && cloudEmpty && guestState && hasSavedSchedules(guestState);
 
   const labels = {
-    loading: ['正在載入雲端課表', '載入中', 'idle'],
-    synced: ['課表已同步', '已同步', ''],
-    saving: ['同步中', '同步中', 'idle'],
-    conflict: ['其他裝置更新了課表', '待處理', 'warn'],
-    error: [errorCode === 'schedule/payload-too-large' ? '課表超過雲端上限' : '同步暫時無法完成', '未同步', 'warn'],
+    loading: [...t('syncLoading'), 'idle'],
+    synced: [...t('syncSynced'), ''],
+    saving: [...t('syncSaving'), 'idle'],
+    conflict: [...t('syncConflict'), 'warn'],
+    error: [errorCode === 'schedule/payload-too-large' ? t('syncTooLarge') : t('syncError')[0], t('syncError')[1], 'warn'],
   };
   const [label, short, tone] = labels[status] || labels.loading;
   const banner = status === 'conflict' ? (
     <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-      其他裝置更新了課表，請選擇要保留的版本。
-      <button type="button" className="btn" onClick={() => { if (window.confirm('用這台裝置的版本覆蓋雲端？')) keepLocal(); }}>保留本機</button>
-      <button type="button" className="btn" onClick={() => { if (window.confirm('放棄這台裝置未同步的變更，改用雲端？')) acceptRemote(); }}>使用雲端</button>
+      {t('conflictBanner')}
+      <button type="button" className="btn" onClick={() => { if (window.confirm(t('keepLocalConfirm'))) keepLocal(); }}>{t('keepLocal')}</button>
+      <button type="button" className="btn" onClick={() => { if (window.confirm(t('useCloudConfirm'))) acceptRemote(); }}>{t('useCloud')}</button>
     </span>
   ) : offerGuest ? (
     <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-      這台裝置有未登入時排的課表，要加入你的雲端課表嗎？
-      <button type="button" className="btn" onClick={() => { setState((previous) => mergeWorkspaceBackup(previous, guestState)); setDismissedGuest(true); }}>加入</button>
-      <button type="button" className="btn ghost" onClick={() => setDismissedGuest(true)}>略過</button>
+      {t('guestOffer')}
+      <button type="button" className="btn" onClick={() => { setState((previous) => mergeWorkspaceBackup(previous, guestState)); setDismissedGuest(true); }}>{t('guestAdd')}</button>
+      <button type="button" className="btn ghost" onClick={() => setDismissedGuest(true)}>{t('guestSkip')}</button>
     </span>
-  ) : status === 'error' ? `${label}，會自動重試。` : null;
+  ) : status === 'error' ? t('syncRetrying', label) : null;
 
-  if (!ready) return <Loading text="正在載入雲端課表…" />;
+  if (!ready) return <Loading text={t('loadingCloud')} />;
   return (
     <New001App account={{
       user, db, permissions, controller: { state, setState },
@@ -90,6 +95,7 @@ function CloudSynced({ auth, db, user, permissions }) {
 }
 
 function SignedIn({ auth, db, user }) {
+  const { t } = useI18n();
   const [permissions, setPermissions] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -98,12 +104,12 @@ function SignedIn({ auth, db, user }) {
     return () => { alive = false; };
   }, [db, user]);
   const leave = () => signOut(auth).catch(() => {});
-  if (!permissions) return <Loading text="正在確認帳號權限…" />;
+  if (!permissions) return <Loading text={t('checkingPermissions')} />;
   if (!permissions.schedule) {
     return (
       <div className="n1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16 }}>
-        <p>管理員目前沒有開放此帳號使用課表功能。</p>
-        <button type="button" className="btn" onClick={leave}>登出</button>
+        <p>{t('noSchedulePermission')}</p>
+        <button type="button" className="btn" onClick={leave}>{t('signOut')}</button>
       </div>
     );
   }
@@ -111,7 +117,7 @@ function SignedIn({ auth, db, user }) {
     return (
       <New001App account={{
         user, db, permissions, controller: null,
-        sync: { label: '此帳號未開放雲端同步，課表只存在這台裝置', short: '未開放同步', tone: 'idle', retry: null, banner: null },
+        sync: { label: t('syncDisabled')[0], short: t('syncDisabled')[1], tone: 'idle', retry: null, banner: null },
         onSignIn: null, onSignOut: leave, isAdmin: isSuperAdmin(user),
       }} />
     );
@@ -120,6 +126,11 @@ function SignedIn({ auth, db, user }) {
 }
 
 export default function New001Root() {
+  return <I18nProvider><RootInner /></I18nProvider>;
+}
+
+function RootInner() {
+  const { t } = useI18n();
   const services = getScheduleFirebase();
   const [user, setUser] = useState(undefined);
   const { signIn, failed } = useSignIn(services?.auth);
@@ -131,14 +142,14 @@ export default function New001Root() {
   }, [services]);
 
   if (!services) {
-    return <New001App account={{ user: null, db: null, permissions: GUEST_PERMISSIONS, controller: null, sync: GUEST_SYNC, onSignIn: null, onSignOut: null, isAdmin: false }} />;
+    return <New001App account={{ user: null, db: null, permissions: GUEST_PERMISSIONS, controller: null, sync: guestSync(t), onSignIn: null, onSignOut: null, isAdmin: false }} />;
   }
-  if (user === undefined) return <Loading text="載入中…" />;
+  if (user === undefined) return <Loading text={t('loading')} />;
   if (user) return <SignedIn key={user.uid} {...services} user={user} />;
   return (
     <New001App account={{
       user: null, db: null, permissions: GUEST_PERMISSIONS, controller: null,
-      sync: { ...GUEST_SYNC, banner: failed ? 'Google 登入失敗，你仍可用訪客模式。' : null },
+      sync: { ...guestSync(t), banner: failed ? t('googleFailed') : null },
       onSignIn: signIn, onSignOut: null, isAdmin: false,
     }} />
   );
