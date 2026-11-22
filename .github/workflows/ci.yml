@@ -1,0 +1,99 @@
+name: CI
+
+# 每次推送分支與每個 PR 都會執行。main 的分支保護要求這三個檢查都通過才能合併。
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 與 Cloud Run 的 Dockerfile（node:22）一致
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Check Cloud Run and shared sources parse
+        run: |
+          for file in cloud/*.js shared/*.js scripts/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check shell scripts parse
+        run: |
+          for file in cloud/*.sh scripts/*.sh; do
+            bash -n "$file"
+          done
+
+      - name: Build
+        run: npm run build
+
+  firestore-rules:
+    name: Firestore rules (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Firestore Emulator 需要 Java 21 以上
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: |
+          npm ci --no-fund --no-audit
+          npm install --no-save --no-fund --no-audit @firebase/rules-unit-testing firebase-tools
+
+      - name: Run rules acceptance tests on the emulator
+        # 只在 demo 專案的本機 Emulator 執行，不會連到正式 Firestore。
+        run: >-
+          npx firebase emulators:exec --only firestore --project demo-yzu-class
+          "node --test test/*.mjs"
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
