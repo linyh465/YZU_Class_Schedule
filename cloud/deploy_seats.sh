@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # 部署餘額查詢服務 yzu-seats 與每 5 分鐘的輪詢排程。可重複執行。
 # 用法：bash cloud/deploy_seats.sh PROJECT_ID
-# Telegram 通知（選用）：先自行建立 secret，再重新執行本腳本：
-#   printf %s "<BotFather 給的 token>" | gcloud secrets create telegram-bot-token --data-file=-
+# 網頁推播的 VAPID 金鑰第一次部署時自動產生並存進 Secret Manager，之後沿用。
+# Telegram 通知（選用）：先自行建立 secret（token 不會留在 shell 歷史），再重新執行本腳本：
+#   read -rs TOKEN && printf %s "$TOKEN" | gcloud secrets create telegram-bot-token --data-file=- ; unset TOKEN
 #   openssl rand -hex 24 | tr -d '\n' | gcloud secrets create telegram-webhook-secret --data-file=-
-#   TELEGRAM_BOT_USERNAME=你的bot名稱 bash cloud/deploy_seats.sh PROJECT_ID
+#   bash cloud/deploy_seats.sh PROJECT_ID            （bot 名稱會自動向 Telegram 查詢）
+# 管理員 Telegram chat ID 請在 /admin 頁面設定；TELEGRAM_ADMIN_CHAT_ID 只在頁面未設定時使用。
 set -euo pipefail
 
 project="${1:?usage: bash cloud/deploy_seats.sh PROJECT_ID}"
@@ -39,12 +41,21 @@ gcp projects add-iam-policy-binding "$project" --member="serviceAccount:$(identi
 if ! has_secret seat-cookie-key; then
   openssl rand -base64 32 | tr -d '\n' | gcp secrets create seat-cookie-key --replication-policy=automatic --data-file=-
 fi
-secrets="SEAT_COOKIE_KEY=seat-cookie-key:latest"
+# 網頁推播的 VAPID 金鑰：只建立一次。私鑰直接送進 Secret Manager，不顯示也不寫入檔案。
+if ! has_secret webpush-vapid-private; then
+  vapid="$(npx --yes web-push@4.0.0 generate-vapid-keys --json)"
+  printf %s "$vapid" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).publicKey))' \
+    | gcp secrets create webpush-vapid-public --replication-policy=automatic --data-file=-
+  printf %s "$vapid" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).privateKey))' \
+    | gcp secrets create webpush-vapid-private --replication-policy=automatic --data-file=-
+  unset vapid
+fi
+secrets="SEAT_COOKIE_KEY=seat-cookie-key:latest,VAPID_PUBLIC_KEY=webpush-vapid-public:latest,VAPID_PRIVATE_KEY=webpush-vapid-private:latest"
 for pair in TELEGRAM_BOT_TOKEN=telegram-bot-token TELEGRAM_WEBHOOK_SECRET=telegram-webhook-secret; do
   name="${pair#*=}"
   if has_secret "$name"; then secrets+=",${pair%%=*}=${name}:latest"; fi
 done
-for name in seat-cookie-key telegram-bot-token telegram-webhook-secret; do
+for name in seat-cookie-key webpush-vapid-public webpush-vapid-private telegram-bot-token telegram-webhook-secret; do
   if has_secret "$name"; then
     gcp secrets add-iam-policy-binding "$name" --member="serviceAccount:$(identity yzu-seats-run)" \
       --role=roles/secretmanager.secretAccessor >/dev/null
@@ -53,7 +64,18 @@ done
 
 gcp builds submit --region="$region" --tag="$image" .
 
-env_vars="SEAT_SESSION_PURGE_AT=${purge_at},SEAT_TICK_INVOKER=$(identity yzu-seats-timer),TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}"
+# bot 名稱（產生 t.me 連結用）：沒指定時向 Telegram 查詢。
+bot_username="${TELEGRAM_BOT_USERNAME:-}"
+if [[ -z "$bot_username" ]] && has_secret telegram-bot-token; then
+  token="$(gcp secrets versions access latest --secret=telegram-bot-token)"
+  bot_username="$(curl -sS --max-time 15 "https://api.telegram.org/bot${token}/getMe" \
+    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).result?.username||""))}catch{}})' || true)"
+  unset token
+fi
+[[ -z "$bot_username" || "$bot_username" =~ ^[A-Za-z0-9_]{5,32}$ ]]
+admin_chat="${TELEGRAM_ADMIN_CHAT_ID:-}"
+[[ -z "$admin_chat" || "$admin_chat" =~ ^-?[1-9][0-9]{0,19}$ ]]
+env_vars="SEAT_SESSION_PURGE_AT=${purge_at},SEAT_TICK_INVOKER=$(identity yzu-seats-timer),TELEGRAM_BOT_USERNAME=${bot_username},TELEGRAM_ADMIN_CHAT_ID=${admin_chat}"
 # 第一次部署時還不知道網址；部署後再以實際網址設定 SEAT_TICK_AUDIENCE。
 gcp run deploy "$service" --region="$region" --image="$image" --service-account="$(identity yzu-seats-run)" \
   --command=node --args=cloud/seatService.js \

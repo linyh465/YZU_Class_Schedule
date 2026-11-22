@@ -8,8 +8,25 @@ export const DEPT_NO = /^[0-9A-Za-z]{2,6}$/;
 export const MAX_REFRESH_DEPTS = 5;
 export const MAX_TICK_DEPTS = 20;
 
-/** 第三階段結束即刪除所有學校登入；下一學期由管理員更新 SEAT_SESSION_PURGE_AT。 */
-export function sessionExpiry(now, purgeAt) {
+// 學校系統閒置約 30 分鐘就會登出。排程每 5 分鐘執行一次；session 閒置滿 20 分鐘就送一次保持登入，
+// 即使錯過一輪，最晚 25 分鐘也會被碰到，仍在 30 分鐘之內。
+export const SCHOOL_IDLE_TIMEOUT_MIN = 30;
+export const TICK_EVERY_MIN = 5;
+export const KEEPALIVE_AFTER_MIN = SCHOOL_IDLE_TIMEOUT_MIN - 2 * TICK_EVERY_MIN;
+export const MAX_KEEPALIVES_PER_TICK = 40;
+/** 每輪工作時間上限（Cloud Scheduler 等 110 秒、Cloud Run 逾時 120 秒）。 */
+export const TICK_BUDGET_MS = 90_000;
+
+function toJsDate(value) {
+  if (value == null) return null;
+  const date = value?.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** 第三階段結束即刪除所有學校登入。管理員在 /admin 設定的時間優先，否則用 SEAT_SESSION_PURGE_AT。 */
+export function sessionExpiry(now, purgeAt, override = null) {
+  const custom = toJsDate(override);
+  if (custom) return custom;
   const purge = purgeAt instanceof Date ? purgeAt : new Date(purgeAt);
   if (Number.isNaN(purge.getTime())) throw new Error('Invalid SEAT_SESSION_PURGE_AT');
   return purge;
@@ -17,8 +34,34 @@ export function sessionExpiry(now, purgeAt) {
 
 export function isSessionUsable(session, now) {
   if (!session || session.status !== 'ok') return false;
-  const expires = session.expiresAt?.toDate ? session.expiresAt.toDate() : new Date(session.expiresAt);
-  return now < expires;
+  const expires = toJsDate(session.expiresAt);
+  return Boolean(expires) && now < expires;
+}
+
+/** 早於這個時間碰過學校系統的 session 需要保持登入。 */
+export function keepaliveCutoff(now) {
+  return new Date(now.getTime() - KEEPALIVE_AFTER_MIN * 60_000);
+}
+
+export function needsKeepalive(session, now) {
+  const last = toJsDate(session?.lastOkAt);
+  return !last || last <= keepaliveCutoff(now);
+}
+
+/** Telegram chat ID：個人為正整數，群組為負整數；空字串表示未設定。 */
+export function isTelegramChatId(value) {
+  return typeof value === 'string' && /^-?[1-9][0-9]{0,19}$/.test(value);
+}
+
+/** 管理員通知的節流：同一種狀況在 windowMs 內只通知一次。 */
+export function createAlertGate(windowMs = 60 * 60_000, now = () => Date.now()) {
+  const last = new Map();
+  return (key) => {
+    const time = now();
+    if (time - (last.get(key) ?? -Infinity) < windowMs) return false;
+    last.set(key, time);
+    return true;
+  };
 }
 
 /**
