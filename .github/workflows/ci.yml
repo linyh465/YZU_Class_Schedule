@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          # 與 Cloud Run 的 Dockerfile（node:22）一致
-          node-version: 22
+          # firebase 13 需要 Node 24.12 以上
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -56,30 +56,37 @@ jobs:
     name: Firestore rules (emulator)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RULES_DIR: /tmp/rules-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
-          cache: npm
+          node-version: 24
 
       # Firestore Emulator 需要 Java 21 以上
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
+      # @firebase/rules-unit-testing 只支援 firebase 12，與網站使用的 firebase 13 分開安裝，
+      # 避免動到專案的 package.json。
+      - name: Install rules test tools
         run: |
-          npm ci --no-fund --no-audit
-          npm install --no-save --no-fund --no-audit @firebase/rules-unit-testing firebase-tools
+          mkdir -p "$RULES_DIR"
+          cd "$RULES_DIR"
+          npm init -y > /dev/null
+          npm install --no-fund --no-audit firebase@12 @firebase/rules-unit-testing@5 firebase-tools
+          cp "$GITHUB_WORKSPACE"/test/*.mjs .
 
       - name: Run rules acceptance tests on the emulator
         # 只在 demo 專案的本機 Emulator 執行，不會連到正式 Firestore。
         run: >-
-          npx firebase emulators:exec --only firestore --project demo-yzu-class
-          "node --test test/*.mjs"
+          "$RULES_DIR/node_modules/.bin/firebase" emulators:exec
+          --only firestore --project demo-yzu-class
+          "cd '$RULES_DIR' && for t in *.mjs; do node \"\$t\" '$GITHUB_WORKSPACE/firestore.rules' || exit 1; done"
 
   secret-scan:
     name: Secret scan
@@ -89,7 +96,7 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
