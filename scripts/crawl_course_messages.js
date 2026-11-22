@@ -52,11 +52,63 @@ function parseSetCookies(response) {
     .map((match) => [match[1], match[2]]);
 }
 
+function readTermOptions($) {
+  return $('#DDL_YM option').toArray().map((element) => ({
+    raw: String($(element).attr('value') ?? ''),
+    label: compactText($(element).text()),
+  }));
+}
+
 function getTermValue($, year, semester) {
   const expected = `${year},${semester}`;
-  const option = $('#DDL_YM option').toArray().find((element) => String($(element).attr('value') || '').trim() === expected);
+  const option = readTermOptions($).find(({ raw }) => raw.trim() === expected);
   if (!option) throw new Error(`官方選課系統沒有 ${year}-${semester} 學期。`);
-  return String($(option).attr('value'));
+  return option.raw;
+}
+
+const OFFICIAL_TERM_VALUE = /^(\d{2,3}),([1-3])$/;
+
+const compareTerms = (a, b) => (Number(b.year) - Number(a.year)) || (Number(b.semester) - Number(a.semester));
+
+/**
+ * Reads the official 學期 (DDL_YM) options offline from a fetched portal page.
+ * Blank options are skipped, malformed values are reported, duplicates are kept once,
+ * and the result is sorted newest first regardless of the page's option order.
+ */
+export function parseOfficialTermOptions(html) {
+  const $ = cheerio.load(String(html ?? ''));
+  const terms = [];
+  const invalid = [];
+  const duplicates = [];
+  const seen = new Set();
+  let blank = 0;
+  for (const { raw, label } of readTermOptions($)) {
+    const value = raw.trim();
+    if (!value) { blank += 1; continue; }
+    const match = value.match(OFFICIAL_TERM_VALUE);
+    if (!match) { invalid.push(value); continue; }
+    if (seen.has(value)) { duplicates.push(value); continue; }
+    seen.add(value);
+    terms.push({ year: match[1], semester: match[2], value, label });
+  }
+  terms.sort(compareTerms);
+  return { terms, invalid, duplicates, blank };
+}
+
+/**
+ * Compares the official term list with the currently published term. Pure: it only
+ * reports; switching the published term is left to the caller.
+ */
+export function detectOfficialTermChange({ officialTerms = [], publishedTerm } = {}) {
+  const published = publishedTerm
+    ? { year: String(publishedTerm.year ?? publishedTerm.academicYear ?? ''), semester: String(publishedTerm.semester ?? '') }
+    : null;
+  const latest = officialTerms.length ? [...officialTerms].sort(compareTerms)[0] : null;
+  const publishedListed = Boolean(published) && officialTerms.some(
+    (term) => term.year === published.year && term.semester === published.semester,
+  );
+  const hasNewerTerm = Boolean(latest) && (!published || compareTerms(latest, published) < 0);
+  return { latest, publishedListed, hasNewerTerm };
 }
 
 function getDepartments($) {
