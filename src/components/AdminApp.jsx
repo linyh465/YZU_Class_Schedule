@@ -10,9 +10,11 @@ import {
   listGrants,
   listUsers,
   normalizeEmail,
+  readSeatConfig,
   removeGrant,
   resolvePermissions,
   saveGrant,
+  saveSeatConfig,
   SEAT_WATCH_DEFAULT,
 } from '../lib/permissions.js';
 
@@ -246,6 +248,86 @@ function GrantRow({ entry, allGrant, adminEmail, db, onSaved }) {
   );
 }
 
+/** 餘額服務設定：管理員 Telegram 通知與學校登入清除時間（寫入 seatConfig/main）。 */
+function SeatSettings({ db, user }) {
+  const [form, setForm] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState({ text: '', error: false });
+
+  useEffect(() => {
+    let active = true;
+    readSeatConfig(db).then((config) => {
+      if (!active) return;
+      const next = { adminTelegramChatId: config.adminTelegramChatId || '', sessionPurgeAt: toLocalInput(config.sessionPurgeAt) };
+      setForm(next);
+      setSaved(next);
+    }).catch(() => active && setMessage({ text: '讀取餘額服務設定失敗。', error: true }));
+    return () => { active = false; };
+  }, [db]);
+
+  if (!form) return null;
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+
+  const save = async () => {
+    setBusy(true);
+    setMessage({ text: '', error: false });
+    try {
+      await saveSeatConfig(db, { ...form, sessionPurgeAt: fromLocalInput(form.sessionPurgeAt) }, user.email);
+      setSaved(form);
+      setMessage({ text: '已儲存。伺服器約一分鐘內套用。', error: false });
+    } catch (error) {
+      setMessage({ text: error.message || '儲存失敗。', error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const testTelegram = async () => {
+    setBusy(true);
+    setMessage({ text: '', error: false });
+    try {
+      const response = await fetch('/api/seats/admin/telegram-test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || '測試訊息傳送失敗。');
+      setMessage({ text: '已送出測試訊息，請到 Telegram 確認。', error: false });
+    } catch (error) {
+      setMessage({ text: error.message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mb-6 rounded-lg border border-[#E4DACC] bg-white p-4">
+      <h2 className={`mb-1 font-bold ${ink}`}>餘額服務設定</h2>
+      <p className={`mb-3 text-xs ${quiet}`}>管理員通知會收到排程錯誤與到期清除的訊息；學校登入在清除時間一到就全部刪除，留空時沿用部署設定。</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className={`mb-1 block ${quiet}`}>管理員 Telegram chat ID</span>
+          <input className="w-full rounded border border-[#D8CCBC] px-3 py-1.5" inputMode="numeric" placeholder="例如 123456789"
+            value={form.adminTelegramChatId} onChange={(event) => setForm({ ...form, adminTelegramChatId: event.target.value })} />
+        </label>
+        <label className="text-sm">
+          <span className={`mb-1 block ${quiet}`}>學校登入清除時間（第三階段結束）</span>
+          <input className="w-full rounded border border-[#D8CCBC] px-3 py-1.5" type="datetime-local"
+            value={form.sessionPurgeAt} onChange={(event) => setForm({ ...form, sessionPurgeAt: event.target.value })} />
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button className={primaryBtn} disabled={busy || !dirty} onClick={save}>儲存</button>
+        <button className={btn} disabled={busy || dirty || !saved?.adminTelegramChatId} onClick={testTelegram}
+          title={dirty ? '請先儲存' : undefined}>傳送 Telegram 測試訊息</button>
+        {message.text && <span role={message.error ? 'alert' : 'status'} className={`text-sm ${message.error ? 'text-[#8A3B22]' : quiet}`}>{message.text}</span>}
+      </div>
+    </section>
+  );
+}
+
 function AdminConsole({ auth, db, user }) {
   const [grants, setGrants] = useState(null);
   const [users, setUsers] = useState([]);
@@ -305,6 +387,8 @@ function AdminConsole({ auth, db, user }) {
           <button className={btn} onClick={() => signOut(auth)}>登出</button>
         </div>
       </header>
+
+      <SeatSettings db={db} user={user} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <input className="min-w-[14rem] flex-1 rounded border border-[#D8CCBC] px-3 py-1.5 text-sm" type="email"

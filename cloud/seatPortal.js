@@ -226,9 +226,15 @@ export function createPortalClient({ fetchImpl = fetch, throttle = createThrottl
     return seats;
   }
 
+  /** 保持登入：讀一次查詢頁（與使用者開著頁面相同），session 失效時丟出 portal/session-expired。 */
+  async function keepAlive(jar) {
+    const page = await send(QUERY_URL, jar);
+    if (page.status >= 300 || !isSignedInPage(page.body)) throw new PortalError('portal/session-expired');
+  }
+
   async function logout(jar) {
     try { await send(`${PORTAL_ORIGIN}/cosSelect/logout.aspx?Lang=TW`, jar); } catch { /* 學校端登出失敗不影響本地刪除 */ }
   }
 
-  return { startLogin, finishLogin, departmentSeats, logout };
+  return { startLogin, finishLogin, departmentSeats, keepAlive, logout };
 }
