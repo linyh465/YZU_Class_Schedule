@@ -2,6 +2,118 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- 身分與權限 ----------
+    // 最高管理員固定為此 Google 帳號；只有它能寫 grants、讀使用者名錄。
+    function signedInGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function verifiedEmail() {
+      return request.auth.token.get('email_verified', false) == true
+        ? request.auth.token.get('email', '').lower()
+        : '';
+    }
+
+    function isSuperAdmin() {
+      return signedInGoogle() && verifiedEmail() == 'yhlin0909@gmail.com';
+    }
+
+    function grantPath(key) {
+      return /databases/$(database)/documents/grants/$(key);
+    }
+
+    function grantData(key) {
+      return exists(grantPath(key)) ? get(grantPath(key)).data : {};
+    }
+
+    // 生效權限 = grants/{email} 逐欄覆蓋 grants/_all，兩者都沒有時用 fallback。
+    function featureOn(name, fallback) {
+      let own = verifiedEmail() != '' ? grantData(verifiedEmail()) : {};
+      let all = grantData('_all');
+      return own.get(name, all.get(name, fallback)) == true;
+    }
+
+    function optionalBool(d, name) {
+      return !(name in d) || d[name] is bool;
+    }
+
+    function optionalTime(m, name) {
+      return m.get(name, null) == null || m[name] is timestamp;
+    }
+
+    // 定時查詢餘額：有效期間（null 表示不限）、最短輪詢間隔、同時追蹤上限。
+    function validSeatWatch(w) {
+      return w is map
+        && w.keys().hasOnly(['enabled', 'validFrom', 'validUntil', 'minIntervalMin', 'maxWatches'])
+        && w.keys().hasAll(['enabled', 'minIntervalMin', 'maxWatches'])
+        && w.enabled is bool
+        && optionalTime(w, 'validFrom')
+        && optionalTime(w, 'validUntil')
+        && (w.get('validFrom', null) == null || w.get('validUntil', null) == null || w.validFrom < w.validUntil)
+        && w.minIntervalMin is int
+        && w.minIntervalMin >= 5 && w.minIntervalMin <= 60
+        && w.minIntervalMin % 5 == 0
+        && w.maxWatches is int
+        && w.maxWatches >= 1 && w.maxWatches <= 10;
+    }
+
+    function validGrant(d) {
+      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['updatedAt', 'updatedBy'])
+        && optionalBool(d, 'schedule')
+        && optionalBool(d, 'sync')
+        && optionalBool(d, 'seatQuery')
+        && optionalBool(d, 'notify')
+        && (!('seatWatch' in d) || validSeatWatch(d.seatWatch))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
+    // grants/_all：所有使用者的預設；grants/{小寫 email}：指定使用者，可在對方登入前先建立。
+    match /grants/{key} {
+      allow get: if isSuperAdmin()
+        || (signedInGoogle() && (key == '_all' || (verifiedEmail() != '' && key == verifiedEmail())));
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin()
+        && (key == '_all' || (key == key.lower() && key.matches('^[^@/]+@[^@/]+$')))
+        && validGrant(request.resource.data);
+      allow delete: if isSuperAdmin() && key != '_all';
+    }
+
+    // 使用者名錄：讓管理員頁面列出登入過的人；每人只能寫自己的一筆。
+    match /users/{uid} {
+      allow get: if isSuperAdmin() || (signedInGoogle() && request.auth.uid == uid);
+      allow list: if isSuperAdmin();
+      allow create, update: if signedInGoogle()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'photoURL', 'lastSeenAt'])
+        && request.resource.data.keys().hasAll(['email', 'displayName', 'photoURL', 'lastSeenAt'])
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.photoURL is string
+        && request.resource.data.photoURL.size() <= 2048
+        && request.resource.data.lastSeenAt == request.time;
+      allow delete: if signedInGoogle() && request.auth.uid == uid;
+    }
+
+    // 各課程最新餘額：只由伺服器寫入，有餘額查詢權限的人可讀。
+    match /seatBoard/{term} {
+      allow get: if signedInGoogle() && featureOn('seatQuery', false);
+      allow list, write: if false;
+    }
+
+    // 每人的追蹤清單與學校登入狀態：只由伺服器寫入（加密的 cookie 不在這裡）。
+    match /seatWatches/{uid} {
+      allow get: if isSuperAdmin()
+        || (signedInGoogle() && request.auth.uid == uid && featureOn('seatQuery', false));
+      allow list: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // ---------- 課表同步 ----------
     // 唯一開放的文件：scheduleUsers/{uid}/workspaces/current
     match /scheduleUsers/{uid}/workspaces/{workspaceId} {
       function isOwner() {
@@ -24,12 +136,15 @@ service cloud.firestore {
           && d.updatedAt == request.time;
       }
 
-      allow get: if isOwner();
+      // 同步權限預設開啟；管理員在 grants 關掉 sync 後，讀寫都被拒絕，但仍可刪除自己的資料。
+      allow get: if isOwner() && featureOn('sync', true);
       allow list: if false;
       allow create: if isOwner()
+        && featureOn('sync', true)
         && validDoc(request.resource.data)
         && request.resource.data.revision == 1;
       allow update: if isOwner()
+        && featureOn('sync', true)
         && validDoc(request.resource.data)
         && resource.data.revision is int
         && request.resource.data.revision == resource.data.revision + 1;

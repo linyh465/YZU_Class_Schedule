@@ -4,6 +4,7 @@ import NewApp from '../NewApp.jsx';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { createTermScheduleState } from '../lib/termScheduleStore.js';
 import { useCloudSchedule } from '../lib/useCloudSchedule.js';
+import { isSuperAdmin, loadPermissions, touchUserDirectory } from '../lib/permissions.js';
 import { downloadWorkspaceBackup, hasSavedSchedules, mergeWorkspaceBackup, readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
 
 const button = 'rounded-md border border-[#C5B7A6] bg-white px-2.5 py-1 font-semibold hover:bg-[#F2ECE4] disabled:opacity-50';
@@ -24,7 +25,7 @@ const SYNC_LABELS = {
   error: '同步暫時無法完成',
 };
 
-function SignedInSchedule({ auth, db, user }) {
+function SyncedSchedule({ auth, db, user, adminLink }) {
   const [state, setState] = useState(createTermScheduleState);
   const [notice, setNotice] = useState('');
   const { ready, status, errorCode, retry, keepLocal, acceptRemote, hasUnsyncedChanges } = useCloudSchedule({
@@ -96,12 +97,57 @@ function SignedInSchedule({ auth, db, user }) {
       )}
       {ready && <button className={button} onClick={importGuest}>匯入訪客課表</button>}
       {ready && <button className={button} onClick={backup}>下載所有學期</button>}
+      {adminLink}
       <button className={button} onClick={leave}>登出</button>
     </AccountBar>
   );
 
   if (!ready) return <>{accountTools}<p className="p-5 text-sm" role="status">正在等待雲端課表。你也可以登出後使用訪客模式。</p></>;
   return <NewApp storageNamespace="yzu-cloud-preferences" scheduleController={{ state, setState }} accountTools={accountTools} />;
+}
+
+function SignedInSchedule({ auth, db, user }) {
+  const [permissions, setPermissions] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    touchUserDirectory(db, user);
+    loadPermissions(db, user).then((result) => { if (active) setPermissions(result); });
+    return () => { active = false; };
+  }, [db, user]);
+
+  const adminLink = isSuperAdmin(user) ? <a className={button} href="/admin">權限管理</a> : null;
+  const leave = () => signOut(auth).catch(() => {});
+
+  if (!permissions) {
+    return <AccountBar><span>{user.email || 'Google 帳號'}</span><span role="status">正在確認帳號權限…</span></AccountBar>;
+  }
+  if (!permissions.schedule) {
+    return (
+      <>
+        <AccountBar>
+          <span>{user.email || 'Google 帳號'}</span>
+          {adminLink}
+          <button className={button} onClick={leave}>登出</button>
+        </AccountBar>
+        <p className="p-5 text-sm" role="status">管理員目前沒有開放此帳號使用課表功能。登出後仍可用訪客模式。</p>
+      </>
+    );
+  }
+  if (!permissions.sync) {
+    // 同步被關閉：課表只存在此瀏覽器（與訪客模式相同），rules 也會拒絕雲端讀寫。
+    return (
+      <NewApp accountTools={(
+        <AccountBar>
+          <span>{user.email || 'Google 帳號'}</span>
+          <span role="status">此帳號未開放雲端同步，課表只存在此瀏覽器。</span>
+          {adminLink}
+          <button className={button} onClick={leave}>登出</button>
+        </AccountBar>
+      )} />
+    );
+  }
+  return <SyncedSchedule auth={auth} db={db} user={user} adminLink={adminLink} />;
 }
 
 let redirectCompletion;
