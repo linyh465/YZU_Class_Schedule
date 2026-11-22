@@ -6,6 +6,6 @@ title = "YZU Classes gitleaks config"
 useDefault = true
 
 [[allowlists]]
-description = "localStorage／sessionStorage 鍵名（yzu_ 或 yzu- 開頭）"
-regexTarget = "match"
-regexes = ['''(?i)_KEY\s*=\s*['"]yzu[_-][a-z0-9_-]+['"]''']
+description = "localStorage／sessionStorage 鍵名（yzu_ 或 yzu- 開頭的小寫名稱）"
+regexTarget = "secret"
+regexes = ['''^yzu[_-][a-z0-9_-]+$''']
