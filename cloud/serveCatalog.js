@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import { catalogBucket, catalogObjectName, readHead } from './catalogStore.js';
+import { classifyCatalogRequest } from './catalogRoute.js';
 
 const bucket = catalogBucket();
-const versionPath = /^\/catalog\/v1\/versions\/([^/]+)\/([^/]+)$/;
 
 function send(request, response, status, body, cache = 'no-store') {
   const content = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
@@ -16,25 +16,25 @@ function send(request, response, status, body, cache = 'no-store') {
 }
 
 createServer(async (request, response) => {
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
+  const route = classifyCatalogRequest(request.method, request.url);
+  if (route.kind === 'method_not_allowed') {
     response.setHeader('Allow', 'GET, HEAD');
     return send(request, response, 405, { error: 'method_not_allowed' });
   }
-  const pathname = request.url.split('?')[0];
-  if (pathname === '/healthz') return send(request, response, 200, { status: 'ok' });
+  if (route.kind === 'bad_request') return send(request, response, 400, { error: 'query_not_allowed' });
+  if (route.kind === 'health') return send(request, response, 200, { status: 'ok' });
 
   try {
-    if (pathname === '/catalog/v1/head.json') {
+    if (route.kind === 'head') {
       const { head } = await readHead(bucket);
       return head
         ? send(request, response, 200, head, 'public, max-age=0, s-maxage=45')
         : send(request, response, 404, { error: 'catalog_not_published' });
     }
 
-    const version = pathname.match(versionPath);
     let objectName;
-    if (version) {
-      try { objectName = catalogObjectName(version[1], version[2]); } catch { /* No matching catalog file */ }
+    if (route.kind === 'version') {
+      try { objectName = catalogObjectName(route.version, route.fileName); } catch { /* No matching catalog file */ }
     }
     if (!objectName) return send(request, response, 404, { error: 'not_found' });
 
