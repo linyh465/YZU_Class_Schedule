@@ -1,0 +1,253 @@
+// src/new001/useWorkspace.js
+// /new001 的資料層：學期與課程目錄、依學期分開的工作表、加退課與衝堂。
+// 訪客資料與舊版共用同一個 localStorage key；登入時由外層傳入雲端同步的 controller。
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCatalogDirectory } from '../lib/catalogLocation.js';
+import {
+  TERM_SCHEDULES_STORAGE_KEY,
+  getWorkspace,
+  isValidTerm,
+  loadTermScheduleState,
+  termKey,
+  updateWorkspace,
+} from '../lib/termScheduleStore.js';
+import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup.js';
+import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
+import { conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
+
+const FALLBACK_TERM = { academicYear: '115', semester: '2' };
+const ALLOW_CONFLICT_KEY = 'yzu_new001_allow_conflict';
+
+function dataUrl(directory, file) {
+  const base = import.meta.env?.BASE_URL || '/';
+  return `${base}${String(directory).replace(/^\/+|\/+$/g, '')}/${file}`;
+}
+
+async function loadJson(file, signal) {
+  const response = await fetch(dataUrl(await getCatalogDirectory('data'), file), { signal });
+  if (!response.ok) throw new Error(`無法載入 ${file}（HTTP ${response.status}）`);
+  return response.json();
+}
+
+const fileFor = (prefix, term) => `${prefix}_${term.academicYear}_${term.semester}.json`;
+
+function readGuestState() {
+  try {
+    return loadTermScheduleState({ storedValue: localStorage.getItem(TERM_SCHEDULES_STORAGE_KEY) }).state;
+  } catch {
+    return loadTermScheduleState().state;
+  }
+}
+
+export function useWorkspace({ controller = null } = {}) {
+  const [terms, setTerms] = useState([FALLBACK_TERM]);
+  const [term, setTerm] = useState(FALLBACK_TERM);
+  const [catalog, setCatalog] = useState({ status: 'loading', courses: [], departments: [], meta: null, changes: null });
+  const [guestState, setGuestState] = useState(() => (controller ? null : readGuestState()));
+  const [allowConflict, setAllowConflictState] = useState(() => {
+    try { return localStorage.getItem(ALLOW_CONFLICT_KEY) === 'true'; } catch { return false; }
+  });
+  const detailsRef = useRef({ key: null, promise: null, value: null });
+
+  const state = controller ? controller.state : guestState;
+  const setState = controller ? controller.setState : setGuestState;
+
+  // 訪客：每次變更寫回 localStorage（與舊版共用）。
+  useEffect(() => {
+    if (controller || !guestState) return;
+    try { localStorage.setItem(TERM_SCHEDULES_STORAGE_KEY, JSON.stringify(guestState)); } catch { /* 儲存空間不足時保留記憶體狀態 */ }
+  }, [controller, guestState]);
+
+  // 其他分頁（例如舊版頁面）改了訪客課表時同步過來。
+  useEffect(() => {
+    if (controller) return undefined;
+    const onStorage = (event) => {
+      if (event.key === TERM_SCHEDULES_STORAGE_KEY && event.newValue) setGuestState(readGuestState());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [controller]);
+
+  useEffect(() => {
+    const controllerAbort = new AbortController();
+    (async () => {
+      let list = [FALLBACK_TERM];
+      let current = FALLBACK_TERM;
+      try {
+        const available = await loadJson('available_terms.json', controllerAbort.signal);
+        const valid = (available?.terms || []).filter(isValidTerm).map((t) => ({ academicYear: String(t.academicYear), semester: String(t.semester) }));
+        if (valid.length) list = valid;
+      } catch { /* 使用預設學期 */ }
+      try {
+        const configured = await loadJson('current_term.json', controllerAbort.signal);
+        if (isValidTerm(configured)) current = { academicYear: String(configured.academicYear), semester: String(configured.semester) };
+      } catch { /* 使用預設學期 */ }
+      if (controllerAbort.signal.aborted) return;
+      if (!list.some((t) => termKey(t) === termKey(current))) list = [current, ...list];
+      setTerms(list);
+      setTerm(current);
+    })();
+    return () => controllerAbort.abort();
+  }, []);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setCatalog({ status: 'loading', courses: [], departments: [], meta: null, changes: null });
+    detailsRef.current = { key: null, promise: null, value: null };
+    (async () => {
+      try {
+        const courses = await loadJson(fileFor('courses', term), abort.signal);
+        if (!Array.isArray(courses)) throw new Error('課程資料格式錯誤');
+        const departments = [...new Map(courses.filter((c) => c.dept_no).map((c) => [String(c.dept_no), c.dept_name_s || String(c.dept_no)])).entries()]
+          .map(([no, name]) => ({ no, name })).sort((a, b) => a.no.localeCompare(b.no));
+        const [meta, changes] = await Promise.all([
+          loadJson(fileFor('course_metadata', term), abort.signal).catch(() => null),
+          loadJson(fileFor('course_changes', term), abort.signal).catch(() => null),
+        ]);
+        if (!abort.signal.aborted) setCatalog({ status: 'ready', courses, departments, meta, changes });
+      } catch (error) {
+        if (error.name !== 'AbortError') setCatalog({ status: 'error', courses: [], departments: [], meta: null, changes: null, error: error.message });
+      }
+    })();
+    return () => abort.abort();
+  }, [term]);
+
+  const workspace = useMemo(() => (state ? getWorkspace(state, term) : { sheets: [], activeSheetId: null }), [state, term]);
+  const sheets = workspace.sheets;
+  const activeSheet = useMemo(
+    () => sheets.find((sheet) => sheet.id === workspace.activeSheetId) || sheets[0] || { id: 'sheet-default', name: '主要課表', courses: [] },
+    [sheets, workspace.activeSheetId],
+  );
+  const courses = useMemo(() => activeSheet.courses || [], [activeSheet]);
+
+  const catalogByKey = useMemo(() => new Map(catalog.courses.map((course) => [courseKey(course), course])), [catalog.courses]);
+  // 課表中的課加上目錄裡的最新資料（選課訊息、系所代碼），舊版存的項目也能顯示完整資訊。
+  const enriched = useMemo(() => courses.map((course) => {
+    const source = catalogByKey.get(courseKey(course));
+    return source ? { ...course, deptNo: course.deptNo || source.dept_no, selection_message: source.selection_message, cos_name: source.cos_name } : course;
+  }), [courses, catalogByKey]);
+
+  const updateSheets = useCallback((updater) => {
+    setState((previous) => updateWorkspace(previous, term, (ws) => {
+      const nextSheets = updater(ws.sheets);
+      const active = nextSheets.find((sheet) => sheet.id === ws.activeSheetId);
+      return { sheets: nextSheets, activeSheetId: active ? active.id : nextSheets[0]?.id };
+    }));
+  }, [setState, term]);
+
+  const setActiveSheet = useCallback((id) => {
+    setState((previous) => updateWorkspace(previous, term, (ws) => ({
+      ...ws,
+      activeSheetId: ws.sheets.some((sheet) => sheet.id === id) ? id : ws.activeSheetId,
+    })));
+  }, [setState, term]);
+
+  const updateCourses = useCallback((updater) => {
+    updateSheets((list) => list.map((sheet) => (sheet.id === activeSheet.id ? { ...sheet, courses: updater(sheet.courses || []) } : sheet)));
+  }, [updateSheets, activeSheet.id]);
+
+  const conflicts = useMemo(() => conflictsIn(enriched), [enriched]);
+  const totalCredits = useMemo(() => enriched.reduce((sum, course) => sum + credits(course), 0), [enriched]);
+
+  const hasCourse = useCallback((course) => courses.some((item) => courseKey(item) === courseKey(course)), [courses]);
+
+  const addCourse = useCallback((course) => {
+    if (hasCourse(course)) return { ok: false, reason: 'exists' };
+    const clashes = conflictsWith(course, courses);
+    if (clashes.length && !allowConflict) return { ok: false, reason: 'conflict', clashes };
+    updateCourses((list) => [...list, toScheduleEntry(course, term, list.length)]);
+    return { ok: true, clashes };
+  }, [allowConflict, courses, hasCourse, term, updateCourses]);
+
+  const removeCourse = useCallback((course) => {
+    const key = courseKey(course);
+    updateCourses((list) => list.filter((item) => courseKey(item) !== key));
+  }, [updateCourses]);
+
+  const clearSheet = useCallback(() => updateCourses(() => []), [updateCourses]);
+
+  const addSheet = useCallback((name) => {
+    const id = `sheet-${Date.now()}`;
+    updateSheets((list) => [...list, { id, name: name || `課表 ${list.length + 1}`, courses: [] }]);
+    setActiveSheet(id);
+  }, [setActiveSheet, updateSheets]);
+
+  const duplicateSheet = useCallback(() => {
+    const id = `sheet-${Date.now()}`;
+    updateSheets((list) => [...list, { id, name: `${activeSheet.name}（複製）`.slice(0, 40), courses: structuredClone(activeSheet.courses || []) }]);
+    setActiveSheet(id);
+  }, [activeSheet, setActiveSheet, updateSheets]);
+
+  const renameSheet = useCallback((id, name) => {
+    const clean = String(name || '').trim().slice(0, 40);
+    if (!clean) return;
+    updateSheets((list) => list.map((sheet) => (sheet.id === id ? { ...sheet, name: clean } : sheet)));
+  }, [updateSheets]);
+
+  const deleteSheet = useCallback((id) => {
+    if (sheets.length <= 1) return false;
+    updateSheets((list) => list.filter((sheet) => sheet.id !== id));
+    return true;
+  }, [sheets.length, updateSheets]);
+
+  const setAllowConflict = useCallback((value) => {
+    setAllowConflictState(value);
+    try { localStorage.setItem(ALLOW_CONFLICT_KEY, String(value)); } catch { /* 偏好只影響本機 */ }
+  }, []);
+
+  /** 由分享連結的課號建立工作表（只收錄目前學期目錄裡找得到的課）。 */
+  const importShared = useCallback((shared, mode) => {
+    const built = shared.sheets.map((sheet, index) => ({
+      id: `sheet-shared-${Date.now()}-${index}`,
+      name: mode === 'merge' ? `[分享] ${sheet.name}`.slice(0, 40) : sheet.name,
+      courses: sheet.keys.map((key) => catalogByKey.get(key)).filter(Boolean).map((course, i) => toScheduleEntry(course, term, i)),
+    }));
+    if (!built.length) return 0;
+    updateSheets((list) => (mode === 'merge' ? [...list, ...built] : built));
+    setActiveSheet(built[0].id);
+    return built.length;
+  }, [catalogByKey, setActiveSheet, term, updateSheets]);
+
+  const exportBackup = useCallback(() => createScheduleBackup(sheets, term), [sheets, term]);
+
+  /** 匯入舊版或新版的備份 JSON；回傳結果文字或丟出錯誤。 */
+  const importBackup = useCallback((text) => {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('檔案是空的。');
+    if (text.length > MAX_BACKUP_BYTES) throw new Error('備份檔案過大。');
+    const data = JSON.parse(text);
+    if (data?.format === WORKSPACE_BACKUP_FORMAT) {
+      const imported = validateWorkspaceState(data);
+      setState((previous) => mergeWorkspaceBackup(previous, imported));
+      return `已帶入 ${Object.keys(imported.workspaces).length} 個學期的工作表。`;
+    }
+    const imported = parseScheduleBackup(data);
+    if (isValidTerm(imported) && termKey(imported) !== termKey(term)) {
+      throw new Error(`這份備份屬於 ${termKey(imported)}，請先切換到該學期再匯入。`);
+    }
+    if (!imported.sheets.length) throw new Error('備份中沒有工作表。');
+    updateSheets(() => imported.sheets);
+    setActiveSheet(imported.sheets[0].id);
+    return `已匯入 ${imported.sheets.length} 個工作表。`;
+  }, [setActiveSheet, setState, term, updateSheets]);
+
+  const loadDetails = useCallback(async () => {
+    const key = termKey(term);
+    if (detailsRef.current.key === key && detailsRef.current.value) return detailsRef.current.value;
+    if (detailsRef.current.key === key && detailsRef.current.promise) return detailsRef.current.promise;
+    const promise = loadJson(fileFor('allCourseDetails', term)).then((value) => {
+      if (detailsRef.current.key === key) detailsRef.current.value = value;
+      return value;
+    });
+    detailsRef.current = { key, promise, value: null };
+    return promise;
+  }, [term]);
+
+  return {
+    ready: Boolean(state) && catalog.status !== 'loading',
+    terms, term, setTerm, catalog, catalogByKey,
+    sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet,
+    courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
+    allowConflict, setAllowConflict, importShared, exportBackup, importBackup, loadDetails,
+    courseName,
+  };
+}

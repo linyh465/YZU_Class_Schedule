@@ -21,6 +21,8 @@ const env = {
   VITE_SITE_BASE: '/',
   VITE_CLOUD_CATALOG: 'true',
   VITE_LEGACY_REDIRECT: 'false',
+  // 首頁介面：DEPLOY_MAIN_UI=new001 時首頁改用新版，舊版留在 /classic。
+  VITE_MAIN_UI: process.env.DEPLOY_MAIN_UI === 'new001' ? 'new001' : 'classic',
   VITE_FIREBASE_CONFIG: JSON.stringify({ apiKey, appId, projectId, authDomain: hostname }),
   VITE_APP_VERSION: buildVersion,
   VITE_APP_BUILD_NUMBER: buildNumber,
@@ -38,7 +40,7 @@ for (const route of ['new', 'guide']) {
   );
   writeFileSync(file, html);
 }
-for (const route of ['new', 'test', 'guide']) {
+for (const route of ['new', 'test', 'guide', 'admin', 'new001', 'classic']) {
   mkdirSync(`dist/${route}`, { recursive: true });
   copyFileSync(`dist/${route}.html`, `dist/${route}/index.html`);
 }

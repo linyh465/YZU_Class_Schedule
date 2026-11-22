@@ -1,0 +1,74 @@
+// src/new001/useSeats.js
+// 餘額查詢狀態：共享看板、自己的學校登入與追蹤清單。沒有權限或未登入時全部為空，不發出任何請求。
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { termKey } from '../lib/termScheduleStore.js';
+import { readMyWatches, readSeatBoard, seatApi } from './seats.js';
+
+const BOARD_REFRESH_MS = 2 * 60_000;
+
+export function useSeats({ user, db, permissions, term }) {
+  const enabled = Boolean(user && db && permissions?.seatQuery);
+  const key = termKey(term);
+  const [board, setBoard] = useState({});
+  const [mine, setMine] = useState(null);
+
+  const reloadBoard = useCallback(async () => {
+    if (!enabled) return;
+    try { setBoard(await readSeatBoard(db, key)); } catch { /* 看板讀不到時保留舊資料 */ }
+  }, [db, enabled, key]);
+
+  const reloadMine = useCallback(async () => {
+    if (!enabled) return;
+    try { setMine(await readMyWatches(db, user.uid)); } catch { setMine(null); }
+  }, [db, enabled, user]);
+
+  useEffect(() => {
+    if (!enabled) { setBoard({}); setMine(null); return undefined; }
+    reloadBoard();
+    reloadMine();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') reloadBoard(); }, BOARD_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [enabled, reloadBoard, reloadMine]);
+
+  const expiresAt = mine?.sessionExpiresAt?.toDate ? mine.sessionExpiresAt.toDate() : null;
+  const signedInSchool = Boolean(mine?.sessionValid && expiresAt && expiresAt > new Date());
+  const watches = useMemo(() => (mine?.term === key ? mine.courses || [] : []), [mine, key]);
+
+  const putWatches = useCallback(async (courses) => {
+    await seatApi(user, 'PUT', 'watches', { term: key, courses: courses.map(({ key: k, deptNo, name, intervalMin }) => ({ key: k, deptNo, name, intervalMin })) });
+    await reloadMine();
+  }, [key, reloadMine, user]);
+
+  return {
+    enabled,
+    permissions,
+    board,
+    watches,
+    signedInSchool,
+    accountHint: mine?.accountHint || '',
+    expiresAt,
+    telegramLinked: Boolean(mine?.telegramLinked),
+    reload: () => Promise.all([reloadBoard(), reloadMine()]),
+    startLogin: () => seatApi(user, 'POST', 'login/start'),
+    finishLogin: async (payload) => {
+      const result = await seatApi(user, 'POST', 'login/finish', payload);
+      await reloadMine();
+      return result;
+    },
+    logout: async () => {
+      await seatApi(user, 'DELETE', 'session');
+      await reloadMine();
+    },
+    refresh: async (deptNos) => {
+      const unique = [...new Set(deptNos.filter(Boolean))].slice(0, 5);
+      if (!unique.length) throw new Error('這門課缺少系所資料，無法查詢。');
+      const result = await seatApi(user, 'POST', 'refresh', { term: key, deptNos: unique });
+      const now = new Date();
+      setBoard((previous) => ({ ...previous, ...Object.fromEntries(Object.entries(result.seats).map(([k, s]) => [k, { ...s, at: now }])) }));
+      return result;
+    },
+    watch: (course) => putWatches([...watches.filter((item) => item.key !== course.key), course]),
+    unwatch: (courseKey) => putWatches(watches.filter((item) => item.key !== courseKey)),
+    telegramLink: () => seatApi(user, 'POST', 'telegram/link'),
+  };
+}
