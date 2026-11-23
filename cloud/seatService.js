@@ -21,7 +21,8 @@ import { createPusher, mergeSubscriptions, removeSubscription, validateSubscript
 import { BotError, createBotClient } from './botPortal.js';
 import { createCaptchaReader } from './captchaOcr.js';
 import {
-  BOT_MIN_INTERVAL_MIN, appendLog, applyBotResults, formatBotMessage, isBotDue, isFresh, normalizeBotConfig, pendingGroups, planCatalogSync,
+  BOT_MIN_INTERVAL_MIN, appendLog, applyBotResults, formatBotMessage, isBotDue, isFresh, nextResumeGroup, normalizeBotConfig, pendingGroups,
+  planCatalogSync, reserveSync, rotateGroups,
 } from './botLogic.js';
 import {
   auditRecord, extendUntil, isExpired, isIntervalDue, nextRunAt, normalizePollerAction,
@@ -247,9 +248,15 @@ async function boardSeats(termKey) {
  */
 async function syncDepartment(jar, termKey, deptNo, { syncState = null, record = true } = {}) {
   if (isFresh(await lastSynced(termKey, deptNo, syncState), new Date())) return null;
-  // 先佔住時間，避免同一輪內重複查詢。
-  deptSyncedAt.set(`${termKey}|${deptNo}`, Date.now());
-  const seats = await portal.departmentSeats(jar, { termKey, deptNo });
+  // 先佔住時間，避免同一輪內重複查詢；查詢失敗就還原，讓其他有效的登入可以立刻重試。
+  const release = reserveSync(deptSyncedAt, `${termKey}|${deptNo}`);
+  let seats;
+  try {
+    seats = await portal.departmentSeats(jar, { termKey, deptNo });
+  } catch (error) {
+    release();
+    throw error;
+  }
   await writeBoard(termKey, seats);
   // 全校輪替時由呼叫端在最後一次寫入，減少 Firestore 寫入次數。
   if (record) await recordSynced(termKey, [deptNo]);
@@ -605,15 +612,19 @@ async function putBotConfig(user, body) {
   const previous = (await botRef(user.uid).get()).data() || {};
   const active = body.active === true;
   if (active && !previous.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
-  // 組的內容沒變才保留「已完成」，改過的組重新嘗試。
+  // 同一學期、組的內容沒變才保留「已完成」；換學期或改過的組重新嘗試（課號不含學期，跨學期會撞號）。
+  const sameTerm = previous.term === config.term;
   const sameGroup = (group) => {
     const old = (previous.groups || []).find((item) => item.id === group.id);
     return old && old.courses.map((c) => c.key).join('|') === group.courses.map((c) => c.key).join('|');
   };
-  const doneGroups = (previous.doneGroups || []).filter((id) => config.groups.some((group) => group.id === id && sameGroup(group)));
+  const doneGroups = sameTerm ? (previous.doneGroups || []).filter((id) => config.groups.some((group) => group.id === id && sameGroup(group))) : [];
   const now = new Date();
   await botRef(user.uid).set({
     ...config, active, doneGroups, email: user.email,
+    // 設定改了就從第一組重新輪；換學期時上學期的結果也一併清掉。
+    resumeGroupId: FieldValue.delete(),
+    ...(sameTerm ? {} : { status: FieldValue.delete() }),
     log: appendLog(previous.log, active ? `已啟動：每 ${config.intervalMin} 分鐘、${config.groups.length} 組。` : '已儲存設定（暫停中）。', now),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
@@ -658,7 +669,7 @@ async function runBotCycle(uid, bot, deadline, trigger = 'tick') {
   }
   let jar = null;
   try { jar = bot.sealedJar ? openJson(bot.sealedJar, key, jarContext(uid)) : null; } catch { jar = null; }
-  const groups = pendingGroups(bot);
+  const groups = rotateGroups(pendingGroups(bot), bot.resumeGroupId);
   try {
     if (!groups.length) {
       update.active = false;
@@ -681,6 +692,8 @@ async function runBotCycle(uid, bot, deadline, trigger = 'tick') {
       const applied = applyBotResults(bot, results.filter((result) => result.status !== 'relogin'), now);
       update.status = applied.status;
       update.doneGroups = applied.doneGroups;
+      // 下一輪從這輪沒試到（或試到一半）的組開始。
+      update.resumeGroupId = nextResumeGroup(groups, results) || FieldValue.delete();
       for (const result of results) if (result.key) note(`${result.key.replace('_', ' ')}：${result.message || result.status}`);
       for (const result of applied.selected) {
         const course = groups.flatMap((group) => group.courses).find((item) => item.key === result.key);

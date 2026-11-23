@@ -168,3 +168,27 @@ describe('全校人數同步', () => {
     assert.deepEqual(plan, []);
   });
 });
+
+describe('審查修正：佔位還原與組別輪替', () => {
+  it('查詢失敗時還原同步佔位', async () => {
+    const { reserveSync } = await import('../cloud/botLogic.js');
+    const map = new Map([['115-2|304', 100]]);
+    const release = reserveSync(map, '115-2|304', 999);
+    assert.equal(map.get('115-2|304'), 999);
+    release();
+    assert.equal(map.get('115-2|304'), 100);
+    const releaseNew = reserveSync(map, '115-2|901', 5);
+    releaseNew();
+    assert.equal(map.has('115-2|901'), false);
+  });
+
+  it('下一輪從沒試到或試到一半的組開始', async () => {
+    const { nextResumeGroup, rotateGroups } = await import('../cloud/botLogic.js');
+    const groups = [{ id: 'g1', courses: [{}, {}] }, { id: 'g2', courses: [{}] }, { id: 'g3', courses: [{}] }];
+    assert.equal(nextResumeGroup(groups, [{ groupId: 'g1', status: 'failed' }]), 'g1');
+    assert.equal(nextResumeGroup(groups, [{ groupId: 'g1', status: 'failed' }, { groupId: 'g1', status: 'failed' }]), 'g2');
+    assert.equal(nextResumeGroup(groups, groups.map((g) => ({ groupId: g.id, status: 'selected' }))), null);
+    assert.deepEqual(rotateGroups(groups, 'g3').map((g) => g.id), ['g3', 'g1', 'g2']);
+    assert.deepEqual(rotateGroups(groups, 'gone').map((g) => g.id), ['g1', 'g2', 'g3']);
+  });
+});

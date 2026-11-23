@@ -85,6 +85,44 @@ export function applyBotResults(bot, results, now) {
   return { status, doneGroups: [...doneGroups], selected };
 }
 
+/**
+ * 先佔住某個系所的同步時間（同一輪不重複查詢）。回傳 release()：查詢失敗時呼叫，
+ * 還原成原本的時間，讓其他有效的登入可以立刻重試，看板也不會被當成已更新。
+ */
+export function reserveSync(map, key, now = Date.now()) {
+  const had = map.has(key);
+  const previous = map.get(key);
+  map.set(key, now);
+  return () => { if (had) map.set(key, previous); else map.delete(key); };
+}
+
+/** 從上一輪沒輪到的組開始，避免前面的組每次都把時間用完、後面的組永遠輪不到。 */
+export function rotateGroups(groups, resumeGroupId) {
+  const index = groups.findIndex((group) => group.id === resumeGroupId);
+  return index > 0 ? [...groups.slice(index), ...groups.slice(0, index)] : groups;
+}
+
+/**
+ * 下一輪從哪一組開始：這輪沒試到的第一組，或試到一半（沒選上、還有課沒試）的組；全部都試過就從頭開始（回傳 null）。
+ * groups 是這輪實際的順序。
+ */
+export function nextResumeGroup(groups, results) {
+  const tried = new Map();
+  for (const result of results) {
+    if (!result?.groupId) continue;
+    const state = tried.get(result.groupId) || { count: 0, selected: false };
+    state.count += 1;
+    state.selected = state.selected || result.status === 'selected';
+    tried.set(result.groupId, state);
+  }
+  for (const group of groups) {
+    const state = tried.get(group.id);
+    if (!state) return group.id;
+    if (!state.selected && state.count < group.courses.length) return group.id;
+  }
+  return null;
+}
+
 export function appendLog(log, text, now) {
   return [...(Array.isArray(log) ? log : []), { at: now.toISOString(), text: String(text).slice(0, 300) }].slice(-BOT_LOG_LIMIT);
 }

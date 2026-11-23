@@ -64,7 +64,7 @@ const invite = (overrides = {}) => ({
   fromEmail: A.email,
   fromName: 'Sender',
   toEmail: B.email,
-  term: '2099-1',
+  term: '115-2',
   sheetName: 'Plan A',
   payload: PAYLOAD,
   createdAt: serverTimestamp(),
@@ -114,6 +114,8 @@ describe('建立分享', () => {
   it('學期、名稱、內容與時間必須符合格式', async () => {
     const db = dbFor(A);
     await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ term: '2099' })));
+    // 學年度是三碼（例如 115-2），四碼的年份不接受。
+    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ term: '2099-1' })));
     await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ sheetName: '' })));
     await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ sheetName: 'x'.repeat(41) })));
     await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ payload: 'x'.repeat(60_001) })));
