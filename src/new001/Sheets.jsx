@@ -47,7 +47,7 @@ export function SheetMenu({ anchor, canDelete, onRename, onDuplicate, onDelete, 
 }
 
 /** 分享單張工作表：寄給指定 email（對方按接受），或複製連結／QR Code。 */
-export function ShareSheetDialog({ ws, sheet, user, invites, onSignIn, onClose }) {
+export function ShareSheetDialog({ ws, sheet, user, invites, onSignIn, onClose, emailAllowed = true }) {
   const toast = useToast();
   const { t, lang } = useI18n();
   const url = shareUrl([sheet], ws.term);
@@ -77,6 +77,7 @@ export function ShareSheetDialog({ ws, sheet, user, invites, onSignIn, onClose }
     <Dialog label={t('shareSheetTitle', sheet.name)} onClose={onClose}>
       <DialogHead kicker={t('shareKicker')} title={t('shareSheetTitle', sheet.name)} sub={t('shareSheetSub', sheet.courses?.length || 0)} onClose={onClose} />
 
+      {emailAllowed && (<>
       <section className="share-block">
         <div className="label"><UserPlus size={15} aria-hidden="true" /> {t('shareByEmail')}</div>
         {invites.enabled ? (
@@ -111,6 +112,7 @@ export function ShareSheetDialog({ ws, sheet, user, invites, onSignIn, onClose }
       </section>
 
       <div className="rule" />
+      </>)}
 
       <section className="share-block">
         <div className="label"><Link2 size={15} aria-hidden="true" /> {t('shareByLink')}</div>

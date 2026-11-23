@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCatalogDirectory } from '../lib/catalogLocation.js';
 import {
   TERM_SCHEDULES_STORAGE_KEY,
+  createTermScheduleState,
   getWorkspace,
   isValidTerm,
   loadTermScheduleState,
@@ -15,6 +16,11 @@ import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup
 import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
 import { conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
 import { translator } from './i18n.js';
+import { PORTAL_SHEET_ID, isPortalSheet } from '../../shared/portalSchedule.js';
+
+/** 每個學期最多幾張工作表（R24：雲端同步文件上限 250 KB）。 */
+export const MAX_SHEETS = 30;
+export { isPortalSheet };
 
 const FALLBACK_TERM = { academicYear: '115', semester: '2' };
 const ALLOW_CONFLICT_KEY = 'yzu_new001_allow_conflict';
@@ -155,28 +161,76 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
 
   const hasCourse = useCallback((course) => courses.some((item) => courseKey(item) === courseKey(course)), [courses]);
 
+  const readOnly = isPortalSheet(activeSheet);
+
   const addCourse = useCallback((course) => {
+    if (readOnly) return { ok: false, reason: 'readonly' };
     if (hasCourse(course)) return { ok: false, reason: 'exists' };
     const clashes = conflictsWith(course, courses);
     if (clashes.length && !allowConflict) return { ok: false, reason: 'conflict', clashes };
     updateCourses((list) => [...list, toScheduleEntry(course, term, list.length)]);
     return { ok: true, clashes };
-  }, [allowConflict, courses, hasCourse, term, updateCourses]);
+  }, [allowConflict, courses, hasCourse, readOnly, term, updateCourses]);
 
   const removeCourse = useCallback((course) => {
+    if (readOnly) return false;
     const key = courseKey(course);
     updateCourses((list) => list.filter((item) => courseKey(item) !== key));
-  }, [updateCourses]);
+    return true;
+  }, [readOnly, updateCourses]);
 
-  const clearSheet = useCallback(() => updateCourses(() => []), [updateCourses]);
+  const clearSheet = useCallback(() => { if (!readOnly) updateCourses(() => []); }, [readOnly, updateCourses]);
 
   /** 新增工作表（可直接帶入課程，例如 Portal 匯入）並切換過去。 */
   const addSheet = useCallback((name, initialCourses = []) => {
+    if (sheets.length >= MAX_SHEETS) throw Object.assign(new Error(tRef.current('sheetLimit', MAX_SHEETS)), { code: 'sheet/limit' });
     const id = `sheet-${Date.now()}`;
     const entries = initialCourses.map((course, index) => toScheduleEntry(course, term, index));
     updateSheets((list) => [...list, { id, name: String(name || tRef.current('newSheetName', list.length + 1)).slice(0, 40), courses: entries }]);
     setActiveSheet(id);
-  }, [setActiveSheet, term, updateSheets]);
+  }, [setActiveSheet, sheets.length, term, updateSheets]);
+
+  /** R23：拖曳調整工作表順序（Portal 課表固定在第一個）。 */
+  const moveSheet = useCallback((fromId, toId) => {
+    if (fromId === toId) return;
+    updateSheets((list) => {
+      const from = list.findIndex((sheet) => sheet.id === fromId);
+      const to = list.findIndex((sheet) => sheet.id === toId);
+      if (from < 0 || to < 0 || isPortalSheet(list[from]) || isPortalSheet(list[to])) return list;
+      const next = [...list];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  }, [updateSheets]);
+
+  /**
+   * F1：把 Portal 課表寫成指定學期的第一個工作表（已有就取代）。list 為該學期目錄裡的課。
+   * 回傳加入的課數。
+   */
+  const setPortalSheet = useCallback((targetTermKey, list, { via = 'bookmarklet', fetchedAt = new Date().toISOString() } = {}) => {
+    const [academicYear, semester] = String(targetTermKey).split('-');
+    const target = { academicYear, semester };
+    if (!isValidTerm(target)) return 0;
+    const entries = list.map((course, index) => toScheduleEntry(course, target, index));
+    setState((previous) => updateWorkspace(previous, target, (current) => {
+      const others = current.sheets.filter((sheet) => !isPortalSheet(sheet));
+      const portal = { id: PORTAL_SHEET_ID, name: tRef.current('portalSheetName'), courses: entries, source: 'portal', via, fetchedAt };
+      // 只有一張空白的預設工作表時，直接讓 Portal 課表成為目前的工作表。
+      const onlyBlank = others.length === 1 && !(others[0].courses || []).length;
+      const keepActive = others.some((sheet) => sheet.id === current.activeSheetId) && !onlyBlank;
+      return { sheets: [portal, ...others], activeSheetId: keepActive ? current.activeSheetId : PORTAL_SHEET_ID };
+    }));
+    return entries.length;
+  }, [setState]);
+
+  /** 載入任一學期的課程目錄（Portal 匯入過去學期時用）。 */
+  const loadTermCatalog = useCallback(async (targetTermKey) => {
+    if (targetTermKey === termKey(term) && catalog.status === 'ready') return catalog.courses;
+    const [academicYear, semester] = String(targetTermKey).split('-');
+    const list = await loadJson(fileFor('courses', { academicYear, semester }), undefined, tRef.current);
+    return Array.isArray(list) ? list : [];
+  }, [catalog.courses, catalog.status, term]);
 
   /** 把多門課加到目前的工作表（已在課表上的略過）；回傳加入的數量。 */
   const importCourses = useCallback((list) => {
@@ -186,10 +240,11 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
   }, [courses, term, updateCourses]);
 
   const duplicateSheet = useCallback(() => {
+    if (sheets.length >= MAX_SHEETS) throw Object.assign(new Error(tRef.current('sheetLimit', MAX_SHEETS)), { code: 'sheet/limit' });
     const id = `sheet-${Date.now()}`;
     updateSheets((list) => [...list, { id, name: `${activeSheet.name}${tRef.current('copySuffix')}`.slice(0, 40), courses: structuredClone(activeSheet.courses || []) }]);
     setActiveSheet(id);
-  }, [activeSheet, setActiveSheet, updateSheets]);
+  }, [activeSheet, setActiveSheet, sheets.length, updateSheets]);
 
   const renameSheet = useCallback((id, name) => {
     const clean = String(name || '').trim().slice(0, 40);
@@ -237,15 +292,20 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
 
   const exportBackup = useCallback(() => createScheduleBackup(sheets, term), [sheets, term]);
 
-  /** 匯入舊版或新版的備份 JSON；回傳結果文字或丟出錯誤。 */
-  const importBackup = useCallback((text) => {
+  /**
+   * 匯入舊版或新版的備份 JSON（PDF 內附的資料也是這個格式）；回傳結果文字或丟出錯誤。
+   * mode = 'append'：加成新的工作表，原本的都保留（預設）；'replace'：覆蓋同學期的所有工作表。
+   */
+  const importBackup = useCallback((text, mode = 'append') => {
     const tr = tRef.current;
     if (typeof text !== 'string' || !text.trim()) throw new Error(tr('backupEmptyFile'));
     if (text.length > MAX_BACKUP_BYTES) throw new Error(tr('backupTooLarge'));
     const data = JSON.parse(text);
     if (data?.format === WORKSPACE_BACKUP_FORMAT) {
       const imported = validateWorkspaceState(data);
-      setState((previous) => mergeWorkspaceBackup(previous, imported));
+      setState((previous) => (mode === 'replace'
+        ? createTermScheduleState({ ...previous.workspaces, ...imported.workspaces })
+        : mergeWorkspaceBackup(previous, imported)));
       return tr('backupTerms', Object.keys(imported.workspaces).length);
     }
     const imported = parseScheduleBackup(data);
@@ -253,10 +313,60 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
       throw new Error(tr('backupWrongTerm', termKey(imported)));
     }
     if (!imported.sheets.length) throw new Error(tr('backupNoSheets'));
-    updateSheets(() => imported.sheets);
-    setActiveSheet(imported.sheets[0].id);
-    return tr('backupSheets', imported.sheets.length);
-  }, [setActiveSheet, setState, term, updateSheets]);
+    if (mode === 'replace') {
+      // Portal 課表固定在第一個，覆蓋時保留。
+      updateSheets((list) => [...list.filter(isPortalSheet), ...imported.sheets.filter((sheet) => !isPortalSheet(sheet))]);
+      setActiveSheet(imported.sheets[0].id);
+      return tr('backupSheets', imported.sheets.length);
+    }
+    if (sheets.length + imported.sheets.length > MAX_SHEETS) throw new Error(tr('sheetLimit', MAX_SHEETS));
+    const stamp = Date.now();
+    const fresh = imported.sheets.map((sheet, index) => ({ ...sheet, id: `sheet-import-${stamp}-${index}` }));
+    updateSheets((list) => {
+      const names = new Set(list.map((sheet) => sheet.name));
+      return [...list, ...fresh.map((sheet) => {
+        let name = sheet.name;
+        for (let n = 2; names.has(name); n += 1) name = `${sheet.name} (${n})`.slice(0, 40);
+        names.add(name);
+        return { ...sheet, name };
+      })];
+    });
+    setActiveSheet(fresh[0].id);
+    return tr('backupAppended', fresh.length);
+  }, [setActiveSheet, setState, sheets.length, term, updateSheets]);
+
+  /** R25：匯入前預覽（不改任何資料）。回傳 [{ term, sheets: [{ name, count }] }]。 */
+  const previewBackup = useCallback((text) => {
+    const tr = tRef.current;
+    if (typeof text !== 'string' || !text.trim()) throw new Error(tr('backupEmptyFile'));
+    if (text.length > MAX_BACKUP_BYTES) throw new Error(tr('backupTooLarge'));
+    const data = JSON.parse(text);
+    if (data?.format === WORKSPACE_BACKUP_FORMAT) {
+      const imported = validateWorkspaceState(data);
+      return Object.entries(imported.workspaces).map(([key, workspace]) => ({ term: key, sheets: workspace.sheets.map((sheet) => ({ name: sheet.name, count: (sheet.courses || []).length })) }));
+    }
+    const imported = parseScheduleBackup(data);
+    if (isValidTerm(imported) && termKey(imported) !== termKey(term)) throw new Error(tr('backupWrongTerm', termKey(imported)));
+    if (!imported.sheets.length) throw new Error(tr('backupNoSheets'));
+    return [{ term: termKey(term), sheets: imported.sheets.map((sheet) => ({ name: sheet.name, count: (sheet.courses || []).length })) }];
+  }, [term]);
+
+  /** R11：覆蓋前的快照，10 秒內可以復原。 */
+  const [undo, setUndo] = useState(null);
+  const snapshot = useCallback((label) => {
+    setUndo({ label, state, expires: Date.now() + 10_000 });
+  }, [state]);
+  const restoreUndo = useCallback(() => {
+    if (!undo || undo.expires < Date.now()) { setUndo(null); return false; }
+    setState(() => undo.state);
+    setUndo(null);
+    return true;
+  }, [setState, undo]);
+  useEffect(() => {
+    if (!undo) return undefined;
+    const timer = setTimeout(() => setUndo(null), Math.max(0, undo.expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   const loadDetails = useCallback(async () => {
     const key = termKey(term);
@@ -273,9 +383,10 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
   return {
     ready: Boolean(state) && catalog.status !== 'loading',
     terms, term, setTerm, catalog, catalogByKey,
-    sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet,
+    sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet, moveSheet, readOnly,
     courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
-    allowConflict, setAllowConflict, importShared, addSharedSheet, importCourses, exportBackup, importBackup, loadDetails,
+    allowConflict, setAllowConflict, importShared, addSharedSheet, importCourses, exportBackup, importBackup, previewBackup, loadDetails,
+    setPortalSheet, loadTermCatalog, state, undo, snapshot, restoreUndo,
     courseName,
   };
 }

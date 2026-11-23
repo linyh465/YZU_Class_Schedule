@@ -14,6 +14,8 @@ export const NOTIFY_KINDS = [
   { key: 'botFailed', need: 'courseBot', defaultOn: true },
   { key: 'syncOk', need: 'admin', defaultOn: false },
   { key: 'syncFail', need: 'admin', defaultOn: true },
+  // 選課清單確認截止前 24 小時與 1 小時（所有登入的使用者都可設定）。
+  { key: 'deadline', need: 'any', defaultOn: true },
 ];
 
 export const NOTIFY_KIND_KEYS = NOTIFY_KINDS.map(({ key }) => key);
@@ -21,7 +23,7 @@ export const NOTIFY_KIND_KEYS = NOTIFY_KINDS.map(({ key }) => key);
 /** 依權限回傳可設定的通知種類（沒有權限的種類不顯示、也不寄送）。 */
 export function allowedNotifyKinds(permissions, isAdmin = false) {
   return NOTIFY_KINDS
-    .filter(({ need }) => (need === 'admin' ? isAdmin : isAdmin || permissions?.[need] === true))
+    .filter(({ need }) => (need === 'any' ? true : need === 'admin' ? isAdmin : isAdmin || permissions?.[need] === true))
     .map(({ key }) => key);
 }
 

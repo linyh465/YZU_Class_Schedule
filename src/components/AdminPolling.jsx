@@ -7,7 +7,7 @@ import { seatApi } from '../new001/seats.js';
 const INTERVALS = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
 const EXTENDS = [[60, '+1 小時'], [1440, '+1 天'], [10080, '+7 天']];
 const SYSTEM_LABEL = { portalfun: '全校課程查詢系統', isdna1: '選課系統', yzu: '本站' };
-const KIND_LABEL = {
+export const KIND_LABEL = {
   'portal-login': '登入查詢系統',
   'portal-logout': '登出查詢系統',
   refresh: '手動查詢人數',
@@ -15,10 +15,14 @@ const KIND_LABEL = {
   'watch-query': '追蹤課程查詢',
   'bot-run': '選課機器人執行',
   'bot-credentials': '選課機器人帳密',
+  'bot-test': '選課機器人登入測試',
+  'bot-schedule': '讀取選課清單（Portal 課表）',
+  'bot-prelogin': '選課開放前先登入',
+  'deadline-reminder': '選課截止提醒',
   'admin-change': '管理員調整輪詢',
 };
-const TARGET_LABEL = { sync: '全校人數同步', bot: '選課機器人', watch: '使用者追蹤' };
-const ACTION_LABEL = { pause: '暫停', resume: '繼續', interval: '改間隔', extend: '延長', until: '設定結束時間', saved: '更新', deleted: '刪除' };
+const TARGET_LABEL = { sync: '全校人數同步', bot: '選課機器人', watch: '使用者追蹤', emergency: '緊急停止' };
+const ACTION_LABEL = { stop: '停止', pause: '暫停', resume: '繼續', interval: '改間隔', extend: '延長', until: '設定結束時間', saved: '更新', deleted: '刪除' };
 
 export function formatTime(value, withDate = true) {
   if (!value) return '—';
@@ -117,7 +121,8 @@ export function PollingPanel({ user }) {
   }, [user]);
   useEffect(() => {
     load();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 20_000);
+    // R34：每 60 秒、而且只在頁面看得到時更新，減少 Cloud Run 喚醒。
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000);
     return () => clearInterval(timer);
   }, [load]);
 
@@ -199,22 +204,60 @@ export function PollingPanel({ user }) {
   );
 }
 
+/** 系統紀錄轉 CSV（R16：紀錄永久保存，可下載備份）。 */
+export function auditCsv(entries) {
+  const head = ['時間', '系統', '種類', '結果', '代碼', 'email', '學期', '系所', '課程', '說明', '耗時毫秒'];
+  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const rows = entries.map((entry) => [entry.at, entry.system, entry.kind, entry.ok ? 'ok' : 'fail', entry.code, entry.email, entry.term,
+    (entry.depts || []).join(' '), (entry.courses || []).join(' '), entry.detail, entry.durationMs].map(cell).join(','));
+  return `\ufeff${[head.map(cell).join(','), ...rows].join('\r\n')}`;
+}
+
+/** R31：在已載入的紀錄裡搜尋 email、課號、系所、錯誤代碼或說明。 */
+export function matchAudit(entry, needle) {
+  const text = [entry.email, entry.code, entry.kind, KIND_LABEL[entry.kind], entry.detail, entry.term, ...(entry.depts || []), ...(entry.courses || [])].join(' ').toLowerCase();
+  return needle.toLowerCase().split(/\s+/).filter(Boolean).every((token) => text.includes(token));
+}
+
 export function AuditPanel({ user }) {
   const [system, setSystem] = useState('');
   const [entries, setEntries] = useState(null);
+  const [next, setNext] = useState(null);
+  const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
   const load = useCallback(async () => {
     try {
-      const result = await seatApi(user, 'GET', `admin/audit?limit=200${system ? `&system=${system}` : ''}`);
+      const result = await seatApi(user, 'GET', `admin/audit?limit=300${system ? `&system=${system}` : ''}`);
       setEntries(result.entries);
+      setNext(result.next || null);
       setError('');
     } catch (e) { setError(e.message || '讀取失敗。'); }
   }, [user, system]);
+  const more = async () => {
+    if (!next) return;
+    setLoadingMore(true);
+    try {
+      const result = await seatApi(user, 'GET', `admin/audit?limit=300&before=${encodeURIComponent(next)}${system ? `&system=${system}` : ''}`);
+      setEntries((previous) => [...(previous || []), ...result.entries.filter((entry) => !(previous || []).some((item) => item.id === entry.id))]);
+      setNext(result.entries.length ? result.next : null);
+    } catch (e) { setError(e.message || '讀取失敗。'); } finally { setLoadingMore(false); }
+  };
   useEffect(() => {
     load();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30_000);
-    return () => clearInterval(timer);
   }, [load]);
+  const shown = (entries || []).filter((entry) => !query.trim() || matchAudit(entry, query));
+  const exportCsv = () => {
+    const blob = new Blob([auditCsv(shown)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `yzu-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
 
   return (
     <div className="admin-polling">
@@ -224,16 +267,19 @@ export function AuditPanel({ user }) {
             <button key={value || 'all'} type="button" aria-pressed={system === value} onClick={() => setSystem(value)}>{label}</button>
           ))}
         </div>
-        <span style={{ flex: 1 }} />
+        <div className="search admin-filter">
+          <input className="field" aria-label="搜尋紀錄" placeholder="搜尋 email、課號、系所、錯誤代碼…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
         <button type="button" className="btn" onClick={load}><RefreshCw size={14} />重新整理</button>
+        <button type="button" className="btn" disabled={!shown.length} onClick={exportCsv}>下載 CSV</button>
       </div>
-      <p className="note" style={{ margin: 0 }}>紀錄保留 14 天，只記錄查詢與登入的時間、系所與結果，不含密碼、cookie 或任何人的課表。</p>
+      <p className="note" style={{ margin: 0 }}>紀錄永久保存，只記錄查詢與登入的時間、系所與結果，不含密碼、cookie 或任何人的課表。目前載入 {entries?.length || 0} 筆{query.trim() ? `，符合 ${shown.length} 筆` : ''}。</p>
       {error && <div className="alert" role="alert">{error}（請確認 yzu-seats 服務已部署最新版本）</div>}
       {!entries && !error && <p className="muted" role="status">讀取紀錄…</p>}
       {entries && !entries.length && <p className="note">目前沒有紀錄。</p>}
       {entries && entries.length > 0 && (
         <ol className="audit-list">
-          {entries.map((entry) => (
+          {shown.map((entry) => (
             <li key={entry.id} className={entry.ok ? '' : 'bad'}>
               <span className="mono audit-time">{formatTime(entry.at)}</span>
               <span className={`audit-system ${entry.system}`}>{SYSTEM_LABEL[entry.system] || entry.system}</span>
@@ -253,6 +299,7 @@ export function AuditPanel({ user }) {
           ))}
         </ol>
       )}
+      {next && <button type="button" className="btn ghost" disabled={loadingMore} onClick={more}>{loadingMore ? '讀取中…' : '載入更早的紀錄'}</button>}
     </div>
   );
 }

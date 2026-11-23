@@ -3,7 +3,7 @@ import { Bot, KeyRound, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseKey, courseName } from './model.js';
 import { botApi } from './seats.js';
-import { hasVault, openVault } from './vault.js';
+import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 
@@ -53,9 +53,13 @@ export default function CourseBotDialog({ user, ws, onClose }) {
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState(null);
   const [intervalMin, setIntervalMin] = useState(5);
+  const [windowOnly, setWindowOnly] = useState(true);
   const [editingCredentials, setEditingCredentials] = useState(false);
   const [form, setForm] = useState({ account: '', password: '' });
   const [passphrase, setPassphrase] = useState('');
+  const [keepLocal, setKeepLocal] = useState(false);
+  const [localPass, setLocalPass] = useState('');
+  const [localSaved, setLocalSaved] = useState(() => hasVault());
 
   const load = useCallback(async ({ resetForm = false } = {}) => {
     try {
@@ -65,6 +69,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
       if (resetForm) {
         setRows(buildRows(ws, status, lang));
         setIntervalMin(status.intervalMin || 5);
+        setWindowOnly(status.windowOnly !== false);
       }
     } catch (e) {
       setError(errorMessage(e, lang));
@@ -93,12 +98,16 @@ export default function CourseBotDialog({ user, ws, onClose }) {
   const groups = useMemo(() => toGroups(rows || []), [rows]);
   const saveConfig = (active) => {
     if (active && !groups.length) { toast(t('botNeedTargets'), 'error'); return; }
-    run(() => botApi.saveConfig(user, { term: termKey(ws.term), intervalMin, groups, active }), active ? t('botStarted') : t('botSaved'));
+    run(() => botApi.saveConfig(user, { term: termKey(ws.term), intervalMin, groups, active, windowOnly }), active ? t('botStarted') : t('botSaved'));
   };
   const saveCredentials = async (event) => {
     event.preventDefault();
-    const ok = await run(() => botApi.saveCredentials(user, form.account.trim(), form.password), t('botCredentialsSaved'));
-    if (ok) { setForm({ account: '', password: '' }); setEditingCredentials(false); }
+    if (keepLocal) {
+      // 先在本機加密保存（密語不足 8 字等錯誤時不送出），再存到伺服器。
+      try { await saveVault({ account: form.account.trim(), password: form.password }, localPass); setLocalSaved(true); } catch (e) { toast(errorMessage(e, lang), 'error'); return; }
+    }
+    const ok = await run(() => botApi.saveCredentials(user, form.account.trim(), form.password), keepLocal ? `${t('botCredentialsSaved')} ${t('vaultSaved')}` : t('botCredentialsSaved'));
+    if (ok) { setForm({ account: '', password: '' }); setEditingCredentials(false); setKeepLocal(false); setLocalPass(''); }
   };
 
   const credentialsForm = (
@@ -107,7 +116,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
         <div><label className="label" htmlFor="bot-acc">{t('portalAccount')}</label><input id="bot-acc" className="field" autoComplete="username" value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })} required /></div>
         <div><label className="label" htmlFor="bot-pwd">{t('portalPassword')}</label><input id="bot-pwd" className="field" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
       </div>
-      {hasVault() && (
+      {localSaved && (
         <div className="row">
           <input className="field" style={{ flex: 1 }} type="password" aria-label={t('passphrase')} placeholder={t('vaultUse')} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
           <button type="button" className="btn" onClick={async () => {
@@ -115,7 +124,22 @@ export default function CourseBotDialog({ user, ws, onClose }) {
           }}>{t('fillIn')}</button>
         </div>
       )}
+      <label className="row" style={{ gap: 8, marginTop: 8, cursor: 'pointer' }}>
+        <input type="checkbox" checked={keepLocal} onChange={(e) => setKeepLocal(e.target.checked)} />
+        <span className="note" style={{ margin: 0 }}>{t('botKeepLocal')}</span>
+      </label>
+      {keepLocal && (
+        <div style={{ marginTop: 6 }}>
+          <label className="label" htmlFor="bot-pass">{t('passphrase')}</label>
+          <input id="bot-pass" className="field" type="password" autoComplete="new-password" placeholder={t('passphraseHint')} value={localPass} onChange={(e) => setLocalPass(e.target.value)} required minLength={8} />
+        </div>
+      )}
       <p className="note" style={{ margin: '6px 0 0' }}>{t('botCredentialsNote')}</p>
+      {localSaved && (
+        <p className="note" style={{ margin: '4px 0 0' }}>{t('botLocalSaved')}{' '}
+          <button type="button" className="btn ghost sm" onClick={() => { clearVault(); setLocalSaved(false); toast(t('vaultCleared')); }}>{t('vaultClear')}</button>
+        </p>
+      )}
       <div className="actions" style={{ marginTop: 10 }}>
         {bot?.credentialsSet && <button type="button" className="btn" onClick={() => setEditingCredentials(false)}>{t('cancel')}</button>}
         <button type="submit" className="btn primary" disabled={busy}><KeyRound size={15} />{t('botSaveCredentials')}</button>
@@ -177,6 +201,19 @@ export default function CourseBotDialog({ user, ws, onClose }) {
             {bot.doneGroups?.length > 0 && <p className="note ok" style={{ margin: 0 }}>{t('botDoneGroups', bot.doneGroups.map((id) => id.replace(/^g/, '')).join(lang === 'en' ? ', ' : '、'))}</p>}
           </section>
 
+          <section className="bot-section">
+            <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={windowOnly} onChange={(e) => setWindowOnly(e.target.checked)} />
+              <span><b>{t('botWindowOnly')}</b><small className="note" style={{ display: 'block' }}>{t('botWindowOnlyNote')}</small></span>
+            </label>
+            {bot.window?.start && (
+              <p className={`note ${bot.window.state === 'open' ? 'ok' : ''}`} style={{ margin: 0 }}>
+                {t('botWindowState', bot.window.state, when(bot.window.start, lang), bot.window.end ? when(bot.window.end, lang) : '')}
+              </p>
+            )}
+            {bot.captchaFails > 0 && <p className="note warn" style={{ margin: 0 }}>{t('botCaptchaFails', bot.captchaFails)}</p>}
+          </section>
+
           <section className="bot-section bot-controls">
             <label className="bot-group">
               <span>{t('botInterval')}</span>
@@ -185,6 +222,14 @@ export default function CourseBotDialog({ user, ws, onClose }) {
               </select>
             </label>
             <span className="spacer" />
+            <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botTestLoginHint')} onClick={async () => {
+              setBusy(true);
+              try {
+                const status = await botApi.testLogin(user);
+                setBot(status);
+                toast(status.test?.message || t('botRan'), status.test?.ok ? 'info' : 'error');
+              } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
+            }}><KeyRound size={14} />{t('botTestLogin')}</button>
             <button type="button" className="btn" disabled={busy || !bot.credentialsSet} onClick={() => run(() => botApi.runNow(user), t('botRan'))}><RefreshCw size={14} />{t('botRunNow')}</button>
             {bot.active
               ? <button type="button" className="btn" disabled={busy} onClick={() => saveConfig(false)}><Pause size={14} />{t('botPause')}</button>

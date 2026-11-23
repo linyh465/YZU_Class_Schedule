@@ -9,17 +9,37 @@ export class SeatApiError extends Error {
   }
 }
 
+/** R15：伺服器沒有給代碼或訊息時，依 HTTP 狀態給比較明確的原因。 */
+export function fallbackSeatError(status) {
+  if (status === 401) return ['seats/unauthenticated', '登入已過期，請重新登入。'];
+  if (status === 403) return ['seats/forbidden', '你的帳號沒有這項功能的權限。'];
+  if (status === 404) return ['seats/not-found', '找不到這項服務，請重新整理頁面。'];
+  if (status === 409) return ['seats/conflict', '目前的狀態不允許這個操作，請重新整理後再試。'];
+  if (status === 429) return ['seats/cooldown', '操作太頻繁，請稍後再試。'];
+  if (status === 503) return ['seats/maintenance', '系統暫停中，請稍後再試。'];
+  if (status >= 500) return ['seats/internal', '伺服器暫時無法處理，請稍後再試。'];
+  return [`http-${status}`, '餘額查詢服務暫時無法使用。'];
+}
+
 export async function seatApi(user, method, path, body) {
   const token = await user.getIdToken();
-  const response = await fetch(`/api/seats/${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: 'no-store',
-  });
+  let response;
+  try {
+    response = await fetch(`/api/seats/${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new SeatApiError('seats/network', navigator.onLine === false ? '目前沒有網路連線。' : '無法連線到伺服器，請檢查網路後再試。');
+  }
   let data = null;
   try { data = await response.json(); } catch { /* 非 JSON 回應 */ }
-  if (!response.ok) throw new SeatApiError(data?.error || `http-${response.status}`, data?.message || '餘額查詢服務暫時無法使用。');
+  if (!response.ok) {
+    const [code, message] = fallbackSeatError(response.status);
+    throw new SeatApiError(data?.error || code, data?.message || message);
+  }
   return data;
 }
 
@@ -61,4 +81,6 @@ export const botApi = {
   deleteCredentials: (user) => seatApi(user, 'DELETE', 'bot/credentials'),
   saveConfig: (user, config) => seatApi(user, 'PUT', 'bot/config', config),
   runNow: (user) => seatApi(user, 'POST', 'bot/run'),
+  testLogin: (user) => seatApi(user, 'POST', 'bot/test-login'),
+  schedule: (user) => seatApi(user, 'POST', 'bot/schedule'),
 };

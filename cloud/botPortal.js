@@ -9,6 +9,7 @@ export const BOT_ORIGIN = 'https://isdna1.yzu.edu.tw';
 export const BOT_LOGIN_URL = `${BOT_ORIGIN}/CnStdSel/Index.aspx`;
 export const BOT_CAPTCHA_URL = `${BOT_ORIGIN}/CnStdSel/SelRandomImage.aspx`;
 export const BOT_LIST_URL = `${BOT_ORIGIN}/CnStdSel/SelCurr/CosList.aspx`;
+export const BOT_TABLE_URL = `${BOT_ORIGIN}/CnStdSel/SelCurr/CosTable.aspx`;
 export const BOT_SELECT_URL = `${BOT_ORIGIN}/CnStdSel/SelCurr/CurrMainTrans.aspx?mSelType=SelCos&mUrl=`;
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const MAX_HTML_BYTES = 3 * 1024 * 1024;
@@ -86,6 +87,23 @@ export function classifySelection(message) {
 }
 
 // ---------- HTTP ----------
+
+/**
+ * 選課系統的「課程清單」頁（CosTable.aspx）：已選課程清單與課表的純文字、已選學分。
+ * 登入逾時的頁面會跳出「已經逾時」並導回登入頁，此時回傳 null。
+ */
+export function parseCourseTable(html) {
+  if (/name="Txt_User"/.test(html)) return null;
+  const $ = cheerio.load(html);
+  const text = (selector) => $(selector).text().replace(/\s+/g, ' ').trim();
+  const list = text('#CosDataListTB');
+  const table = text('#CosHtmlTable');
+  const hasCourse = /[A-Za-z]{2,5}\d{2,5}/.test(`${list} ${table}`);
+  // 未登入時頁面只有空的表格並跳出「已經逾時」。
+  if (/已經逾時|logged off/i.test(html) && !hasCourse) return null;
+  const credits = Number(text('#LabT_SelCredit').match(/\d+(?:\.\d+)?/)?.[0]);
+  return { text: [list, table].filter(Boolean).join('\n').slice(0, 20_000), credits: Number.isFinite(credits) ? credits : null };
+}
 
 async function readLimited(response, limit) {
   const reader = response.body?.getReader();
@@ -209,5 +227,14 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     return results;
   }
 
-  return { login, selectCourses };
+  /** 讀取已選課程（課程清單頁）。登入失效時丟出 bot/session-expired。 */
+  async function courseTable(jar) {
+    const page = await send(BOT_TABLE_URL, jar, { referer: BOT_LIST_URL });
+    if (page.body.includes('異常登入')) throw new BotError('bot/abnormal', '選課系統回報異常登入。');
+    const parsed = parseCourseTable(page.body);
+    if (!parsed) throw new BotError('bot/session-expired');
+    return parsed;
+  }
+
+  return { login, selectCourses, courseTable };
 }

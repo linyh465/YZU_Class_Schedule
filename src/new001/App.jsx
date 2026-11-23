@@ -1,23 +1,39 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellRing, Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, BellRing, Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench, X, Palette, BookOpenCheck, GraduationCap, History, Lock, Users as UsersIcon } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
 import { courseName, dayLabel, parseShareHash, termLabel } from './model.js';
-import { Dialog, DialogHead, ToastHost, useTheme, useToast } from './ui.jsx';
+import { Dialog, DialogHead, ToastHost, useAppUpdate, useTheme, useToast } from './ui.jsx';
 import { DayView, WeekGrid } from './Timetable.jsx';
 import SearchPanel from './Search.jsx';
 import CourseDetail from './CourseDetail.jsx';
-import { DataUpdateDialog, ExportDialog, ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
-import { NotifyDialog, PortalImportDialog, TrackingDialog } from './Me.jsx';
-import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, VaultDialog, Welcome, useProfile } from './Account.jsx';
+import { DataUpdateDialog, ExportDialog, ImportDialog, ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
+import { NotifyDialog, TrackingDialog } from './Me.jsx';
+import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, Welcome, useProfile } from './Account.jsx';
 import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
 import CourseBotDialog from './CourseBot.jsx';
 import { useInvites } from './invites.js';
+import { announcementId, linkifyAnnouncement, liveAnnouncements, maintenanceActive, siteFlag, useSiteConfig } from '../lib/siteConfig.js';
+import { PortalDialog, PortalImportConfirm, takePortalHash, usePortal } from './Portal.jsx';
+import { CreditsDialog, FriendsDialog, ReviewDialog, deadlineSoon } from './Extras.jsx';
+import { resolveShortLink } from './shortLinks.js';
+import { ColorsDialog, FeedbackDialog, GoogleCalendarDialog, ShortcutsDialog, StatsDialog, shortcutAction } from './Extras2.jsx';
+import { useCourseColors } from './colors.js';
+import { isPortalSheet } from './useWorkspace.js';
+import { getRegistrationInfo } from '../lib/registrationInfo.js';
 import { useI18n } from './i18n.js';
 import './new001.css';
 
 const WELCOME_KEY = 'yzu_new001_welcomed_v1';
+const NOTICE_KEY = 'yzu_new001_hidden_notices';
+const FILTERS_KEY = 'yzu_new001_filters_v1';
+const DEFAULT_FILTERS = { query: '', dept: 'ALL', grade: 'ALL', category: 'ALL', slots: [], slotMode: 'within', noConflict: false, favorites: false };
+
+/** R28：找課條件存在這台裝置，下次開啟沿用。 */
+function readFilters() {
+  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem(FILTERS_KEY) || '{}') }; } catch { return { ...DEFAULT_FILTERS }; }
+}
 const TABS = ['schedule', 'search', 'tools', 'me'];
 
 function useMedia(query) {
@@ -52,18 +68,30 @@ function GoogleMark() {
 
 function Inner({ account }) {
   const { user, db, permissions, controller, sync, onSignIn, onSignOut, isAdmin } = account;
-  const courseBot = Boolean(permissions?.courseBot);
+  // 全站設定：公告、維護模式、管理員關閉的功能。
+  const site = useSiteConfig(db).config;
+  const courseBot = Boolean(permissions?.courseBot) && siteFlag(site, 'courseBot');
+  const notifyOn = siteFlag(site, 'notify');
   const { t, lang } = useI18n();
   const toast = useToast();
   const theme = useTheme();
   const ws = useWorkspace({ controller, t });
-  const seats = useSeats({ user, db, permissions, term: ws.term });
+  const seatsRaw = useSeats({ user, db, permissions, term: ws.term });
+  const seatsAllowed = siteFlag(site, 'seatWatch');
+  const seats = useMemo(() => (seatsAllowed ? seatsRaw : { ...seatsRaw, enabled: false }), [seatsAllowed, seatsRaw]);
+  const [hiddenNotices, setHiddenNotices] = useState(() => { try { return JSON.parse(localStorage.getItem(NOTICE_KEY) || '[]'); } catch { return []; } });
+  const portal = usePortal({ ws, user, canQuery: courseBot && Boolean(user) });
+  const [portalPayload, setPortalPayload] = useState(null);
+  const update = useAppUpdate();
+  const courseColors = useCourseColors();
+  const [dragSheet, setDragSheet] = useState(null);
   const invites = useInvites({ user, db });
   const [profile, setProfile] = useProfile();
   const phone = useMedia('(max-width: 767px)');
   const tablet = useMedia('(max-width: 1199px)');
   const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch { return true; } });
-  const [filters, setFilters] = useState(() => ({ query: '', dept: 'ALL', category: 'ALL', slots: [], slotMode: 'within', noConflict: false }));
+  const [filters, setFilters] = useState(readFilters);
+  useEffect(() => { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); } catch { /* 只影響本機 */ } }, [filters]);
   const [openCourse, setOpenCourse] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -78,26 +106,47 @@ function Inner({ account }) {
   const toolsButtonRef = useRef(null);
   const sep = lang === 'en' ? ' · ' : '・';
 
+  // 書籤小工具送來的 Portal 課表（#portal=...）：目錄載入後先預覽，使用者確認才寫入。
+  useEffect(() => {
+    if (ws.catalog.status !== 'ready' || portalPayload) return;
+    const payload = takePortalHash();
+    if (payload) setPortalPayload(payload);
+  }, [ws.catalog.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Portal 課表隱藏時，不停留在它上面。
+  const visibleSheets = portal.hidden ? ws.sheets.filter((sheet) => !isPortalSheet(sheet)) : ws.sheets;
+  useEffect(() => {
+    if (portal.hidden && isPortalSheet(ws.activeSheet) && visibleSheets[0]) ws.setActiveSheet(visibleSheets[0].id);
+  }, [portal.hidden, ws.activeSheet.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // 個人資料的系所當作找課預設篩選。
   useEffect(() => {
     if (profile.dept) setFilters((previous) => (previous.dept === 'ALL' && !previous.query ? { ...previous, dept: profile.dept } : previous));
   }, [profile.dept]);
 
-  // 分享連結：目錄載入後詢問要覆蓋還是合併。
+  // 分享連結（含 R12 短網址 #l=代碼）：目錄載入後詢問要覆蓋還是合併。
   useEffect(() => {
-    if (ws.catalog.status !== 'ready') return;
-    const shared = parseShareHash(window.location.hash);
-    if (!shared) return;
-    if (shared.term && termKey(shared.term) !== termKey(ws.term)) {
-      if (ws.terms.some((item) => termKey(item) === termKey(shared.term))) ws.setTerm(shared.term);
-      else toast(t('sharedTermMissing', termKey(shared.term)), 'error');
-      return;
-    }
-    setIncoming(shared);
+    if (ws.catalog.status !== 'ready') return undefined;
+    let alive = true;
+    (async () => {
+      let hash = window.location.hash;
+      const resolved = await resolveShortLink(hash);
+      if (resolved) { hash = resolved; window.history.replaceState(null, '', `${window.location.pathname}${resolved}`); }
+      const shared = parseShareHash(hash);
+      if (!alive || !shared) return;
+      if (shared.term && termKey(shared.term) !== termKey(ws.term)) {
+        if (ws.terms.some((item) => termKey(item) === termKey(shared.term))) ws.setTerm(shared.term);
+        else toast(t('sharedTermMissing', termKey(shared.term)), 'error');
+        return;
+      }
+      setIncoming(shared);
+    })();
+    return () => { alive = false; };
   }, [ws.catalog.status, ws.term]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleCourse = useCallback((course) => {
     const name = courseName(course, lang);
+    if (ws.readOnly) { toast(t('portalReadOnly'), 'error'); return; }
     if (ws.hasCourse(course)) {
       ws.removeCourse(course);
       toast(t('removed', name));
@@ -119,8 +168,8 @@ function Inner({ account }) {
     setRenaming(null);
     if (changed) toast(t('sheetRenamed'));
   };
-  const addSheet = () => { ws.addSheet(t('newSheetName', ws.sheets.length + 1)); toast(t('sheetAdded')); };
-  const duplicateSheet = () => { ws.duplicateSheet(); toast(t('sheetDuplicated')); };
+  const addSheet = () => { try { ws.addSheet(t('newSheetName', ws.sheets.length + 1)); toast(t('sheetAdded')); } catch (error) { toast(error.message, 'error'); } };
+  const duplicateSheet = () => { try { ws.duplicateSheet(); toast(t('sheetDuplicated')); } catch (error) { toast(error.message, 'error'); } };
   const deleteSheet = () => {
     if (window.confirm(t('deleteSheetConfirm', ws.activeSheet.name))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
   };
@@ -134,10 +183,36 @@ function Inner({ account }) {
     onRename: startRename,
     onExport: (kind) => setDialog(kind === 'pdf' ? 'exportPdf' : 'exportImage'),
     onDataLog: () => setDialog('data'),
-    onPortal: () => setDialog('portal'),
+    onImport: () => setDialog('import'),
+    exportAllowed: siteFlag(site, 'export'),
+    onGoogleCalendar: user ? () => setDialog('gcal') : null,
+    onFeedback: () => setDialog('feedback'),
+    onStats: () => setDialog('stats'),
+    onShortcuts: () => setDialog('shortcuts'),
   };
-  // 電腦版果凍選單的工具與檔案選擇框放在這一層，選單關閉後匯入仍能收到檔案。
+  // 電腦版果凍選單的工具放在這一層。
   const desktopTools = useToolGroups(toolProps);
+
+  // F16：鍵盤快捷鍵（輸入框或對話框裡不觸發）。
+  const shortcutRef = useRef(null);
+  shortcutRef.current = (action) => {
+    if (action === 'search') openSearch();
+    else if (action === 'help') setDialog('shortcuts');
+    else if (action === 'newSheet') addSheet();
+    else if (action === 'import') setDialog('import');
+    else if (action === 'share') setDialog('share');
+    else if ((action === 'image' || action === 'pdf') && siteFlag(site, 'export') && ws.courses.length) setDialog(action === 'pdf' ? 'exportPdf' : 'exportImage');
+  };
+  useEffect(() => {
+    const onKey = (event) => {
+      const action = shortcutAction(event);
+      if (!action) return;
+      event.preventDefault();
+      shortcutRef.current?.(action);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const sheetIndex = Math.max(0, ws.sheets.findIndex((sheet) => sheet.id === ws.activeSheet.id)) + 1;
   const clashPairs = new Set(ws.conflicts.flatMap(({ courses }) => courses.flatMap((a, i) => courses.slice(i + 1).map((b) => [a.id, b.id].sort().join('|')))));
@@ -156,6 +231,22 @@ function Inner({ account }) {
     if (tablet && !phone) setDrawer(true);
     setToolsOpen((open) => !open);
   };
+
+  if (maintenanceActive(site) && !isAdmin) {
+    const until = site.maintenance.until ? new Date(site.maintenance.until).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    return (
+      <div className="n1" data-theme={theme.theme}>
+        <div className="maintenance" role="alert">
+          <span className="brand-mark" aria-hidden="true"><CalendarMark /></span>
+          <div className="kicker gold">{t('maintenanceKicker')}</div>
+          <h1 className="title" style={{ cursor: 'default' }}>{t('maintenanceTitle')}</h1>
+          <p className="note" style={{ whiteSpace: 'pre-line' }}>{site.maintenance.message || t('maintenanceDefault')}</p>
+          {until && <p className="note">{t('maintenanceUntil', until)}</p>}
+          {!user && onSignIn && <button type="button" className="btn ghost sm" onClick={onSignIn}>{t('maintenanceAdminSignIn')}</button>}
+        </div>
+      </div>
+    );
+  }
 
   if (!welcomed) {
     return (
@@ -182,7 +273,7 @@ function Inner({ account }) {
   const searchSection = (
     <div className="section">
       <span className="kicker">{t('search')}</span>
-      <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} />
+      <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} myGrade={profile.grade} />
     </div>
   );
 
@@ -190,12 +281,20 @@ function Inner({ account }) {
   const sheetBar = (
     <div className="sheetbar" role="toolbar" aria-label={t('worksheets')}>
       <div className="sheets" aria-label={t('worksheets')}>
-        {ws.sheets.map((sheet) => (
-          <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''}`} aria-pressed={sheet.id === ws.activeSheet.id}
-            onClick={() => ws.setActiveSheet(sheet.id)} onDoubleClick={() => setRenaming({ id: sheet.id, name: sheet.name })}>
-            {sheet.name}
-          </button>
-        ))}
+        {visibleSheets.map((sheet) => {
+          const pinned = isPortalSheet(sheet);
+          return (
+            <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''} ${pinned ? 'portal-chip' : ''} ${dragSheet === sheet.id ? 'dragging' : ''}`}
+              aria-pressed={sheet.id === ws.activeSheet.id} title={pinned ? t('portalChipTitle') : t('dragToReorder')}
+              draggable={!pinned} onDragStart={(event) => { setDragSheet(sheet.id); event.dataTransfer.effectAllowed = 'move'; }}
+              onDragOver={(event) => { if (dragSheet && !pinned) event.preventDefault(); }}
+              onDrop={(event) => { event.preventDefault(); if (dragSheet) ws.moveSheet(dragSheet, sheet.id); setDragSheet(null); }}
+              onDragEnd={() => setDragSheet(null)}
+              onClick={() => ws.setActiveSheet(sheet.id)} onDoubleClick={() => { if (!pinned) setRenaming({ id: sheet.id, name: sheet.name }); }}>
+              {pinned && <Lock size={11} aria-hidden="true" />}{sheet.name}
+            </button>
+          );
+        })}
         <button type="button" className="chip" aria-label={t('addSheet')} title={t('addSheet')} onClick={addSheet}><Plus size={13} /></button>
       </div>
     </div>
@@ -238,6 +337,35 @@ function Inner({ account }) {
   const banners = (
     <>
       <InviteBanners invites={invites} ws={ws} />
+      {update.latest && (
+        <div className="banner info" role="status" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1 }}>{t('updateAvailable', update.latest.version)}</span>
+          <button type="button" className="btn sm primary" onClick={update.apply}>{t('updateNow')}</button>
+        </div>
+      )}
+      {maintenanceActive(site) && isAdmin && <div className="banner" role="status">{t('maintenanceAdmin')}</div>}
+      {liveAnnouncements(site).filter((item) => !hiddenNotices.includes(announcementId(item))).map((item) => (
+        <div key={item.id} className={`banner announce ${item.level === 'warn' ? '' : 'info'}`} role="status">
+          <span style={{ whiteSpace: 'pre-line', flex: 1 }}>
+            {linkifyAnnouncement(item.text).map((part, index) => (part.href
+              ? <a key={index} href={part.href} target="_blank" rel="noreferrer noopener">{part.text}</a>
+              : <React.Fragment key={index}>{part.text}</React.Fragment>))}
+          </span>
+          <button type="button" className="btn ghost sm" aria-label={t('close')} onClick={() => {
+            const next = [...hiddenNotices, announcementId(item)].slice(-30);
+            setHiddenNotices(next);
+            try { localStorage.setItem(NOTICE_KEY, JSON.stringify(next)); } catch { /* 只影響本機 */ }
+          }}><X size={13} /></button>
+        </div>
+      ))}
+      {deadlineSoon(getRegistrationInfo(ws.term)) && <div className="banner" role="status">{t('deadlineBanner', deadlineSoon(getRegistrationInfo(ws.term)))}</div>}
+      {ws.undo && (
+        <div className="banner info" role="status" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1 }}>{ws.undo.label}</span>
+          <button type="button" className="btn sm" onClick={() => { if (ws.restoreUndo()) toast(t('undoDone')); }}>{t('undo')}</button>
+        </div>
+      )}
+      {ws.readOnly && <div className="banner info" role="status">{t('portalReadOnlyBanner', ws.activeSheet.fetchedAt ? new Date(ws.activeSheet.fetchedAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW') : '')}</div>}
       {sync.banner && <div className="banner" role="alert">{sync.banner}</div>}
       {ws.conflicts.length > 0 && <div className="banner" role="status">⚠ {conflictText(ws.conflicts, t, lang)}{t('conflictTail')}</div>}
       {ws.catalog.status === 'error' && <div className="banner" role="alert">{t('catalogError', ws.catalog.error)}</div>}
@@ -290,10 +418,14 @@ function Inner({ account }) {
         <div className="list">
           {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>{t('syncNow')}</button>}</div>}
           <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />{t('profileItem')}</button>
+          <button type="button" className="tool" onClick={() => setDialog('portal')}><BookOpenCheck size={17} />{t('portalTitle')}{portal.hidden ? <span className="end">{t('hidden')}</span> : null}</button>
+          <button type="button" className="tool" onClick={() => setDialog('credits')}><GraduationCap size={17} />{t('creditsItem')}</button>
+          <button type="button" className="tool" onClick={() => setDialog('friends')}><UsersIcon size={17} />{t('friendsItem')}</button>
+          <button type="button" className="tool" onClick={() => setDialog('review')}><History size={17} />{t('reviewItem')}</button>
+          <button type="button" className="tool" onClick={() => setDialog('colors')}><Palette size={17} />{t('colorsItem')}</button>
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('track')}><BellRing size={17} />{t('trackItem')}{seats.watches.length ? <span className="end">{seats.watches.length}</span> : null}</button>}
-          {user && db && <button type="button" className="tool" onClick={() => setDialog('notify')}><Bell size={17} />{t('notifyItem')}</button>}
+          {user && db && notifyOn && <button type="button" className="tool" onClick={() => setDialog('notify')}><Bell size={17} />{t('notifyItem')}</button>}
           {courseBot && user && <button type="button" className="tool" onClick={() => setDialog('bot')}><Bot size={17} />{t('botItem')}</button>}
-          {courseBot && <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>}
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
           {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />{t('adminItem')}</a>}
         </div>
@@ -319,7 +451,7 @@ function Inner({ account }) {
       <>
         <div className="kicker gold">{termKey(ws.term)}</div>
         <h1 className="title" style={{ cursor: 'default' }}>{t('search')}</h1>
-        <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} />
+        <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} myGrade={profile.grade} />
       </>
     );
   } else if (phone && tab === 'tools') {
@@ -337,8 +469,7 @@ function Inner({ account }) {
   }
 
   return (
-    <div className="n1" data-theme={theme.theme}>
-      {!phone && desktopTools.input}
+    <div className="n1" data-theme={theme.theme} style={courseColors.style}>
       <div className="layout">
         {tablet && !phone && (
           <nav className="rail" aria-label={t('mainNav')}>
@@ -390,13 +521,13 @@ function Inner({ account }) {
 
       {menuAnchor && (
         <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats} courseBot={courseBot}
-          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onBot={() => setDialog('bot')} onSchool={() => setDialog('school')}
-          onTrack={() => setDialog('track')} onNotify={user && db ? () => setDialog('notify') : null}
+          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onPortal={() => setDialog('portal')} onCredits={() => setDialog('credits')} onFriends={() => setDialog('friends')} onReview={() => setDialog('review')} onColors={() => setDialog('colors')} onBot={() => setDialog('bot')} onSchool={() => setDialog('school')}
+          onTrack={() => setDialog('track')} onNotify={user && db && notifyOn ? () => setDialog('notify') : null}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
-      {openCourse && <CourseDetail course={openCourse} ws={ws} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
-      {dialog === 'share' && <ShareDialog ws={ws} onClose={() => setDialog(null)} />}
-      {dialog === 'shareSheet' && <ShareSheetDialog ws={ws} sheet={ws.activeSheet} user={user} invites={invites} onSignIn={onSignIn} onClose={() => setDialog(null)} />}
+      {openCourse && <CourseDetail course={openCourse} ws={ws} user={user} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
+      {dialog === 'share' && <ShareDialog ws={ws} user={user} onClose={() => setDialog(null)} />}
+      {dialog === 'shareSheet' && <ShareSheetDialog ws={ws} sheet={ws.activeSheet} user={user} invites={invites} onSignIn={onSignIn} emailAllowed={siteFlag(site, 'shareInvite')} onClose={() => setDialog(null)} />}
       {sheetMenu && (
         <SheetMenu anchor={sheetMenu} canDelete={ws.sheets.length > 1} onClose={() => setSheetMenu(null)}
           onRename={startRename} onDuplicate={duplicateSheet} onDelete={deleteSheet} onShare={() => setDialog('shareSheet')} />
@@ -404,15 +535,24 @@ function Inner({ account }) {
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
       {(dialog === 'exportImage' || dialog === 'exportPdf') && <ExportDialog ws={ws} kind={dialog === 'exportPdf' ? 'pdf' : 'image'} theme={theme.theme} onClose={() => setDialog(null)} />}
       {dialog === 'data' && <DataUpdateDialog ws={ws} onClose={() => setDialog(null)} />}
-      {dialog === 'portal' && <PortalImportDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'portal' && <PortalDialog portal={portal} onClose={() => setDialog(null)} />}
+      {dialog === 'credits' && <CreditsDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'friends' && <FriendsDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'review' && <ReviewDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'colors' && <ColorsDialog colors={courseColors} onClose={() => setDialog(null)} />}
+      {dialog === 'gcal' && user && <GoogleCalendarDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'feedback' && <FeedbackDialog user={user} onClose={() => setDialog(null)} />}
+      {dialog === 'stats' && <StatsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      {portalPayload && <PortalImportConfirm ws={ws} portal={portal} payload={portalPayload} onClose={() => setPortalPayload(null)} />}
       {dialog === 'track' && seats.enabled && (
         <TrackingDialog seats={seats} ws={ws} onClose={() => setDialog(null)}
           onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }}
           onSchool={() => setDialog('school')} onNotify={() => setDialog('notify')} />
       )}
-      {dialog === 'notify' && user && db && <NotifyDialog user={user} onClose={() => setDialog(null)} />}
+      {dialog === 'notify' && user && db && notifyOn && <NotifyDialog user={user} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
-      {dialog === 'vault' && courseBot && <VaultDialog onClose={() => setDialog(null)} />}
       {dialog === 'bot' && courseBot && user && <CourseBotDialog user={user} ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'school' && seats.enabled && <SchoolLoginDialog seats={seats} onClose={() => setDialog(null)} />}
       {dialog === 'guide' && (

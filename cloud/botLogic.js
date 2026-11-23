@@ -151,3 +151,68 @@ export function planCatalogSync({ depts, synced = {}, priority = [], now, max = 
 export function formatBotMessage(result, course, term) {
   return `【選課機器人】已選上 ${course?.name || result.key}（${result.key.replace('_', ' ')}）・${term}\n系統訊息：${result.message}`;
 }
+
+// ---------- 選課時段（F2）與驗證碼失敗上限（R1） ----------
+
+/** 驗證碼連續辨識失敗幾輪就自動暫停機器人並通知。 */
+export const CAPTCHA_FAIL_LIMIT = 3;
+/** 開放前幾分鐘先登入（排程每 5 分鐘一次，開放前一輪就會先登入）。 */
+export const PRELOGIN_MIN = 6;
+
+const taipei = (date, time = '00:00') => new Date(`${date}T${time}:00+08:00`).getTime();
+
+/**
+ * 從選課時程取出可以加選的時段：同一階段的「優先開放」與「全校選課」合併成一段。
+ * 回傳 [{ phase, start, end }]（毫秒；end 為 null 表示公告沒有結束時間）。
+ */
+export function selectionWindows(info) {
+  const byPhase = new Map();
+  for (const event of info?.events || []) {
+    const match = String(event.id || '').match(/^selection-(\d+)/);
+    if (!match) continue;
+    const start = taipei(event.startDate, event.startTime || '00:00');
+    const end = event.endDate ? taipei(event.endDate, event.endTime || '23:59') : null;
+    const current = byPhase.get(match[1]) || { phase: Number(match[1]), start, end };
+    current.start = Math.min(current.start, start);
+    current.end = end == null ? current.end : Math.max(current.end || 0, end);
+    byPhase.set(match[1], current);
+  }
+  return [...byPhase.values()].sort((a, b) => a.start - b.start);
+}
+
+/** 目前的選課時段狀態：'open'、'soon'（開放前 PRELOGIN_MIN 分鐘內）、'closed'；沒有時程資料時回傳 'unknown'。 */
+export function windowState(windows, now) {
+  if (!windows?.length) return 'unknown';
+  const ms = now.getTime();
+  for (const window of windows) {
+    const end = window.end ?? window.start + 24 * 3_600_000;
+    if (ms >= window.start && ms < end) return 'open';
+    if (ms < window.start && window.start - ms <= PRELOGIN_MIN * 60_000) return 'soon';
+  }
+  return 'closed';
+}
+
+/** 下一個（或目前的）選課時段。 */
+export function nextWindow(windows, now) {
+  const ms = now.getTime();
+  return (windows || []).find((window) => (window.end ?? window.start + 24 * 3_600_000) > ms) || null;
+}
+
+/** 截止提醒（F3）：deadlineMs 前 24 小時與 1 小時各一次；回傳現在該送的提醒代號或 null。 */
+export function dueReminder(deadlineMs, now, sent = {}) {
+  const ms = now.getTime();
+  if (!deadlineMs || ms >= deadlineMs) return null;
+  for (const hours of [1, 24]) {
+    const id = `${hours}h`;
+    if (deadlineMs - ms <= hours * 3_600_000 && !sent[id]) return id;
+  }
+  return null;
+}
+
+/** 人數歷史（F8）：只在人數變動時加一點；每門課最多保留 limit 點。 */
+export function appendSeatHistory(points, seat, atMs, limit = 120) {
+  const list = Array.isArray(points) ? points : [];
+  const last = list.at(-1);
+  if (last && last[1] === seat.enrolled && last[2] === seat.limit) return list;
+  return [...list, [Math.round(atMs / 1000), seat.enrolled, seat.limit]].slice(-limit);
+}

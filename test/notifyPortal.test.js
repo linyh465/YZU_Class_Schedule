@@ -7,10 +7,11 @@ import { parsePortalCourses } from '../src/new001/model.js';
 
 describe('email 通知種類與權限', () => {
   it('沒有權限的種類不出現', () => {
-    assert.deepEqual(allowedNotifyKinds({}, false), []);
-    assert.deepEqual(allowedNotifyKinds({ seatQuery: true }, false), ['watchError', 'loginOk', 'loginFail']);
+    // 選課截止提醒（F3）所有人都可以設定。
+    assert.deepEqual(allowedNotifyKinds({}, false), ['deadline']);
+    assert.deepEqual(allowedNotifyKinds({ seatQuery: true }, false), ['watchError', 'loginOk', 'loginFail', 'deadline']);
     assert.deepEqual(allowedNotifyKinds({ seatQuery: true, notify: true, courseBot: true }, false),
-      ['seatOpen', 'watchError', 'loginOk', 'loginFail', 'botSelected', 'botFailed']);
+      ['seatOpen', 'watchError', 'loginOk', 'loginFail', 'botSelected', 'botFailed', 'deadline']);
     assert.deepEqual(allowedNotifyKinds({}, true), NOTIFY_KINDS.map(({ key }) => key));
   });
 

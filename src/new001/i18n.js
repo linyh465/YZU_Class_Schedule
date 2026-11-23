@@ -2,12 +2,18 @@
 // /new001 的中英雙語：介面文字完全分開，不混用。語言存在這台裝置（localStorage），在「我的」切換。
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { enExtra, zhExtra } from './i18nExtra.js';
+import { enV3, zhV3 } from './i18nV3.js';
+import { enV4, zhV4 } from './i18nV4.js';
+import { HTML_LANG, MORE_LANG_NAMES, MORE_STRINGS } from './i18nMore.js';
 
 const LANG_KEY = 'yzu_new001_lang';
-export const LANGS = ['zh', 'en'];
+export const LANGS = ['zh', 'en', ...Object.keys(MORE_LANG_NAMES)];
 
 /** 語言名稱固定以各自的語言顯示（切換器的慣例）。 */
-export const LANG_NAMES = { zh: '中文', en: 'English' };
+export const LANG_NAMES = { zh: '中文', en: 'English', ...MORE_LANG_NAMES };
+
+/** 內容（課名、日期、教師名）用的語言：中文介面用中文，其他語言都跟英文介面相同（F19）。 */
+export const baseLang = (lang) => (lang === 'zh' ? 'zh' : 'en');
 
 const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 
@@ -216,11 +222,11 @@ const zh = {
   groupInfo: '資訊',
   groupSheet: '工作表',
   saveImage: '存成圖片',
-  exportPdf: 'PDF（可再匯入）',
+  exportPdf: '匯出PDF',
   exportIcs: '加入手機行事曆（.ics）',
   downloadBackup: '下載課表備份（.json）',
   shareLink: '分享連結・QR Code',
-  importBackup: '匯入課表備份',
+  importBackup: '匯入課表',
   registration: '選課時程與規則',
   dataUpdate: '資料更新',
   dataUpdatedAt: (when) => `課程資料 ${when} 更新。`,
@@ -646,11 +652,11 @@ const en = {
   groupInfo: 'Info',
   groupSheet: 'Worksheet',
   saveImage: 'Save as image',
-  exportPdf: 'PDF (can be re-imported)',
+  exportPdf: 'Export PDF',
   exportIcs: 'Add to calendar (.ics)',
   downloadBackup: 'Download backup (.json)',
   shareLink: 'Share link · QR code',
-  importBackup: 'Import backup',
+  importBackup: 'Import schedule',
   registration: 'Registration dates & rules',
   dataUpdate: 'Data updates',
   dataUpdatedAt: (when) => `Course data updated ${when}.`,
@@ -896,13 +902,18 @@ const en = {
 };
 
 // 新功能的文字（i18nExtra.js）覆蓋或補上同名的項目；錯誤代碼逐筆合併。
-for (const [table, extra] of [[zh, zhExtra], [en, enExtra]]) {
+for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4]]) {
   const { errors, ...rest } = extra;
   Object.assign(table, rest);
   Object.assign(table.errors, errors);
 }
 
 export const STRINGS = { zh, en };
+// F19：其他語言以英文為底，覆蓋已翻譯的項目；沒有翻的文字顯示英文。
+for (const [code, table] of Object.entries(MORE_STRINGS)) {
+  const { errors = {}, ...rest } = table;
+  STRINGS[code] = { ...en, ...rest, errors: { ...en.errors, ...errors } };
+}
 
 function readLang() {
   try {
@@ -916,7 +927,7 @@ function readLang() {
 export function translator(lang) {
   const table = STRINGS[lang] || zh;
   return (key, ...args) => {
-    const value = table[key] ?? zh[key];
+    const value = table[key] ?? (lang === 'zh' ? undefined : en[key]) ?? zh[key];
     if (value === undefined) return key;
     return typeof value === 'function' ? value(...args) : value;
   };
@@ -931,7 +942,7 @@ export function errorMessage(error, lang) {
   return /[㐀-鿿]/.test(String(error?.message || '')) || !error?.message ? en.errorFallback : error.message;
 }
 
-export const I18nContext = createContext({ lang: 'zh', setLang: () => {}, t: translator('zh') });
+export const I18nContext = createContext({ lang: 'zh', uiLang: 'zh', setLang: () => {}, t: translator('zh') });
 
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(readLang);
@@ -941,10 +952,11 @@ export function I18nProvider({ children }) {
     try { localStorage.setItem(LANG_KEY, next); } catch { /* 偏好只存在本機 */ }
   }, []);
   useEffect(() => {
-    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
-    document.title = lang === 'en' ? 'YZU Classes' : '元智排課';
+    document.documentElement.lang = HTML_LANG[lang] || 'zh-Hant';
+    document.title = lang === 'zh' ? '元智排課' : 'YZU Classes';
   }, [lang]);
-  const value = useMemo(() => ({ lang, setLang, t: translator(lang) }), [lang, setLang]);
+  // lang 給內容判斷用（zh 或 en）；uiLang 是使用者選的介面語言。
+  const value = useMemo(() => ({ lang: baseLang(lang), uiLang: lang, setLang, t: translator(lang) }), [lang, setLang]);
   return createElement(I18nContext.Provider, { value }, children);
 }
 

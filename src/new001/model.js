@@ -308,15 +308,34 @@ export function slotSummary(slots, lang = 'zh') {
   return parts.join(lang === 'en' ? ', ' : '、');
 }
 
-export function filterCourses(allCourses, { query = '', dept = 'ALL', category = 'ALL', slots = [], slotMode = 'within', noConflictWith = null }) {
+/** R13：同一門課（同課號班別）在目錄裡可能分成多列（跨年級合開）；回傳 課號 → 年級集合。 */
+export function gradesByKey(allCourses) {
+  const map = new Map();
+  for (const course of allCourses || []) {
+    const key = courseKey(course);
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(String(course.degree ?? ''));
+  }
+  return map;
+}
+
+export function filterCourses(allCourses, { query = '', dept = 'ALL', grade = 'ALL', category = 'ALL', slots = [], slotMode = 'within', noConflictWith = null, favorites = null, grades = null }) {
   const tokens = searchTokens(query);
   const chosen = new Set(slots);
+  // R14：衝堂檢查先把已排的節次做成集合，每門課只要查自己的節次。
+  const busy = noConflictWith ? new Map([...slotMap(noConflictWith).entries()].map(([code, list]) => [code, new Set(list.map(courseKey))])) : null;
+  const byKey = grade !== 'ALL' ? (grades || gradesByKey(allCourses)) : null;
   return allCourses.filter((course) => {
     if (dept !== 'ALL' && String(course.dept_no) !== dept) return false;
+    if (byKey && !byKey.get(courseKey(course))?.has(grade)) return false;
+    if (favorites && !favorites.has(courseKey(course))) return false;
     if (category !== 'ALL' && courseCategory(course) !== category) return false;
     if (chosen.size && !matchesSlots(course, chosen, slotMode)) return false;
     if (tokens.length && !matchesQuery(course, tokens)) return false;
-    if (noConflictWith && conflictsWith(course, noConflictWith).length) return false;
+    if (busy) {
+      const key = courseKey(course);
+      if (timeCodes(course).some((code) => [...(busy.get(code) || [])].some((other) => other !== key))) return false;
+    }
     return true;
   });
 }
@@ -351,7 +370,10 @@ export function parseShareHash(hash) {
 const ICS_TIMES = Object.fromEntries(Object.entries(PERIOD_TIMES).map(([p, [s, e]]) => [p, [s.replace(':', '') + '00', e.replace(':', '') + '00']]));
 
 /** 每週重複 18 週的行事曆；startDate 為學期第一週任一天（台北時間）。 */
-export function buildIcs(courses, term, startDate = new Date(), lang = 'zh') {
+/**
+ * R26：holidays 為停課日（YYYY-MM-DD，台北時間）；落在某堂課的星期時，以 EXDATE 排除那一週。
+ */
+export function buildIcs(courses, term, startDate = new Date(), lang = 'zh', holidays = []) {
   const calendarName = lang === 'en' ? `YZU schedule ${termKey(term)}` : `元智課表 ${termKey(term)}`;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//YZU Classes//new001//${lang === 'en' ? 'EN' : 'ZH-TW'}`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${calendarName}`];
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -368,6 +390,12 @@ export function buildIcs(courses, term, startDate = new Date(), lang = 'zh') {
       `DTSTART;TZID=Asia/Taipei:${ymd}T${ICS_TIMES[block.start][0]}`,
       `DTEND;TZID=Asia/Taipei:${ymd}T${ICS_TIMES[block.end][1]}`,
       'RRULE:FREQ=WEEKLY;COUNT=18',
+      ...holidays
+        .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+        .filter((day) => new Date(`${day}T12:00:00Z`).getUTCDay() === new Date(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6)}T12:00:00Z`).getUTCDay())
+        .map((day) => day.replace(/-/g, ''))
+        .filter((day) => day >= ymd)
+        .map((day) => `EXDATE;TZID=Asia/Taipei:${day}T${ICS_TIMES[block.start][0]}`),
       `SUMMARY:${courseName(block.course, lang).replace(/[,;\\]/g, ' ')}`,
       `LOCATION:${String(room === '地點未定' ? '' : room).replace(/[,;\\]/g, ' ')}`,
       `DESCRIPTION:${courseKey(block.course).replace('_', ' ')}${lang === 'en' ? ' · ' : '・'}${teacherName(block.course, lang).replace(/[,;\\]/g, ' ')}`,

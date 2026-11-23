@@ -7,8 +7,9 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { WeekGrid } from './Timetable.jsx';
 import { I18nContext, translator } from './i18n.js';
-import { courseKey, courseName, courseTypeLabel, credits, deptLabel, formatTimes, roomLabel, roomsByCode, teacherName, termLabel } from './model.js';
+import { courseKey, courseName, courseTypeLabel, credits, deptLabel, formatTimes, roomLabel, roomsByCode, shareUrl, teacherName, termLabel } from './model.js';
 import { termKey } from '../lib/termScheduleStore.js';
+import { courseColorVars, readCourseColors } from './colors.js';
 
 /** A4 直式的頁面寬度（CSS px）；高度 = 寬 × √2。 */
 export const PAGE_WIDTH = 1120;
@@ -68,7 +69,7 @@ function roomsOf(course, lang) {
 }
 
 /** 第 2 頁：已選課程清單與純文字代碼（方便到選課系統輸入與核對）。 */
-function CourseListPage({ ws, lang }) {
+function CourseListPage({ ws, lang, qr = '' }) {
   const t = translator(lang);
   const codes = ws.courses.map((course) => {
     const deptNo = course.deptNo || course.dept_no || '';
@@ -93,7 +94,10 @@ function CourseListPage({ ws, lang }) {
       </div>
       <div className="export-codes">
         <div className="label">{t('exportCodesTitle')}</div>
-        <pre className="mono">{codes.join('\n')}</pre>
+        <div className="export-codes-row">
+          <pre className="mono">{codes.join('\n')}</pre>
+          {qr && <figure className="export-qr"><img src={qr} alt="" /><figcaption>{t('exportQrCaption')}</figcaption></figure>}
+        </div>
       </div>
       <Foot lang={lang} />
     </div>
@@ -161,6 +165,8 @@ async function withHost(theme, lang, fn) {
   // 放在畫面左上角、疊在頁面底下（z-index -1），使用者看不到；html2canvas 只畫指定的節點。
   host.style.cssText = `position:fixed;left:0;top:0;z-index:-1;width:${PAGE_WIDTH}px;min-height:0;pointer-events:none;`;
   host.setAttribute('aria-hidden', 'true');
+  // F10：匯出也套用使用者的課表配色。
+  for (const [name, value] of Object.entries(courseColorVars(readCourseColors()))) host.style.setProperty(name, value);
   document.body.appendChild(host);
   const root = createRoot(host);
   const value = { lang, setLang: () => {}, t: translator(lang) };
@@ -226,19 +232,53 @@ export async function captureSchedule(ws, theme, lang) {
  * PDF 的所有頁面（canvas 陣列，每張都是 A4 直式）。
  * mode：'suggested'（課表＋課程清單）或 'detailed'（再附每門課的課綱，details 為課綱資料）。
  */
-export async function capturePdfPages(ws, theme, lang, mode = 'suggested', details = null) {
+export async function capturePdfPages(ws, theme, lang, mode = 'suggested', details = null, onPage = null) {
   const color = BACKGROUND[theme] || BACKGROUND.day;
+  // R30：代碼清單旁附上分享連結的 QR Code，手機掃描即可匯入。
+  let qr = '';
+  try {
+    const { default: QRCode } = await import('qrcode');
+    qr = await QRCode.toDataURL(shareUrl([ws.activeSheet], ws.term, `${window.location.origin}/`), { margin: 1, width: 240, errorCorrectionLevel: 'M' });
+  } catch { qr = ''; }
   return withHost(theme, lang, async (tools) => {
-    const pages = [...splitPages(await timetableCanvas(ws, tools, lang), color)];
-    pages.push(...splitPages(await tools.snap(tools.render(<CourseListPage ws={ws} lang={lang} />)), color));
+    const pages = [];
+    const total = 2 + (mode === 'detailed' ? ws.courses.length : 0);
+    let done = 0;
+    // R9：有 onPage 時逐頁交出去（呼叫端加入 PDF 後釋放），不保留在記憶體裡。
+    const emit = (canvases) => {
+      done += 1;
+      for (const canvas of canvases) {
+        if (onPage) onPage(canvas, done, total);
+        else pages.push(canvas);
+      }
+    };
+    emit(splitPages(await timetableCanvas(ws, tools, lang), color));
+    emit(splitPages(await tools.snap(tools.render(<CourseListPage ws={ws} lang={lang} qr={qr} />)), color));
     if (mode === 'detailed') {
       for (const course of ws.courses) {
         const node = tools.render(<SyllabusPage ws={ws} lang={lang} course={course} details={details?.[courseKey(course)] || null} />);
-        pages.push(...splitPages(await tools.snap(node), color));
+        emit(splitPages(await tools.snap(node), color));
       }
     }
     return pages;
   });
+}
+
+/** F17：IG 限時動態尺寸（1080×1920）的課表卡片。 */
+export async function captureStory(ws, theme, lang) {
+  const page = await captureSchedule(ws, theme, lang);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const context = canvas.getContext('2d');
+  const color = BACKGROUND[theme] || BACKGROUND.day;
+  context.fillStyle = color;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const scale = Math.min(1000 / page.width, 1700 / page.height);
+  const w = page.width * scale;
+  const h = page.height * scale;
+  context.drawImage(page, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  return canvas;
 }
 
 /** canvas 轉 Blob（toBlob 在記憶體不足時會給 null）。 */
@@ -248,23 +288,11 @@ export function canvasBlob(canvas, type = 'image/png') {
   });
 }
 
-const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches;
-
 /**
- * 手機優先用系統分享面板（iOS 可「儲存影像」到相簿），不支援或被拒絕時改成一般下載。
- * 回傳 'shared'、'downloaded' 或 'cancelled'。
+ * 一律直接下載檔案（圖片、簡易與詳細 PDF 行為一致，不再跳出系統分享面板）。
+ * 回傳 'downloaded'。
  */
 export async function saveFile(filename, blob, download) {
-  const file = typeof File === 'function' ? new File([blob], filename, { type: blob.type }) : null;
-  if (file && isTouchDevice() && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: filename });
-      return 'shared';
-    } catch (error) {
-      if (error?.name === 'AbortError') return 'cancelled';
-      // NotAllowedError（距離點擊太久）等：退回一般下載。
-    }
-  }
   download(filename, blob);
   return 'downloaded';
 }

@@ -12,10 +12,17 @@ const MAX_HTML_BYTES = 3 * 1024 * 1024;
 const MAX_CAPTCHA_BYTES = 200 * 1024;
 
 export class PortalError extends Error {
-  constructor(code, message) {
+  constructor(code, message, detail = '') {
     super(message || code);
     this.code = code;
+    // 除錯用：頁面標題等不含個資的摘要（R21）。
+    this.detail = String(detail || '').slice(0, 120);
   }
+}
+
+/** 頁面標題（除錯用，不含個資）。 */
+export function pageTitle(html) {
+  return compact(String(html || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').slice(0, 80);
 }
 
 const compact = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -43,7 +50,7 @@ export function hiddenFields(html) {
     const name = $(input).attr('name');
     if (name && name.startsWith('__')) fields[name] = String($(input).attr('value') ?? '');
   });
-  if (!fields.__VIEWSTATE) throw new PortalError('portal/unexpected-page', '官方頁面缺少 WebForms 狀態欄位。');
+  if (!fields.__VIEWSTATE) throw new PortalError('portal/unexpected-page', '官方頁面缺少 WebForms 狀態欄位。', pageTitle(html));
   return fields;
 }
 

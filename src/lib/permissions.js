@@ -25,6 +25,7 @@ import {
 } from '../../shared/permissionRules.js';
 
 export * from '../../shared/permissionRules.js';
+import { normalizeAlertPolicy } from '../../shared/alertPolicy.js';
 
 async function readGrant(db, key) {
   try {
@@ -138,6 +139,8 @@ export function buildSeatConfigDocument(form, adminEmail) {
   return {
     adminTelegramChatId: chatId,
     sessionPurgeAt: toTimestamp(form.sessionPurgeAt),
+    // R17：管理員通知的分級與時段。
+    ...(form.alertPolicy ? { alertPolicy: normalizeAlertPolicy(form.alertPolicy) } : {}),
     updatedBy: normalizeEmail(adminEmail),
   };
 }

@@ -1,12 +1,13 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Minus, Plus, Search as SearchIcon, X } from 'lucide-react';
+import { Clock, Minus, Plus, Search as SearchIcon, Star, X } from 'lucide-react';
 import {
-  ALL_SLOTS, PERIOD_TIMES, categoryLabel, conflictsWith, courseKey, courseName, credits, dayLabel, deptLabel,
+  ALL_SLOTS, PERIOD_TIMES, categoryLabel, conflictsWith, courseKey, courseName, credits, dayLabel, deptLabel, gradesByKey, slotMap,
   filterCourses, formatTimes, slotSummary, teacherName,
 } from './model.js';
 import { seatState, seatText } from './seats.js';
 import { Dialog, DialogHead } from './ui.jsx';
 import { useI18n } from './i18n.js';
+import { useFavorites } from './favorites.js';
 
 const PAGE = 40;
 const CATEGORIES = ['req', 'ele', 'ge'];
@@ -120,21 +121,28 @@ function TimeFilterDialog({ slots, mode, onApply, onClose }) {
   );
 }
 
-export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, onToggle }) {
+export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, onToggle, myGrade = '' }) {
   const { t, lang } = useI18n();
   const [limit, setLimit] = useState(PAGE);
   const [timeOpen, setTimeOpen] = useState(false);
   const query = useDeferredValue(filters.query);
   const slots = useMemo(() => filters.slots || [], [filters.slots]);
+  const favorites = useFavorites(ws.term);
+  const gradeMap = useMemo(() => gradesByKey(ws.catalog.courses), [ws.catalog.courses]);
   const results = useMemo(() => filterCourses(ws.catalog.courses, {
+    grades: gradeMap,
+    favorites: filters.favorites ? favorites.set : null,
     query,
     dept: filters.dept,
+    grade: filters.grade || 'ALL',
     category: filters.category,
     slots,
     slotMode: filters.slotMode,
     noConflictWith: filters.noConflict ? ws.courses : null,
-  }), [ws.catalog.courses, ws.courses, query, filters.dept, filters.category, slots, filters.slotMode, filters.noConflict]);
-  const active = Boolean(query.trim()) || filters.dept !== 'ALL' || filters.category !== 'ALL' || slots.length > 0 || filters.noConflict;
+  }), [ws.catalog.courses, ws.courses, query, filters.dept, filters.grade, filters.category, slots, filters.slotMode, filters.noConflict, filters.favorites, favorites.set, gradeMap]);
+  const grade = filters.grade || 'ALL';
+  const grades = useMemo(() => [...new Set(ws.catalog.courses.map((course) => String(course.degree ?? '')).filter((value) => /^\d$/.test(value)))].sort(), [ws.catalog.courses]);
+  const active = Boolean(query.trim()) || filters.dept !== 'ALL' || grade !== 'ALL' || filters.favorites || filters.category !== 'ALL' || slots.length > 0 || filters.noConflict;
   const update = (patch) => { setFilters((previous) => ({ ...previous, ...patch })); setLimit(PAGE); };
   const summary = slotSummary(slots, lang);
 
@@ -152,6 +160,11 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
           <option value="ALL">{t('deptAll')}</option>
           {ws.catalog.departments.map((dept) => <option key={dept.no} value={dept.no}>{deptLabel(dept.no, dept.name, lang)}</option>)}
         </select>
+        <label className="sr" htmlFor="n1-grade">{t('year')}</label>
+        <select id="n1-grade" value={grade} onChange={(event) => update({ grade: event.target.value })}>
+          <option value="ALL">{t('gradeAll')}</option>
+          {grades.map((value) => <option key={value} value={value}>{t('grades')[value] || value}</option>)}
+        </select>
         <label className="sr" htmlFor="n1-cat">{t('category')}</label>
         <select id="n1-cat" value={filters.category} onChange={(event) => update({ category: event.target.value })}>
           <option value="ALL">{t('categoryAll')}</option>
@@ -165,6 +178,14 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
             <button type="button" className="chip-x" aria-label={t('timeFilterClear')} onClick={() => update({ slots: [] })}><X size={12} /></button>
           )}
         </span>
+        {/^[1-4]$/.test(String(myGrade)) && grade !== String(myGrade) && (
+          <button type="button" className="chip" onClick={() => update({ grade: String(myGrade) })}>{t('myGrade')}</button>
+        )}
+        <button type="button" className="chip" title={t('freeSlotsHint')} onClick={() => {
+          const busy = new Set(slotMap(ws.courses).keys());
+          update({ slots: ALL_SLOTS.filter((code) => !busy.has(code)), slotMode: 'within' });
+        }}>{t('freeSlots')}</button>
+        <button type="button" className="chip" aria-pressed={Boolean(filters.favorites)} onClick={() => update({ favorites: !filters.favorites })}><Star size={12} aria-hidden="true" />{t('favoritesOnly')}{favorites.set.size ? ` ${favorites.set.size}` : ''}</button>
         <button type="button" className="chip" aria-pressed={filters.noConflict} onClick={() => update({ noConflict: !filters.noConflict })}>{t('noConflict')}</button>
         {/* 加選設定（不是篩選）：放在找課，手機版也能切換。 */}
         <button type="button" className="chip" aria-pressed={ws.allowConflict} title={t('allowConflictHint')}
@@ -197,6 +218,8 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
                       {added && <div className="result-note ok">{t('inSchedule')}</div>}
                       {!added && clashes.length > 0 && <div className="result-note warn">{t('clashWith', courseName(clashes[0], lang))}</div>}
                     </button>
+                    <button type="button" className={`fav ${favorites.has(courseKey(course)) ? 'on' : ''}`} aria-pressed={favorites.has(courseKey(course))}
+                      aria-label={t('favoriteToggle', name)} onClick={() => favorites.toggle(courseKey(course))}><Star size={14} /></button>
                     <button type="button" className={`add ${added ? 'remove' : ''}`} aria-label={added ? t('removeCourse', name) : t('addCourse', name)}
                       onClick={() => onToggle(course)}>
                       {added ? <Minus size={15} /> : <Plus size={15} />}

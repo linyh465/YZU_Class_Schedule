@@ -1,15 +1,13 @@
 // src/new001/Me.jsx
 // 「我的」的功能：課程追蹤（正在追蹤、追蹤歷史、追蹤設定）、email 通知設定、匯入 Portal 課表。
-import React, { useEffect, useRef, useState } from 'react';
-import { Bell, ExternalLink, FileUp, Mail, Send } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, Mail, Send } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
-import { courseName, parsePortalCourses } from './model.js';
+import { courseName } from './model.js';
 import { notifyApi } from './seats.js';
 import { NOTIFY_KINDS } from '../../shared/notifyKinds.js';
-import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 
-const PORTAL_URL = 'https://portalx.yzu.edu.tw/';
 
 const toDate = (value) => (value?.toDate ? value.toDate() : value ? new Date(value) : null);
 
@@ -196,94 +194,6 @@ export function NotifyDialog({ user, onClose }) {
           </div>
         </>
       )}
-    </Dialog>
-  );
-}
-
-// ---------- 匯入 Portal 課表 ----------
-
-export function PortalImportDialog({ ws, onClose }) {
-  const toast = useToast();
-  const { t, lang } = useI18n();
-  const [text, setText] = useState('');
-  const [result, setResult] = useState(null);
-  const [picked, setPicked] = useState(new Set());
-  const fileRef = useRef(null);
-
-  const parse = (value = text) => {
-    const parsed = parsePortalCourses(value, ws.catalog.courses);
-    setResult(parsed);
-    setPicked(new Set(parsed.found.map((course) => `${course.cos_id}_${course.cos_class}`)));
-  };
-  const onFile = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { const value = String(reader.result || ''); setText(value.slice(0, 20000)); parse(value); };
-    reader.readAsText(file);
-  };
-  const chosen = result ? result.found.filter((course) => picked.has(`${course.cos_id}_${course.cos_class}`)) : [];
-  const addToNewSheet = () => {
-    ws.addSheet(t('portalSheetName'), chosen);
-    toast(t('portalAdded', chosen.length));
-    onClose();
-  };
-  const addToCurrent = () => {
-    const count = ws.importCourses(chosen);
-    toast(t('portalAdded', count));
-    onClose();
-  };
-
-  return (
-    <Dialog label={t('portalTitle')} onClose={onClose} wide>
-      <DialogHead kicker={`${t('portalKicker')} · ${termKey(ws.term)}`} title={t('portalTitle')} onClose={onClose} />
-      <ol className="steps">
-        {t('portalSteps').map((step) => <li key={step}>{step}</li>)}
-      </ol>
-      <div className="row" style={{ paddingTop: 0 }}>
-        <a className="btn" href={PORTAL_URL} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />{t('portalOpen')}</a>
-        <button type="button" className="btn" onClick={() => fileRef.current?.click()}><FileUp size={14} />{t('portalFile')}</button>
-        <input ref={fileRef} type="file" accept=".html,.htm,.txt,text/html,text/plain" hidden onChange={onFile} />
-      </div>
-      <label className="label" htmlFor="n1-portal-text">{t('portalPaste')}</label>
-      <textarea id="n1-portal-text" className="field" rows={6} maxLength={20000} style={{ height: 'auto', padding: 12, resize: 'vertical' }}
-        placeholder={t('portalPlaceholder')} value={text} onChange={(e) => { setText(e.target.value); setResult(null); }} />
-      <p className="note">{t('portalPrivacy')}</p>
-      {result && (
-        <>
-          {result.found.length ? <div className="label">{t('portalFound', result.found.length)}</div> : <div className="alert">{t('portalNone')}</div>}
-          {result.ambiguous.length > 0 && <p className="note warn">{t('portalAmbiguous', result.ambiguous.join(lang === 'en' ? ', ' : '、'))}</p>}
-          {result.found.length > 0 && (
-            <div className="choice-list">
-              {result.found.map((course) => {
-                const key = `${course.cos_id}_${course.cos_class}`;
-                const has = ws.hasCourse(course);
-                return (
-                  <label key={key} className={`choice ${picked.has(key) ? 'on' : ''}`}>
-                    <input type="checkbox" checked={picked.has(key)} onChange={(e) => {
-                      const next = new Set(picked);
-                      if (e.target.checked) next.add(key); else next.delete(key);
-                      setPicked(next);
-                    }} />
-                    <span><b>{courseName(course, lang)}</b><small className="mono">{key.replace('_', ' ')}{has ? ` · ${t('inSchedule')}` : ''}</small></span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-      <div className="actions">
-        {!result || !result.found.length
-          ? <button type="button" className="btn primary" disabled={!text.trim() || ws.catalog.status !== 'ready'} onClick={() => parse()}>{t('portalParse')}</button>
-          : (
-            <>
-              <button type="button" className="btn" disabled={!chosen.length} onClick={addToCurrent}>{t('portalAddCurrent')}</button>
-              <button type="button" className="btn primary" disabled={!chosen.length} onClick={addToNewSheet}>{t('portalNewSheet')}</button>
-            </>
-          )}
-      </div>
     </Dialog>
   );
 }

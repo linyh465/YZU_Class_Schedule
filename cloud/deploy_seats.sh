@@ -33,10 +33,13 @@ ensure_account() {
 has_secret() { gcp secrets describe "$1" >/dev/null 2>&1; }
 
 gcp services enable run.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com \
-  secretmanager.googleapis.com firestore.googleapis.com artifactregistry.googleapis.com
+  secretmanager.googleapis.com firestore.googleapis.com artifactregistry.googleapis.com \
+  calendar-json.googleapis.com
 
-# 系統紀錄 seatAudit 14 天後由 Firestore TTL 自動刪除（已設定過時忽略錯誤）。
-gcp firestore fields ttls update expireAt --collection-group=seatAudit --enable-ttl --async >/dev/null 2>&1 || true
+# 系統紀錄 seatAudit 永久保存（R16）：關閉舊版設定的 14 天 TTL（未設定過時忽略錯誤）。
+gcp firestore fields ttls update expireAt --collection-group=seatAudit --disable-ttl --async >/dev/null 2>&1 || true
+# 短網址（R12）7 天後由 Firestore TTL 自動刪除。
+gcp firestore fields ttls update expireAt --collection-group=shortLinks --enable-ttl --async >/dev/null 2>&1 || true
 
 ensure_account yzu-seats-run 'YZU seat query service'
 ensure_account yzu-seats-timer 'YZU seat query scheduler'

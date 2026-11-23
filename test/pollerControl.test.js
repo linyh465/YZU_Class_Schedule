@@ -68,13 +68,14 @@ describe('結束時間與下次執行', () => {
 });
 
 describe('系統紀錄格式', () => {
-  it('只保留允許的欄位，加上 14 天後到期', () => {
+  it('只保留允許的欄位，永久保存（R16）', () => {
     const record = auditRecord({ kind: 'catalog-sync', system: 'portalfun', uid: 'u1', depts: ['304', 901], password: 'never', jar: { a: 1 } }, now);
     assert.equal(record.system, 'portalfun');
     assert.deepEqual(record.depts, ['304', '901']);
     assert.equal('password' in record, false);
     assert.equal('jar' in record, false);
-    assert.equal(record.expireAt.getTime() - now.getTime(), AUDIT_TTL_DAYS * 86_400_000);
+    assert.equal('expireAt' in record, false);
+    assert.equal(AUDIT_TTL_DAYS, null);
   });
 
   it('未知的系統歸到本站', () => {

@@ -110,3 +110,34 @@
   .n1 .poll-table td { border: none; padding: 2px 4px; }
   .n1 .poll-table td:first-child { grid-column: 1 / -1; }
 }
+
+/* 總覽、公告與維護、壓力報告 */
+.n1 .admin-tabs { flex-wrap: wrap; }
+.n1 .admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.n1 .admin-stat { border: 1px solid var(--line2); border-radius: 10px; background: var(--raised); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.n1 .admin-stat b { font-family: var(--mono); font-size: 22px; font-weight: 500; }
+.n1 .admin-stat span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.n1 .admin-stat.warn b { color: var(--warn); }
+.n1 .admin-stat.ok b { color: var(--ok); }
+.n1 .admin-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.n1 .admin-bars { display: flex; flex-direction: column; gap: 6px; }
+.n1 .admin-bar { display: grid; grid-template-columns: minmax(120px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.n1 .admin-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n1 .admin-bar-track { height: 8px; border-radius: 999px; background: var(--line2); overflow: hidden; }
+.n1 .admin-bar-track i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.n1 .admin-bar-track i.ok { background: var(--ok); }
+.n1 .admin-bar-track i.bad { background: var(--warn); }
+.n1 .admin-bar-value { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.n1 .admin-spark { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 0; border-bottom: 1px solid var(--line2); }
+.n1 .admin-spark span { flex: 1; background: color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 3px 3px 0 0; min-height: 2px; }
+.n1 .admin-spark-axis { display: flex; justify-content: space-between; margin-top: -8px; }
+.n1 .admin-card.danger { border-color: var(--warn); }
+.n1 .admin-card textarea.field { min-height: 64px; resize: vertical; font: inherit; padding: 10px 12px; height: auto; }
+.n1 .admin-sticky { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line); z-index: 2; }
+.n1 .admin-proposals { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.n1 .admin-proposals label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.n1 .admin-proposals label input { margin-top: 4px; }
+.n1 .admin-proposals b { display: block; font-size: 14px; }
+.n1 .admin-proposals small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.n1 .admin-proposals small.ok { color: var(--ok); }
+.n1 .admin-proposals.plain li { padding-left: 2px; }

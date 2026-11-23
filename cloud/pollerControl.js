@@ -6,7 +6,8 @@ export const POLLER_TARGETS = ['sync', 'bot', 'watch'];
 export const POLLER_ACTIONS = ['pause', 'resume', 'interval', 'extend', 'until'];
 /** 延長的選項：1 小時、1 天、7 天。 */
 export const EXTEND_CHOICES_MIN = [60, 24 * 60, 7 * 24 * 60];
-export const AUDIT_TTL_DAYS = 14;
+/** 系統紀錄永久保存（R16）；舊版的 14 天 TTL 已在部署時關閉。 */
+export const AUDIT_TTL_DAYS = null;
 export const AUDIT_SYSTEMS = ['portalfun', 'isdna1', 'yzu'];
 const MAX_UNTIL_DAYS = 180;
 
@@ -79,7 +80,7 @@ export function extendUntil(current, extendMin, now) {
   return new Date(Math.max(ms, now.getTime()) + extendMin * 60_000);
 }
 
-/** 系統紀錄：只保留允許的欄位，並加上到期時間（Firestore TTL 自動刪除）。 */
+/** 系統紀錄：只保留允許的欄位（不含密碼、cookie 或課表內容），永久保存。 */
 export function auditRecord(entry, now = new Date()) {
   const system = AUDIT_SYSTEMS.includes(entry?.system) ? entry.system : 'yzu';
   const record = {
@@ -87,7 +88,6 @@ export function auditRecord(entry, now = new Date()) {
     system,
     ok: entry?.ok !== false,
     at: now,
-    expireAt: new Date(now.getTime() + AUDIT_TTL_DAYS * 86_400_000),
   };
   for (const field of ['uid', 'email', 'term', 'code', 'trigger', 'target', 'action', 'detail']) {
     if (entry?.[field] != null && entry[field] !== '') record[field] = String(entry[field]).slice(0, 300);
@@ -97,4 +97,16 @@ export function auditRecord(entry, now = new Date()) {
   if (Number.isFinite(entry?.count)) record.count = entry.count;
   if (Number.isFinite(entry?.durationMs)) record.durationMs = Math.round(entry.durationMs);
   return record;
+}
+
+/** 緊急停止：{ stop: true/false, reason }。停止時排程與所有會連到學校的操作都暫停。 */
+export function normalizeEmergency(body) {
+  if (typeof body?.stop !== 'boolean') throw fail('admin/bad-request', '請指定要停止或恢復。');
+  const reason = String(body?.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { stop: body.stop, reason };
+}
+
+/** 目前是否處於緊急停止。 */
+export function isEmergencyStopped(control) {
+  return control?.emergency?.stopped === true;
 }

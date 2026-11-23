@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BellRing, Bot, KeyRound, LogIn, LogOut, RefreshCw, School, Shield, User } from 'lucide-react';
+import { Bell, BellRing, BookOpenCheck, Bot, GraduationCap, History, LogIn, Palette, Users, LogOut, RefreshCw, School, Shield, User } from 'lucide-react';
 import { Dialog, DialogHead, initialOf, useToast } from './ui.jsx';
-import { clearVault, hasVault, openVault, saveVault } from './vault.js';
+import { hasVault, openVault } from './vault.js';
 import { deptLabel } from './model.js';
 import { LANG_NAMES, LANGS, errorMessage, useI18n } from './i18n.js';
+import { HTML_LANG } from './i18nMore.js';
 
 const PROFILE_KEY = 'yzu_new001_profile';
 const GRADE_VALUES = ['', '1', '2', '3', '4', '5', 'G'];
@@ -30,13 +31,12 @@ export function Avatar({ user, profile, onClick, buttonRef }) {
 
 /** 語言切換（中文／English），「我的」分頁與帳號選單共用。 */
 export function LanguageSwitch() {
-  const { t, lang, setLang } = useI18n();
+  const { t, uiLang, setLang } = useI18n();
+  // F19：十種語言，用下拉選單；語言名稱以各自的語言顯示。
   return (
-    <div className="seg" role="group" aria-label={t('language')}>
-      {LANGS.map((value) => (
-        <button key={value} type="button" lang={value === 'en' ? 'en' : 'zh-Hant'} aria-pressed={lang === value} onClick={() => setLang(value)}>{LANG_NAMES[value]}</button>
-      ))}
-    </div>
+    <select className="field sm lang-select" aria-label={t('language')} value={uiLang || 'zh'} onChange={(event) => setLang(event.target.value)}>
+      {LANGS.map((value) => <option key={value} value={value} lang={HTML_LANG[value]}>{LANG_NAMES[value]}</option>)}
+    </select>
   );
 }
 
@@ -52,7 +52,7 @@ export function ThemeSwitch({ theme }) {
   );
 }
 
-export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, courseBot = false, onClose, onProfile, onVault, onBot, onSchool, onTrack, onNotify, onSignIn, onSignOut }) {
+export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, courseBot = false, onClose, onProfile, onBot, onPortal = null, onCredits = null, onFriends = null, onReview = null, onColors = null, onSchool, onTrack, onNotify, onSignIn, onSignOut }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -84,10 +84,14 @@ export function AvatarMenu({ anchor, user, profile, departments, sync, theme, is
         </div>
       </div>
       <button type="button" role="menuitem" className="menu-item" onClick={pick(onProfile)}><User size={16} />{t('profileItem')}</button>
+      {onPortal && <button type="button" role="menuitem" className="menu-item" onClick={pick(onPortal)}><BookOpenCheck size={16} />{t('portalTitle')}</button>}
+      {onCredits && <button type="button" role="menuitem" className="menu-item" onClick={pick(onCredits)}><GraduationCap size={16} />{t('creditsItem')}</button>}
+      {onFriends && <button type="button" role="menuitem" className="menu-item" onClick={pick(onFriends)}><Users size={16} />{t('friendsItem')}</button>}
+      {onReview && <button type="button" role="menuitem" className="menu-item" onClick={pick(onReview)}><History size={16} />{t('reviewItem')}</button>}
+      {onColors && <button type="button" role="menuitem" className="menu-item" onClick={pick(onColors)}><Palette size={16} />{t('colorsItem')}</button>}
       {seats.enabled && onTrack && <button type="button" role="menuitem" className="menu-item" onClick={pick(onTrack)}><BellRing size={16} />{t('trackItem')}</button>}
       {onNotify && <button type="button" role="menuitem" className="menu-item" onClick={pick(onNotify)}><Bell size={16} />{t('notifyItem')}</button>}
       {courseBot && user && onBot && <button type="button" role="menuitem" className="menu-item" onClick={pick(onBot)}><Bot size={16} />{t('botItem')}</button>}
-      {courseBot && <button type="button" role="menuitem" className="menu-item" onClick={pick(onVault)}><KeyRound size={16} />{t('vaultItem')}</button>}
       {seats.enabled && <button type="button" role="menuitem" className="menu-item" onClick={pick(onSchool)}><School size={16} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
       {sync.retry && <button type="button" role="menuitem" className="menu-item" onClick={pick(sync.retry)}><RefreshCw size={16} />{t('syncNow')}</button>}
       {isAdmin && <a role="menuitem" className="menu-item" href="/admin"><Shield size={16} />{t('adminItem')}</a>}
@@ -125,32 +129,6 @@ export function ProfileDialog({ user, profile, setProfile, departments, onClose 
       </div>
       <p className="note">{t('profileNote')}</p>
       <div className="actions"><button type="button" className="btn primary" onClick={() => { setProfile(form); toast(t('saved')); onClose(); }}>{t('save')}</button></div>
-    </Dialog>
-  );
-}
-
-export function VaultDialog({ onClose }) {
-  const toast = useToast();
-  const { t, lang } = useI18n();
-  const [saved, setSaved] = useState(hasVault());
-  const [form, setForm] = useState({ account: '', password: '', passphrase: '' });
-  const [busy, setBusy] = useState(false);
-  return (
-    <Dialog label={t('vaultTitle')} onClose={onClose}>
-      <DialogHead kicker={t('vaultKicker')} title={t('vaultTitle')} onClose={onClose} />
-      <p className="note">{t('vaultNote')}{lang === 'en' ? ' ' : ''}{saved ? t('vaultSet') : t('vaultUnset')}</p>
-      <div className="grid3">
-        <div><label className="label" htmlFor="v-acc">{t('portalAccount')}</label><input id="v-acc" className="field" autoComplete="username" value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })} /></div>
-        <div><label className="label" htmlFor="v-pwd">{t('portalPassword')}</label><input id="v-pwd" className="field" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
-        <div><label className="label" htmlFor="v-pass">{t('passphrase')}</label><input id="v-pass" className="field" type="password" autoComplete="new-password" placeholder={t('passphraseHint')} value={form.passphrase} onChange={(e) => setForm({ ...form, passphrase: e.target.value })} /></div>
-      </div>
-      <div className="actions">
-        {saved && <button type="button" className="btn" onClick={() => { clearVault(); setSaved(false); toast(t('vaultCleared')); }}>{t('vaultClear')}</button>}
-        <button type="button" className="btn primary" disabled={busy} onClick={async () => {
-          setBusy(true);
-          try { await saveVault(form, form.passphrase); setSaved(true); setForm({ account: '', password: '', passphrase: '' }); toast(t('vaultSaved')); } catch (error) { toast(errorMessage(error, lang), 'error'); } finally { setBusy(false); }
-        }}>{t('vaultSave')}</button>
-      </div>
     </Dialog>
   );
 }

@@ -22,6 +22,9 @@ import {
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
 import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
+import { FeedbackPanel, OverviewPanel, PressurePanel, SitePanel } from './AdminSite.jsx';
+import { GrantTable } from './AdminGrants.jsx';
+import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
 import { CalendarMark } from '../new001/Account.jsx';
 import '../new001/new001.css';
 import './AdminApp.css';
@@ -274,6 +277,46 @@ function AdminOnlyPanel() {
 }
 
 /** 餘額服務設定：管理員 Telegram 通知與學校登入清除時間（寫入 seatConfig/main）。 */
+/** R17：管理員通知（Telegram 與寄給管理員的機器人／同步 email）的分級與時段。 */
+function AlertPolicyEditor({ value, onChange }) {
+  const policy = normalizeAlertPolicy(value);
+  const toggle = (field, key) => {
+    const list = policy[field].includes(key) ? policy[field].filter((item) => item !== key) : [...policy[field], key];
+    onChange({ ...policy, [field]: list });
+  };
+  return (
+    <fieldset className="admin-watch">
+      <legend>管理員通知分級</legend>
+      <div className="seg" role="radiogroup" aria-label="通知模式">
+        {[['always', '任何時間都送'], ['schedule', '安靜時段只送指定項目'], ['paused', '全部暫停']].map(([mode, label]) => (
+          <button key={mode} type="button" role="radio" aria-checked={policy.mode === mode} aria-pressed={policy.mode === mode} onClick={() => onChange({ ...policy, mode })}>{label}</button>
+        ))}
+      </div>
+      {policy.mode !== 'paused' && (
+        <div className="admin-row-actions" style={{ marginTop: 10 }}>
+          <span className="note">{policy.mode === 'schedule' ? '安靜時段以外送：' : '要送的等級：'}</span>
+          {ALERT_LEVELS.map(({ key, label, note }) => (
+            <label key={key} className="row" style={{ gap: 4 }} title={note}><input type="checkbox" checked={policy.levels.includes(key)} onChange={() => toggle('levels', key)} />{label}</label>
+          ))}
+        </div>
+      )}
+      {policy.mode === 'schedule' && (
+        <div className="admin-row-actions" style={{ marginTop: 6 }}>
+          <span className="note">安靜時段（台北時間）</span>
+          <input className="field" style={{ width: 110, flex: '0 0 auto' }} type="time" value={policy.quietStart} onChange={(e) => onChange({ ...policy, quietStart: e.target.value })} />
+          <span className="note">到</span>
+          <input className="field" style={{ width: 110, flex: '0 0 auto' }} type="time" value={policy.quietEnd} onChange={(e) => onChange({ ...policy, quietEnd: e.target.value })} />
+          <span className="note">只送：</span>
+          {ALERT_LEVELS.map(({ key, label, note }) => (
+            <label key={key} className="row" style={{ gap: 4 }} title={note}><input type="checkbox" checked={policy.quietLevels.includes(key)} onChange={() => toggle('quietLevels', key)} />{label}</label>
+          ))}
+        </div>
+      )}
+      <p className="note" style={{ margin: '8px 0 0' }}>錯誤：排程失敗、查詢錯誤。警告：學校登入失效、機器人失敗或暫停、同步失敗。資訊：機器人選上、同步成功、到期清除、緊急停止。一般使用者的通知不受影響。</p>
+    </fieldset>
+  );
+}
+
 function SeatSettings({ db, user }) {
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -284,7 +327,7 @@ function SeatSettings({ db, user }) {
     let active = true;
     readSeatConfig(db).then((config) => {
       if (!active) return;
-      const next = { adminTelegramChatId: config.adminTelegramChatId || '', sessionPurgeAt: toLocalInput(config.sessionPurgeAt) };
+      const next = { adminTelegramChatId: config.adminTelegramChatId || '', sessionPurgeAt: toLocalInput(config.sessionPurgeAt), alertPolicy: normalizeAlertPolicy(config.alertPolicy) };
       setForm(next);
       setSaved(next);
     }).catch(() => active && setMessage({ text: '讀取餘額服務設定失敗。', error: true }));
@@ -348,6 +391,7 @@ function SeatSettings({ db, user }) {
             value={form.sessionPurgeAt} onChange={(event) => setForm({ ...form, sessionPurgeAt: event.target.value })} />
         </label>
       </div>
+      <AlertPolicyEditor value={form.alertPolicy} onChange={(alertPolicy) => setForm({ ...form, alertPolicy })} />
       <div className="admin-row-actions">
         <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>儲存</button>
         <button type="button" className="btn" disabled={busy || dirty || !saved?.adminTelegramChatId} onClick={testTelegram}
@@ -358,13 +402,17 @@ function SeatSettings({ db, user }) {
   );
 }
 
+const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['pressure', '壓力報告']];
+const TAB_IDS = TABS.map(([id]) => id);
+
 function AdminConsole({ auth, db, user, theme }) {
   const [grants, setGrants] = useState(null);
   const [users, setUsers] = useState([]);
   const [error, setError] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [filter, setFilter] = useState('');
-  const [view, setView] = useState(() => (['grants', 'polling', 'audit'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'grants'));
+  const [grantView, setGrantView] = useState('table');
+  const [view, setView] = useState(() => (TAB_IDS.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'overview'));
   const choose = (next) => { setView(next); window.history.replaceState(null, '', `#${next}`); };
 
   const reload = useCallback(async () => {
@@ -410,20 +458,24 @@ function AdminConsole({ auth, db, user, theme }) {
     <div className="admin-wrap">
       <AdminTopBar user={user} theme={theme} onSignOut={() => signOut(auth)} />
       <div>
-        <div className="kicker gold">權限管理・{users.length} 位登入過的使用者</div>
-        <h1 className="title" style={{ cursor: 'default' }}>權限管理</h1>
-        <p className="note" style={{ margin: '6px 0 0' }}>個別設定逐欄覆蓋「所有使用者」；關掉同步會立即拒絕該帳號的雲端讀寫。</p>
+        <div className="kicker gold">管理員控制台・{users.length} 位登入過的使用者</div>
+        <h1 className="title" style={{ cursor: 'default' }}>{TABS.find(([id]) => id === view)?.[1] || '管理員'}</h1>
+        {view === 'grants' && <p className="note" style={{ margin: '6px 0 0' }}>個別設定逐欄覆蓋「所有使用者」；關掉同步會立即拒絕該帳號的雲端讀寫。</p>}
       </div>
       <div className="rule" />
 
       <nav className="seg admin-tabs" role="tablist" aria-label="管理頁面">
-        {[['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄']].map(([id, label]) => (
+        {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} aria-pressed={view === id} onClick={() => choose(id)}>{label}</button>
         ))}
       </nav>
 
       {view === 'polling' && <><SeatSettings db={db} user={user} /><PollingPanel user={user} /></>}
       {view === 'audit' && <AuditPanel user={user} />}
+      {view === 'overview' && <OverviewPanel user={user} users={users} grants={grants || []} />}
+      {view === 'site' && <SitePanel db={db} user={user} />}
+      {view === 'pressure' && <PressurePanel user={user} users={users} />}
+      {view === 'feedback' && <FeedbackPanel db={db} />}
       {view === 'grants' && (<>
       {ADMIN_ONLY_FEATURES.length > 0 && <AdminOnlyPanel />}
 
@@ -438,10 +490,18 @@ function AdminConsole({ auth, db, user, theme }) {
           <input className="field" aria-label="篩選 email 或名稱" placeholder="篩選 email 或名稱" value={filter} onChange={(event) => setFilter(event.target.value)} />
         </div>
         <button type="button" className="btn" onClick={reload}><RefreshCw size={14} />重新整理</button>
+        <div className="seg" role="group" aria-label="檢視方式">
+          <button type="button" aria-pressed={grantView === 'table'} onClick={() => setGrantView('table')}>表格</button>
+          <button type="button" aria-pressed={grantView === 'cards'} onClick={() => setGrantView('cards')}>卡片</button>
+        </div>
       </div>
 
       {error && <div role="alert" className="alert">{error}</div>}
-      {!grants ? <p className="muted" role="status">讀取中…</p> : (
+      {grants && grantView === 'table' && (
+        <GrantTable entries={entries} allGrant={allGrant} db={db} adminEmail={user.email} onSaved={reload}
+          onEdit={(key) => { setFilter(key); setGrantView('cards'); }} />
+      )}
+      {!grants ? <p className="muted" role="status">讀取中…</p> : grantView === 'cards' && (
         <ul className="admin-list">
           {entries.map((entry) => (
             <GrantRow key={entry.key} entry={{ ...entry, grant: entry.grant?.__draft ? null : entry.grant }}
