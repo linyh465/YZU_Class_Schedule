@@ -46,3 +46,12 @@ export function seatState(seat) {
   if (!seat || !seat.limit) return 'unknown';
   return seat.enrolled < seat.limit ? 'open' : 'full';
 }
+
+// ---------- 選課機器人（僅管理員） ----------
+export const botApi = {
+  status: (user) => seatApi(user, 'GET', 'bot'),
+  saveCredentials: (user, account, password) => seatApi(user, 'PUT', 'bot/credentials', { account, password }),
+  deleteCredentials: (user) => seatApi(user, 'DELETE', 'bot/credentials'),
+  saveConfig: (user, config) => seatApi(user, 'PUT', 'bot/config', config),
+  runNow: (user) => seatApi(user, 'POST', 'bot/run'),
+};

@@ -88,6 +88,14 @@ export function parseSeatRows(html) {
   return seats;
 }
 
+/** 查詢頁的系所下拉選單：全校人數同步用這份清單輪替。 */
+export function parseDepartmentOptions(html) {
+  const $ = cheerio.load(html);
+  return [...new Set($('#DDL_Dept option').toArray()
+    .map((element) => String($(element).attr('value') || '').trim())
+    .filter((value) => /^[0-9A-Za-z]{2,6}$/.test(value)))];
+}
+
 export function termOptionValue(html, termKey) {
   const [year, semester] = String(termKey).split('-');
   const $ = cheerio.load(html);
@@ -226,9 +234,16 @@ export function createPortalClient({ fetchImpl = fetch, throttle = createThrottl
     return seats;
   }
 
+  /** 登入後查詢頁上所有系所代碼。session 失效時丟出 portal/session-expired。 */
+  async function listDepartments(jar) {
+    const page = await send(QUERY_URL, jar);
+    if (page.status >= 300 || !isSignedInPage(page.body)) throw new PortalError('portal/session-expired');
+    return parseDepartmentOptions(page.body);
+  }
+
   async function logout(jar) {
     try { await send(`${PORTAL_ORIGIN}/cosSelect/logout.aspx?Lang=TW`, jar); } catch { /* 學校端登出失敗不影響本地刪除 */ }
   }
 
-  return { startLogin, finishLogin, departmentSeats, logout };
+  return { startLogin, finishLogin, departmentSeats, listDepartments, logout };
 }

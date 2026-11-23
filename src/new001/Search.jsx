@@ -120,7 +120,7 @@ function TimeFilterDialog({ slots, mode, onApply, onClose }) {
   );
 }
 
-export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, onToggle, autoFocus = false }) {
+export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, onToggle }) {
   const { t, lang } = useI18n();
   const [limit, setLimit] = useState(PAGE);
   const [timeOpen, setTimeOpen] = useState(false);
@@ -143,7 +143,7 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
       <div className="search">
         <label htmlFor="n1-q" className="sr">{t('search')}</label>
         <SearchIcon size={15} aria-hidden="true" />
-        <input id="n1-q" className="field" type="search" autoFocus={autoFocus} placeholder={t('searchPlaceholder')} value={filters.query}
+        <input id="n1-q" className="field" type="search" placeholder={t('searchPlaceholder')} value={filters.query}
           onChange={(event) => update({ query: event.target.value })} />
       </div>
       <div className="filters">

@@ -4,6 +4,8 @@
 !package-lock.json
 !cloud/
 !cloud/*.js
+!cloud/model/
+!cloud/model/*.f32
 !shared/
 !shared/*.js
 !scripts/

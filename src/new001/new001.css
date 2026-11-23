@@ -243,6 +243,31 @@
 .n1 .slot.on { background: var(--primary); border-color: var(--primary); color: var(--primaryInk); transform: scale(1.04, .94); }
 .n1 .slot:active { transform: scale(.9, 1.06); }
 
+/* 選課機器人（僅管理員） */
+.n1 .field.sm { height: 34px; font-size: 14px; padding: 0 10px; }
+.n1 select.field.sm { width: auto; padding-right: 30px; }
+.n1 .bot { display: flex; flex-direction: column; gap: 16px; }
+.n1 .bot-section { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line2); }
+.n1 .bot-section:first-child { border-top: none; padding-top: 0; }
+.n1 .bot-rows { display: flex; flex-direction: column; gap: 6px; }
+.n1 .bot-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface); }
+.n1 .bot-row.on { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--raised); }
+.n1 .bot-check { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.n1 .bot-check input, .n1 .bot-check input:focus { accent-color: var(--accent); width: 16px; height: 16px; flex: 0 0 auto; }
+.n1 .bot-name { display: flex; flex-direction: column; min-width: 0; font-size: 14px; font-weight: 600; }
+.n1 .bot-name small { font-size: 11px; color: var(--accent); font-weight: 400; }
+.n1 .bot-group { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.n1 .bot-state { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.n1 .bot-state.selected { color: var(--ok); border-color: var(--ok); }
+.n1 .bot-state.failed, .n1 .bot-state.missing { color: var(--warn); border-color: var(--warn); }
+.n1 .bot-controls { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.n1 .bot-controls .spacer { flex: 1; }
+.n1 .bot-controls .btn svg { color: var(--accent); }
+.n1 .bot-controls .btn.primary svg { color: inherit; }
+.n1 .bot-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; max-height: 220px; overflow-y: auto; }
+.n1 .bot-log li { display: grid; grid-template-columns: 96px 1fr; gap: 8px; line-height: 1.5; }
+.n1 .bot-log .mono { font-size: 11px; color: var(--muted); padding-top: 2px; }
+
 /* 匯出用的課表（畫在頁面底下再截圖） */
 .n1.n1-export-host { background: var(--surface); }
 .n1 .export-sheet { padding: 28px 30px 22px; background: var(--surface); display: flex; flex-direction: column; gap: 16px; }

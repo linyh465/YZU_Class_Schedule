@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
+import { Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
@@ -11,6 +11,7 @@ import CourseDetail from './CourseDetail.jsx';
 import { ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
 import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, VaultDialog, Welcome, useProfile } from './Account.jsx';
 import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
+import CourseBotDialog from './CourseBot.jsx';
 import { useInvites } from './invites.js';
 import { useI18n } from './i18n.js';
 import './new001.css';
@@ -134,7 +135,11 @@ function Inner({ account }) {
   const openSearch = () => {
     setToolsOpen(false);
     if (phone) setTab('search');
-    else { setDrawer(true); setTimeout(() => document.getElementById('n1-q')?.focus(), 50); }
+    else {
+      setDrawer(true);
+      // 觸控裝置（平板）不自動聚焦，避免一打開就跳出鍵盤；有滑鼠時才直接把游標放進搜尋框。
+      if (window.matchMedia?.('(pointer: fine)').matches) setTimeout(() => document.getElementById('n1-q')?.focus(), 50);
+    }
   };
   const openTools = () => {
     if (tablet && !phone) setDrawer(true);
@@ -278,6 +283,7 @@ function Inner({ account }) {
         <div className="list">
           {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>{t('syncNow')}</button>}</div>}
           <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />{t('profileItem')}</button>
+          {courseBot && user && <button type="button" className="tool" onClick={() => setDialog('bot')}><Bot size={17} />{t('botItem')}</button>}
           {courseBot && <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>}
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
           {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />{t('adminItem')}</a>}
@@ -304,7 +310,7 @@ function Inner({ account }) {
       <>
         <div className="kicker gold">{termKey(ws.term)}</div>
         <h1 className="title" style={{ cursor: 'default' }}>{t('search')}</h1>
-        <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} autoFocus />
+        <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} />
       </>
     );
   } else if (phone && tab === 'tools') {
@@ -375,7 +381,7 @@ function Inner({ account }) {
 
       {menuAnchor && (
         <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats} courseBot={courseBot}
-          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onSchool={() => setDialog('school')}
+          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onBot={() => setDialog('bot')} onSchool={() => setDialog('school')}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
       {openCourse && <CourseDetail course={openCourse} ws={ws} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
@@ -388,6 +394,7 @@ function Inner({ account }) {
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
       {dialog === 'vault' && courseBot && <VaultDialog onClose={() => setDialog(null)} />}
+      {dialog === 'bot' && courseBot && user && <CourseBotDialog user={user} ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'school' && seats.enabled && <SchoolLoginDialog seats={seats} onClose={() => setDialog(null)} />}
       {dialog === 'guide' && (
         <Dialog label={t('guideLabel')} onClose={() => setDialog(null)}>

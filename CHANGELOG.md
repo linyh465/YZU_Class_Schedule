@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-23 — Course bot (admin only) and campus-wide enrollment sync
+
+- Added an admin-only course bot to the yzu-seats service: the registration-system credentials are encrypted with the server key (AES-256-GCM), the captcha is read by a pure-JavaScript port of the yzuCourseBot CNN (`cloud/captchaOcr.js`, verified against onnxruntime), and course groups ("one of these") are attempted at most every 5 minutes, with Telegram alerts on success, bad credentials or an "abnormal login" pause.
+- Each 5-minute tick now also rotates through every department with the admin's school sign-in and writes enrollment counts for all courses to the shared seat board (about 20 departments per tick, a full sweep in about 15 minutes); watched and bot-target departments go first.
+- Any department, and so any course, is synced at most once a minute across scheduled sync, watches and manual refresh; within that minute the board's numbers are reused.
+- Added the course bot dialog to /new001 for the admin, and updated the privacy highlights accordingly.
+
 ## 2026-11-23 — /new001 sharing, time filter and admin restyle
 
 - Fixed the welcome-page privacy list wrapping one character per line.
