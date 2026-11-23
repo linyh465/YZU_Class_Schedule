@@ -120,3 +120,28 @@ export async function removeGrant(db, key) {
   if (key === ALL_USERS_KEY) throw new Error('「所有使用者」的預設不能刪除。');
   await deleteDoc(doc(db, 'grants', key));
 }
+
+// ---------- 餘額服務設定（seatConfig/main） ----------
+
+export async function readSeatConfig(db) {
+  const snap = await getDoc(doc(db, 'seatConfig', 'main'));
+  return snap.exists() ? snap.data() : {};
+}
+
+/** 將表單整理成 rules 接受的 seatConfig 文件；chat ID 留空表示不通知管理員，清除時間留空表示沿用部署設定。 */
+export function buildSeatConfigDocument(form, adminEmail) {
+  const chatId = String(form.adminTelegramChatId ?? '').trim();
+  if (chatId && !/^-?[1-9][0-9]{0,19}$/.test(chatId)) {
+    throw new Error('Telegram chat ID 必須是數字（群組為負數）。');
+  }
+  return {
+    adminTelegramChatId: chatId,
+    sessionPurgeAt: toTimestamp(form.sessionPurgeAt),
+    updatedBy: normalizeEmail(adminEmail),
+  };
+}
+
+export async function saveSeatConfig(db, form, adminEmail) {
+  const data = buildSeatConfigDocument(form, adminEmail);
+  await setDoc(doc(db, 'seatConfig', 'main'), { ...data, updatedAt: serverTimestamp() });
+}

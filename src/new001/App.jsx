@@ -236,10 +236,6 @@ function Inner({ account }) {
   const legend = (
     <div className="legend">
       <span><i className="req" />{t('legendReq')}</span><span><i className="ele" />{t('legendEle')}</span><span><i className="ge" />{t('legendGe')}</span><span><i className="clash" />{t('legendClash')}</span>
-      <span className="spacer" />
-      <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', color: 'var(--ink)' }}>
-        <input type="checkbox" checked={ws.allowConflict} onChange={(event) => ws.setAllowConflict(event.target.checked)} /> {t('allowConflict')}
-      </label>
     </div>
   );
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
-import { ArrowLeft, Lock, LogOut, Moon, Plus, RefreshCw, Search, Shield, Sun, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bell, Lock, LogOut, Moon, Plus, RefreshCw, Search, Shield, Sun, Trash2 } from 'lucide-react';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import {
   ADMIN_ONLY_FEATURES,
@@ -13,9 +13,11 @@ import {
   listGrants,
   listUsers,
   normalizeEmail,
+  readSeatConfig,
   removeGrant,
   resolvePermissions,
   saveGrant,
+  saveSeatConfig,
   SEAT_WATCH_DEFAULT,
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
@@ -271,6 +273,91 @@ function AdminOnlyPanel() {
   );
 }
 
+/** 餘額服務設定：管理員 Telegram 通知與學校登入清除時間（寫入 seatConfig/main）。 */
+function SeatSettings({ db, user }) {
+  const [form, setForm] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState({ text: '', error: false });
+
+  useEffect(() => {
+    let active = true;
+    readSeatConfig(db).then((config) => {
+      if (!active) return;
+      const next = { adminTelegramChatId: config.adminTelegramChatId || '', sessionPurgeAt: toLocalInput(config.sessionPurgeAt) };
+      setForm(next);
+      setSaved(next);
+    }).catch(() => active && setMessage({ text: '讀取餘額服務設定失敗。', error: true }));
+    return () => { active = false; };
+  }, [db]);
+
+  if (!form) return message.text ? <div className="alert" role="alert">{message.text}</div> : null;
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+
+  const save = async () => {
+    setBusy(true);
+    setMessage({ text: '', error: false });
+    try {
+      await saveSeatConfig(db, { ...form, sessionPurgeAt: fromLocalInput(form.sessionPurgeAt) }, user.email);
+      setSaved(form);
+      setMessage({ text: '已儲存。伺服器約一分鐘內套用。', error: false });
+    } catch (error) {
+      setMessage({ text: error.message || '儲存失敗。', error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const testTelegram = async () => {
+    setBusy(true);
+    setMessage({ text: '', error: false });
+    try {
+      const response = await fetch('/api/seats/admin/telegram-test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || '測試訊息傳送失敗。');
+      setMessage({ text: '已送出測試訊息，請到 Telegram 確認。', error: false });
+    } catch (error) {
+      setMessage({ text: error.message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="admin-card" aria-label="餘額服務設定">
+      <div className="admin-card-head">
+        <span className="avatar" aria-hidden="true"><Bell size={17} /></span>
+        <div className="admin-who">
+          <div className="admin-name">餘額服務設定</div>
+          <div className="note">管理員 Telegram 會收到排程錯誤、到期清除、選課機器人與全校同步的通知；學校登入在清除時間一到就全部刪除，留空時沿用部署設定。</div>
+        </div>
+      </div>
+      <div className="grid2">
+        <label>
+          <span className="label">管理員 Telegram chat ID</span>
+          <input className="field" inputMode="numeric" placeholder="例如 123456789"
+            value={form.adminTelegramChatId} onChange={(event) => setForm({ ...form, adminTelegramChatId: event.target.value })} />
+        </label>
+        <label>
+          <span className="label">學校登入清除時間（第三階段結束）</span>
+          <input className="field" type="datetime-local"
+            value={form.sessionPurgeAt} onChange={(event) => setForm({ ...form, sessionPurgeAt: event.target.value })} />
+        </label>
+      </div>
+      <div className="admin-row-actions">
+        <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>儲存</button>
+        <button type="button" className="btn" disabled={busy || dirty || !saved?.adminTelegramChatId} onClick={testTelegram}
+          title={dirty ? '請先儲存' : undefined}>傳送 Telegram 測試訊息</button>
+        {message.text && <span role={message.error ? 'alert' : 'status'} className={`note ${message.error ? 'warn' : ''}`}>{message.text}</span>}
+      </div>
+    </section>
+  );
+}
+
 function AdminConsole({ auth, db, user, theme }) {
   const [grants, setGrants] = useState(null);
   const [users, setUsers] = useState([]);
@@ -335,7 +422,7 @@ function AdminConsole({ auth, db, user, theme }) {
         ))}
       </nav>
 
-      {view === 'polling' && <PollingPanel user={user} />}
+      {view === 'polling' && <><SeatSettings db={db} user={user} /><PollingPanel user={user} /></>}
       {view === 'audit' && <AuditPanel user={user} />}
       {view === 'grants' && (<>
       <AdminOnlyPanel />

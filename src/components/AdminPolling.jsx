@@ -140,7 +140,7 @@ export function PollingPanel({ user }) {
           <div className="admin-who">
             <div className="admin-name">排程：每 5 分鐘一輪</div>
             <div className="note">
-              {tick ? `上一輪 ${formatTime(tick.at)}（${Math.round((tick.durationMs || 0) / 1000)} 秒）・同步 ${tick.catalogDepts || 0} 個系所・追蹤查詢 ${tick.watchDepts || 0} 個・${tick.watchers || 0} 位使用者追蹤中・機器人執行 ${tick.bots || 0} 次・通知 ${tick.notified || 0} 則`
+              {tick ? `上一輪 ${formatTime(tick.at)}（${Math.round((tick.durationMs || 0) / 1000)} 秒）・同步 ${tick.catalogDepts || 0} 個系所・追蹤查詢 ${tick.watchDepts || 0} 個・${tick.watchers || 0} 位使用者追蹤中・機器人執行 ${tick.bots || 0} 次・通知 ${tick.notified || 0} 則・保持學校登入 ${tick.kept || 0} 個`
                 : '還沒有排程紀錄。'}
             </div>
           </div>

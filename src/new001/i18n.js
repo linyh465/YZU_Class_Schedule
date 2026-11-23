@@ -92,6 +92,7 @@ const zh = {
   legendGe: '通識・共同',
   legendClash: '衝堂',
   allowConflict: '允許衝堂加選',
+  allowConflictHint: '開啟後，和課表衝堂的課也能加入',
 
   // 檢視
   viewMode: '檢視方式',
@@ -104,7 +105,7 @@ const zh = {
   removed: (name) => `已移出 ${name}。`,
   added: (name) => `已加入 ${name}。`,
   addedClash: (name) => `已加入 ${name}（衝堂）。`,
-  blockedClash: (name) => `與 ${name} 衝堂。可在課表下方勾選「允許衝堂加選」。`,
+  blockedClash: (name) => `與 ${name} 衝堂。可在找課的篩選列開啟「允許衝堂加選」。`,
   sharedTermMissing: (term) => `分享的課表屬於 ${term}，目前沒有該學期資料。`,
 
   // 分享連結匯入
@@ -529,6 +530,7 @@ const en = {
   legendGe: 'General & common',
   legendClash: 'Conflict',
   allowConflict: 'Allow conflicts',
+  allowConflictHint: 'When on, courses that clash with your schedule can still be added',
 
   viewMode: 'View',
   viewDay: 'Day',
@@ -539,7 +541,7 @@ const en = {
   removed: (name) => `Removed ${name}.`,
   added: (name) => `Added ${name}.`,
   addedClash: (name) => `Added ${name} (time conflict).`,
-  blockedClash: (name) => `Conflicts with ${name}. Turn on "Allow conflicts" below the timetable to add it anyway.`,
+  blockedClash: (name) => `Conflicts with ${name}. Turn on "Allow conflicts" in the search filters to add it anyway.`,
   sharedTermMissing: (term) => `This shared schedule is for ${term}, which isn't available.`,
 
   incomingLabel: 'Shared schedule received',

@@ -1,0 +1,3 @@
+# Shell 腳本一律使用 LF：在 Windows（core.autocrlf=true）checkout 或 git archive 打包時，
+# 也不會被轉成 CRLF，否則 Cloud Shell 的 bash 會因 "pipefail\r" 等錯誤無法執行部署腳本。
+*.sh text eol=lf

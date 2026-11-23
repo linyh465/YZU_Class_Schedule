@@ -146,6 +146,23 @@ service cloud.firestore {
           || (verifiedEmail() != '' && resource.data.toEmail == verifiedEmail()));
     }
 
+    // 餘額服務設定：管理員 Telegram chat ID 與學校登入清除時間。只有最高管理員能讀寫，伺服器以 Admin SDK 讀取。
+    function validSeatConfig(d) {
+      return d.keys().hasOnly(['adminTelegramChatId', 'sessionPurgeAt', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['updatedAt', 'updatedBy'])
+        && (!('adminTelegramChatId' in d)
+          || (d.adminTelegramChatId is string && d.adminTelegramChatId.matches('^(|-?[1-9][0-9]{0,19})$')))
+        && optionalTime(d, 'sessionPurgeAt')
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
+    match /seatConfig/{id} {
+      allow get: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && id == 'main' && validSeatConfig(request.resource.data);
+      allow list, delete: if false;
+    }
+
     // ---------- 課表同步 ----------
     // 唯一開放的文件：scheduleUsers/{uid}/workspaces/current
     match /scheduleUsers/{uid}/workspaces/{workspaceId} {
