@@ -61,7 +61,7 @@ export function createPusher({
   sendImpl = sendNotification,
 } = {}) {
   const enabled = Boolean(publicKey && privateKey);
-  async function send(subscription, { title, body, url = '/new001/', tag = 'yzu-seats' }) {
+  async function send(subscription, { title, body, url = '/', tag = 'yzu-seats' }) {
     if (!enabled) return 'error';
     if (!isAllowedPushEndpoint(subscription?.endpoint)) return 'gone';
     const payload = JSON.stringify({ title, body, url, tag });

@@ -55,14 +55,14 @@ function BlockButton({ block, onOpen, style }) {
   );
 }
 
-export function WeekGrid({ courses, conflicts, onOpen, compact = false }) {
+export function WeekGrid({ courses, conflicts, onOpen, compact = false, rowHeight = ROW }) {
   const { t, lang } = useI18n();
   const { blocks, days, lastPeriod } = useMemo(() => layout(courses, conflicts), [courses, conflicts]);
   const periods = Array.from({ length: lastPeriod }, (_, index) => index + 1);
   const columns = `${compact ? 64 : 76}px repeat(${days}, minmax(${compact ? 90 : 110}px, 1fr))`;
   return (
     <div className="grid-wrap">
-      <div className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px repeat(${periods.length}, ${ROW}px)` }} role="table" aria-label={t('weekGrid')}>
+      <div className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px repeat(${periods.length}, ${rowHeight}px)` }} role="table" aria-label={t('weekGrid')}>
         <div className="corner" role="columnheader" style={{ gridColumn: 1, gridRow: 1 }} />
         {Array.from({ length: days }, (_, index) => (
           <div key={index} className="dayh" role="columnheader" style={{ gridColumn: index + 2, gridRow: 1 }}>{dayLabel(index + 1, lang)}</div>
@@ -78,8 +78,8 @@ export function WeekGrid({ courses, conflicts, onOpen, compact = false }) {
             {blocks.filter((block) => block.day === dayIndex + 1).map((block) => (
               <BlockButton key={`${courseKey(block.course)}-${block.day}-${block.start}`} block={block} onOpen={onOpen} style={{
                 position: 'absolute',
-                top: (block.start - 1) * ROW,
-                height: (block.end - block.start + 1) * ROW - 6,
+                top: (block.start - 1) * rowHeight,
+                height: (block.end - block.start + 1) * rowHeight - 6,
                 left: `calc(${(100 / block.lanes) * block.lane}% )`,
                 width: `calc(${100 / block.lanes}% - 6px)`,
               }} />

@@ -9,22 +9,21 @@ export const FEATURES = [
   { key: 'sync', label: '同步', fallback: true },
   { key: 'seatQuery', label: '餘額查詢', fallback: false },
   { key: 'notify', label: '有名額通知', fallback: false },
+  { key: 'courseBot', label: '選課機器人', fallback: false },
 ];
 
-// 只有最高管理員能用的功能：在權限頁面顯示為鎖定，無法開放給其他帳號（不寫入 grants）。
-export const ADMIN_ONLY_FEATURES = [
-  {
-    key: 'courseBot',
-    label: '選課機器人',
-    description: '自動登入選課系統並依序加選（參考 yzuCourseBot）。目前鎖定為僅最高管理員帳號可使用。',
-  },
-];
+// 只有最高管理員能用的功能（目前沒有；選課機器人已改為可在權限頁分配）。
+export const ADMIN_ONLY_FEATURES = [];
 
-/** 在生效權限上補上「僅管理員」功能：只有最高管理員為 true。 */
+/** 同時追蹤的課程上限（管理員可在 1–20 之間設定）。 */
+export const MAX_WATCHES_LIMIT = 20;
+
+/** 最高管理員一律擁有所有功能；其他帳號依 grants 決定。 */
 export function withAdminOnlyFeatures(permissions, user) {
-  const admin = isSuperAdmin(user);
-  const extra = Object.fromEntries(ADMIN_ONLY_FEATURES.map(({ key }) => [key, admin]));
-  return { ...(permissions || {}), ...extra };
+  const result = { ...(permissions || {}) };
+  if (isSuperAdmin(user)) for (const { key } of FEATURES) result[key] = true;
+  result.courseBot = result.courseBot === true;
+  return result;
 }
 
 export const SEAT_WATCH_DEFAULT = Object.freeze({
@@ -56,7 +55,7 @@ function cleanSeatWatch(raw) {
     validFrom: toDate(raw.validFrom),
     validUntil: toDate(raw.validUntil),
     minIntervalMin: INTERVAL_CHOICES.includes(raw.minIntervalMin) ? raw.minIntervalMin : SEAT_WATCH_DEFAULT.minIntervalMin,
-    maxWatches: Number.isInteger(raw.maxWatches) && raw.maxWatches >= 1 && raw.maxWatches <= 10
+    maxWatches: Number.isInteger(raw.maxWatches) && raw.maxWatches >= 1 && raw.maxWatches <= MAX_WATCHES_LIMIT
       ? raw.maxWatches
       : SEAT_WATCH_DEFAULT.maxWatches,
   };

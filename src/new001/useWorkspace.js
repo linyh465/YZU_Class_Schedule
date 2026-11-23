@@ -170,11 +170,20 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
 
   const clearSheet = useCallback(() => updateCourses(() => []), [updateCourses]);
 
-  const addSheet = useCallback((name) => {
+  /** 新增工作表（可直接帶入課程，例如 Portal 匯入）並切換過去。 */
+  const addSheet = useCallback((name, initialCourses = []) => {
     const id = `sheet-${Date.now()}`;
-    updateSheets((list) => [...list, { id, name: String(name || tRef.current('newSheetName', list.length + 1)).slice(0, 40), courses: [] }]);
+    const entries = initialCourses.map((course, index) => toScheduleEntry(course, term, index));
+    updateSheets((list) => [...list, { id, name: String(name || tRef.current('newSheetName', list.length + 1)).slice(0, 40), courses: entries }]);
     setActiveSheet(id);
-  }, [setActiveSheet, updateSheets]);
+  }, [setActiveSheet, term, updateSheets]);
+
+  /** 把多門課加到目前的工作表（已在課表上的略過）；回傳加入的數量。 */
+  const importCourses = useCallback((list) => {
+    const fresh = list.filter((course) => !courses.some((item) => courseKey(item) === courseKey(course)));
+    if (fresh.length) updateCourses((current) => [...current, ...fresh.map((course, index) => toScheduleEntry(course, term, current.length + index))]);
+    return fresh.length;
+  }, [courses, term, updateCourses]);
 
   const duplicateSheet = useCallback(() => {
     const id = `sheet-${Date.now()}`;
@@ -266,7 +275,7 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     terms, term, setTerm, catalog, catalogByKey,
     sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet,
     courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
-    allowConflict, setAllowConflict, importShared, addSharedSheet, exportBackup, importBackup, loadDetails,
+    allowConflict, setAllowConflict, importShared, addSharedSheet, importCourses, exportBackup, importBackup, loadDetails,
     courseName,
   };
 }

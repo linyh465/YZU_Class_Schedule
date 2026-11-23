@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-23 — New UI on the main URL, email alerts, course tracking and A4 export
+
+- The main URL now serves the new UI by default (`DEPLOY_MAIN_UI=classic` switches back); the classic UI stays at /classic and /new001 redirects (301) to /.
+- Email alerts from yzu_class@piyou.me via SMTP (`smtp-url` secret, see `cloud/deploy_seats.sh`): seat available, tracking error, school sign-in success/failure, course bot enrolled/failed, and campus-wide sync OK (at most every 6 hours)/failed. 我的 → 通知設定 lets each user turn them on or off and send a test email; kinds the user has no permission for are hidden and never sent.
+- 我的 → 課程追蹤: currently watched courses (latest seats, last check and alert), tracking history (start/stop, alerts, errors, school sign-ins; kept in `seatWatches/{uid}.history`, newest 60) and tracking settings (window, shortest interval, limit, channels).
+- The course bot can now be granted to any account from the admin permission page (`courseBot` in grants); bot alerts go to the owner's Telegram and email. The watch limit can be set up to 20 courses.
+- Image and PDF export are A4 portrait and full bleed, in light or dark. PDF offers 建議 (timetable + course list and plain code list) or 詳細 (plus each course syllabus), following the classic export.
+- The desktop tool menu now has "Share worksheet with others" and "Import from Portal" (paste or open a saved Portal timetable/course list page; matched on the device only).
+- 資料更新 opens a detailed update log: data generation and fetch times, statistics, and every added, changed and removed course with before/after values.
+- Updated the privacy highlights (cloud data encrypted on Google Cloud servers; removed the "admin-only bot" wording).
+
 ## 2026-11-23 — Admin polling console and audit log
 
 - The admin page now has three tabs: 權限設定, 輪詢狀態 and 系統紀錄.

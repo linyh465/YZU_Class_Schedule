@@ -382,3 +382,42 @@ export function syllabusUrl(course, term) {
   const c = (course.classCode || course.cos_class || 'A') === 'AB' ? 'A' : (course.classCode || course.cos_class || 'A');
   return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=${term.academicYear}&s=${term.semester}&id=${course.baseId || course.cos_id}&c=${c}`;
 }
+
+/**
+ * 從 Portal「個人課表／選課清單」複製的文字（或另存的網頁、本系統的純文字代碼清單）找出本學期目錄裡的課。
+ * 課號後面若有班別（「CS354 A」「CS354A」「CS354_A」）就用班別比對；同課號只有一個班時直接採用。
+ * @returns {{ found: object[], ambiguous: string[] }}
+ */
+export function parsePortalCourses(text, catalog) {
+  const byBase = new Map();
+  for (const course of catalog || []) {
+    const base = String(course.cos_id || course.baseId || '').toUpperCase();
+    if (!base) continue;
+    if (!byBase.has(base)) byBase.set(base, []);
+    byBase.get(base).push(course);
+  }
+  const classOf = (course) => String(course.cos_class || course.classCode || 'A').toUpperCase();
+  const source = String(text || '').normalize('NFKC').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+  const found = new Map();
+  const ambiguous = new Set();
+  const pattern = /[A-Za-z]{2,5}\d{2,5}[A-Za-z0-9]{0,3}/g;
+  for (const match of source.matchAll(pattern)) {
+    const token = match[0].toUpperCase();
+    let picked = null;
+    for (let cut = token.length; cut >= 4 && !picked; cut -= 1) {
+      const list = byBase.get(token.slice(0, cut));
+      if (!list) continue;
+      const rest = token.slice(cut);
+      if (rest) { picked = list.find((course) => classOf(course) === rest) || null; continue; }
+      const after = source.slice(match.index + match[0].length, match.index + match[0].length + 8)
+        .match(/^[\s,_\-–(（/]*([A-Za-z0-9]{1,2})(?![A-Za-z0-9])/);
+      const cls = after?.[1]?.toUpperCase();
+      picked = (cls && list.find((course) => classOf(course) === cls)) || (list.length === 1 ? list[0] : null);
+      if (!picked) ambiguous.add(token.slice(0, cut));
+      break;
+    }
+    if (picked) found.set(courseKey(picked), picked);
+  }
+  const foundBases = new Set([...found.values()].map((course) => String(course.cos_id || course.baseId).toUpperCase()));
+  return { found: [...found.values()], ambiguous: [...ambiguous].filter((base) => !foundBases.has(base)) };
+}

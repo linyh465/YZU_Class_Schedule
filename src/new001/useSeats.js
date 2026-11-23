@@ -33,6 +33,7 @@ export function useSeats({ user, db, permissions, term }) {
   const expiresAt = mine?.sessionExpiresAt?.toDate ? mine.sessionExpiresAt.toDate() : null;
   const signedInSchool = Boolean(mine?.sessionValid && expiresAt && expiresAt > new Date());
   const watches = useMemo(() => (mine?.term === key ? mine.courses || [] : []), [mine, key]);
+  const history = useMemo(() => (Array.isArray(mine?.history) ? mine.history : []), [mine]);
 
   const putWatches = useCallback(async (courses) => {
     await seatApi(user, 'PUT', 'watches', { term: key, courses: courses.map(({ key: k, deptNo, name, intervalMin }) => ({ key: k, deptNo, name, intervalMin })) });
@@ -44,6 +45,7 @@ export function useSeats({ user, db, permissions, term }) {
     permissions,
     board,
     watches,
+    history,
     signedInSchool,
     accountHint: mine?.accountHint || '',
     expiresAt,

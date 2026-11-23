@@ -47,7 +47,14 @@ export function seatState(seat) {
   return seat.enrolled < seat.limit ? 'open' : 'full';
 }
 
-// ---------- 選課機器人（僅管理員） ----------
+// ---------- Email 通知設定 ----------
+export const notifyApi = {
+  get: (user) => seatApi(user, 'GET', 'notify'),
+  put: (user, prefs) => seatApi(user, 'PUT', 'notify', prefs),
+  test: (user) => seatApi(user, 'POST', 'notify/test-email'),
+};
+
+// ---------- 選課機器人（由管理員分配） ----------
 export const botApi = {
   status: (user) => seatApi(user, 'GET', 'bot'),
   saveCredentials: (user, account, password) => seatApi(user, 'PUT', 'bot/credentials', { account, password }),

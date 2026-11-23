@@ -1,15 +1,15 @@
 ﻿# scripts/deploy_web.ps1
 # Windows 版的 deploy_web.sh：建置並部署網站（Firebase Hosting + Firestore rules）。
 # 先登入一次 Firebase CLI（firebase login），再在專案根目錄執行：
-#   powershell -ExecutionPolicy Bypass -File scripts\deploy_web.ps1                 首頁維持舊版，新版在 /new001
-#   powershell -ExecutionPolicy Bypass -File scripts\deploy_web.ps1 -MainUi new001  首頁改用新版，舊版留在 /classic
+#   powershell -ExecutionPolicy Bypass -File scripts\deploy_web.ps1                  首頁為新版，舊版留在 /classic
+#   powershell -ExecutionPolicy Bypass -File scripts\deploy_web.ps1 -MainUi classic  首頁改回舊版
 # firebase CLI：優先用 PATH 上的 firebase，否則用 %LOCALAPPDATA%\firebase-tools-cli 裡安裝的版本
 #   （npm install --prefix "$env:LOCALAPPDATA\firebase-tools-cli" firebase-tools）。
 param(
   [string]$ProjectId = $(if ($env:PROJECT_ID) { $env:PROJECT_ID } else { 'inventory-app-486605' }),
   [string]$SiteHost = $(if ($env:SITE_HOST) { $env:SITE_HOST } else { 'yzu-class.piyou.me' }),
   [ValidateSet('classic', 'new001')]
-  [string]$MainUi = $(if ($env:DEPLOY_MAIN_UI) { $env:DEPLOY_MAIN_UI } else { 'classic' }),
+  [string]$MainUi = $(if ($env:DEPLOY_MAIN_UI) { $env:DEPLOY_MAIN_UI } else { 'new001' }),
   [string]$SdkConfig = $(if ($env:SDK_CONFIG) { $env:SDK_CONFIG } else { Join-Path $PSScriptRoot '..\..\sdk.json' })
 )
 $ErrorActionPreference = 'Stop'

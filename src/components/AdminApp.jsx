@@ -213,7 +213,7 @@ function GrantRow({ entry, allGrant, adminEmail, db, onSaved }) {
             </label>
             <label className="admin-inline">
               <span>最多追蹤</span>
-              <input type="number" min="1" max="10" className="field sm" style={{ width: 72 }}
+              <input type="number" min="1" max="20" className="field sm" style={{ width: 72 }}
                 value={form.seatWatch.maxWatches} onChange={(event) => updateWatch({ maxWatches: Number(event.target.value) })} />
               <span>門課</span>
             </label>
@@ -425,7 +425,7 @@ function AdminConsole({ auth, db, user, theme }) {
       {view === 'polling' && <><SeatSettings db={db} user={user} /><PollingPanel user={user} /></>}
       {view === 'audit' && <AuditPanel user={user} />}
       {view === 'grants' && (<>
-      <AdminOnlyPanel />
+      {ADMIN_ONLY_FEATURES.length > 0 && <AdminOnlyPanel />}
 
       <div className="admin-toolbar">
         <form className="admin-add" onSubmit={(event) => { event.preventDefault(); addEmail(); }}>
@@ -458,7 +458,7 @@ function AdminConsole({ auth, db, user, theme }) {
 function AdminTopBar({ user, theme, onSignOut }) {
   return (
     <header className="admin-top">
-      <a className="admin-brand" href="/new001" aria-label="回到課表">
+      <a className="admin-brand" href="/" aria-label="回到課表">
         <span className="brand-mark" aria-hidden="true"><CalendarMark /></span>
         <span>
           <span className="brand-name">元智排課</span>
@@ -470,7 +470,7 @@ function AdminTopBar({ user, theme, onSignOut }) {
       <button type="button" className="pill icon-pill" onClick={theme.toggle} aria-label="切換晝夜主題" title="切換晝夜主題">
         {theme.theme === 'night' ? <Moon size={14} style={{ color: 'var(--accent)' }} /> : <Sun size={14} style={{ color: 'var(--accent)' }} />}
       </button>
-      <a className="pill" href="/new001"><ArrowLeft size={13} />回課表</a>
+      <a className="pill" href="/"><ArrowLeft size={13} />回課表</a>
       {user && onSignOut && <button type="button" className="pill" onClick={onSignOut}><LogOut size={13} />登出</button>}
     </header>
   );
@@ -488,7 +488,7 @@ function CenterCard({ theme, user, onSignOut, children }) {
 }
 
 export default function AdminApp() {
-  // 與 /new001 相同：登入後記住這台裝置，不會每次關掉瀏覽器就登出。
+  // 與首頁相同：登入後記住這台裝置，不會每次關掉瀏覽器就登出。
   const services = getScheduleFirebase({ remember: true });
   const theme = useTheme();
   const [user, setUser] = useState(undefined);
@@ -531,7 +531,7 @@ export default function AdminApp() {
         <Lock size={22} style={{ color: 'var(--accent)' }} aria-hidden="true" />
         <p>此頁面僅限最高管理員使用。</p>
         <div className="actions" style={{ justifyContent: 'center' }}>
-          <a className="btn" href="/new001">回課表</a>
+          <a className="btn" href="/">回課表</a>
           <button type="button" className="btn" onClick={() => signOut(services.auth)}>換帳號</button>
         </div>
       </CenterCard>

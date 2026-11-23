@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # 建置並部署網站（Firebase Hosting + Firestore rules）。在 Cloud Shell 的專案目錄執行。
 # 用法：
-#   bash scripts/deploy_web.sh                       首頁維持舊版，新版在 /new001
-#   DEPLOY_MAIN_UI=new001 bash scripts/deploy_web.sh 首頁改用新版，舊版留在 /classic
+#   bash scripts/deploy_web.sh   首頁預設為新版，舊版留在 /classic；DEPLOY_MAIN_UI=classic bash scripts/deploy_web.sh 可改回舊版
 set -euo pipefail
 project="${PROJECT_ID:-inventory-app-486605}"
 host="${SITE_HOST:-yzu-class.piyou.me}"
@@ -13,9 +12,9 @@ if [[ ! -s "$sdk" ]]; then
   firebase apps:sdkconfig WEB "$app_id" --project "$project" --json > "$sdk"
 fi
 rm -rf dist
-DEPLOY_MAIN_UI="${DEPLOY_MAIN_UI:-classic}" node scripts/buildCloud.js "$sdk" "$host"
+DEPLOY_MAIN_UI="${DEPLOY_MAIN_UI:-new001}" node scripts/buildCloud.js "$sdk" "$host"
 for file in dist/new.html dist/new/index.html; do
   [[ -f "$file" ]] && sed -i "s#https://linyh465.github.io/YZU_Class_Schedule/#https://${host}/#g" "$file"
 done
 firebase deploy --only firestore:rules,hosting --project "$project" --non-interactive
-printf '\nDeployed. Main UI: %s\n' "${DEPLOY_MAIN_UI:-classic}"
+printf '\nDeployed. Main UI: %s\n' "${DEPLOY_MAIN_UI:-new001}"

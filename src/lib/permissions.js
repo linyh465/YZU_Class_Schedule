@@ -16,6 +16,7 @@ import {
   ALL_USERS_KEY,
   FEATURES,
   INTERVAL_CHOICES,
+  MAX_WATCHES_LIMIT,
   SEAT_WATCH_DEFAULT,
   isEmailKey,
   normalizeEmail,
@@ -100,7 +101,7 @@ export function buildGrantDocument(form, adminEmail) {
       validFrom,
       validUntil,
       minIntervalMin: INTERVAL_CHOICES.includes(Number(watch.minIntervalMin)) ? Number(watch.minIntervalMin) : SEAT_WATCH_DEFAULT.minIntervalMin,
-      maxWatches: Math.min(10, Math.max(1, Number.parseInt(watch.maxWatches, 10) || SEAT_WATCH_DEFAULT.maxWatches)),
+      maxWatches: Math.min(MAX_WATCHES_LIMIT, Math.max(1, Number.parseInt(watch.maxWatches, 10) || SEAT_WATCH_DEFAULT.maxWatches)),
     };
   }
   if (typeof form.note === 'string' && form.note.trim()) data.note = form.note.trim().slice(0, 200);

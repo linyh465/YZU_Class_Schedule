@@ -8,9 +8,9 @@ import './index.css'
 const ClassicCloud = React.lazy(() => import('./components/CloudScheduleApp.jsx'))
 const New001 = React.lazy(() => import('./new001/Root.jsx'))
 
-/** 首頁要用哪一版：建置時以 VITE_MAIN_UI=new001 切換，預設舊版。 */
+/** 首頁要用哪一版：預設新版（new001）；建置時以 VITE_MAIN_UI=classic 才改回舊版。舊版固定留在 /classic。 */
 export function mainUi(env = import.meta.env) {
-  return env.VITE_MAIN_UI === 'new001' ? 'new001' : 'classic'
+  return env.VITE_MAIN_UI === 'classic' ? 'classic' : 'new001'
 }
 
 function pick(mode) {

@@ -55,16 +55,17 @@ service cloud.firestore {
         && w.minIntervalMin >= 5 && w.minIntervalMin <= 60
         && w.minIntervalMin % 5 == 0
         && w.maxWatches is int
-        && w.maxWatches >= 1 && w.maxWatches <= 10;
+        && w.maxWatches >= 1 && w.maxWatches <= 20;
     }
 
     function validGrant(d) {
-      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'courseBot', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
         && d.keys().hasAll(['updatedAt', 'updatedBy'])
         && optionalBool(d, 'schedule')
         && optionalBool(d, 'sync')
         && optionalBool(d, 'seatQuery')
         && optionalBool(d, 'notify')
+        && optionalBool(d, 'courseBot')
         && (!('seatWatch' in d) || validSeatWatch(d.seatWatch))
         && (!('note' in d) || (d.note is string && d.note.size() <= 200))
         && d.updatedAt == request.time

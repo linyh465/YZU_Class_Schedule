@@ -7,6 +7,9 @@
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": true,
+    "redirects": [
+      { "regex": "^/new001(/|[.]html|/index[.]html)?$", "destination": "/", "type": 301 }
+    ],
     "rewrites": [
       { "source": "/catalog/v1/**", "run": { "serviceId": "yzu-catalog", "region": "asia-east1" } },
       { "source": "/api/seats/**", "run": { "serviceId": "yzu-seats", "region": "asia-east1" } }

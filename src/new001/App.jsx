@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
+import { Bell, BellRing, Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
@@ -8,7 +8,8 @@ import { Dialog, DialogHead, ToastHost, useTheme, useToast } from './ui.jsx';
 import { DayView, WeekGrid } from './Timetable.jsx';
 import SearchPanel from './Search.jsx';
 import CourseDetail from './CourseDetail.jsx';
-import { ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
+import { DataUpdateDialog, ExportDialog, ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
+import { NotifyDialog, PortalImportDialog, TrackingDialog } from './Me.jsx';
 import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, VaultDialog, Welcome, useProfile } from './Account.jsx';
 import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
 import CourseBotDialog from './CourseBot.jsx';
@@ -124,7 +125,17 @@ function Inner({ account }) {
     if (window.confirm(t('deleteSheetConfirm', ws.activeSheet.name))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
   };
 
-  const toolProps = { ws, theme: theme.theme, onShare: () => setDialog('share'), onSchedule: () => setDialog('schedule'), onGuide: () => setDialog('guide'), onRename: startRename };
+  const toolProps = {
+    ws,
+    onShare: () => setDialog('share'),
+    onShareSheet: () => setDialog('shareSheet'),
+    onSchedule: () => setDialog('schedule'),
+    onGuide: () => setDialog('guide'),
+    onRename: startRename,
+    onExport: (kind) => setDialog(kind === 'pdf' ? 'exportPdf' : 'exportImage'),
+    onDataLog: () => setDialog('data'),
+    onPortal: () => setDialog('portal'),
+  };
   // 電腦版果凍選單的工具與檔案選擇框放在這一層，選單關閉後匯入仍能收到檔案。
   const desktopTools = useToolGroups(toolProps);
 
@@ -279,6 +290,8 @@ function Inner({ account }) {
         <div className="list">
           {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>{t('syncNow')}</button>}</div>}
           <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />{t('profileItem')}</button>
+          {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('track')}><BellRing size={17} />{t('trackItem')}{seats.watches.length ? <span className="end">{seats.watches.length}</span> : null}</button>}
+          {user && db && <button type="button" className="tool" onClick={() => setDialog('notify')}><Bell size={17} />{t('notifyItem')}</button>}
           {courseBot && user && <button type="button" className="tool" onClick={() => setDialog('bot')}><Bot size={17} />{t('botItem')}</button>}
           {courseBot && <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>}
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
@@ -378,6 +391,7 @@ function Inner({ account }) {
       {menuAnchor && (
         <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats} courseBot={courseBot}
           onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onBot={() => setDialog('bot')} onSchool={() => setDialog('school')}
+          onTrack={() => setDialog('track')} onNotify={user && db ? () => setDialog('notify') : null}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
       {openCourse && <CourseDetail course={openCourse} ws={ws} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
@@ -388,6 +402,15 @@ function Inner({ account }) {
           onRename={startRename} onDuplicate={duplicateSheet} onDelete={deleteSheet} onShare={() => setDialog('shareSheet')} />
       )}
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
+      {(dialog === 'exportImage' || dialog === 'exportPdf') && <ExportDialog ws={ws} kind={dialog === 'exportPdf' ? 'pdf' : 'image'} theme={theme.theme} onClose={() => setDialog(null)} />}
+      {dialog === 'data' && <DataUpdateDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'portal' && <PortalImportDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'track' && seats.enabled && (
+        <TrackingDialog seats={seats} ws={ws} onClose={() => setDialog(null)}
+          onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }}
+          onSchool={() => setDialog('school')} onNotify={() => setDialog('notify')} />
+      )}
+      {dialog === 'notify' && user && db && <NotifyDialog user={user} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
       {dialog === 'vault' && courseBot && <VaultDialog onClose={() => setDialog(null)} />}
       {dialog === 'bot' && courseBot && user && <CourseBotDialog user={user} ws={ws} onClose={() => setDialog(null)} />}

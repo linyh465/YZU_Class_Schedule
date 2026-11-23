@@ -192,13 +192,13 @@ export default function CourseBotDialog({ user, ws, onClose }) {
             <button type="button" className="btn primary" disabled={busy || !bot.credentialsSet} onClick={() => saveConfig(true)}><Play size={14} />{bot.active ? t('botUpdate') : t('botStart')}</button>
           </section>
 
-          <section className="bot-section">
+          {sync && <section className="bot-section">
             <div className="label">{t('botSync')}</div>
             <p className="note" style={{ margin: 0 }}>
               {sync?.syncedDepts ? t('botSyncStatus', sync.syncedDepts, sync.totalDepts || sync.syncedDepts, when(sync.newestAt, lang), when(sync.oldestAt, lang)) : t('botSyncNone')}
             </p>
             <p className={`note ${sync?.sessionOk ? '' : 'warn'}`} style={{ margin: 0 }}>{sync?.sessionOk ? t('botSyncOk') : t('botSyncNoSession')}</p>
-          </section>
+          </section>}
 
           <section className="bot-section">
             <div className="label">{t('botLog')}</div>

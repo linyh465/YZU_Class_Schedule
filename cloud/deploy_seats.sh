@@ -7,6 +7,9 @@
 #   openssl rand -hex 24 | tr -d '\n' | gcloud secrets create telegram-webhook-secret --data-file=-
 #   bash cloud/deploy_seats.sh PROJECT_ID            （bot 名稱會自動向 Telegram 查詢）
 # 管理員 Telegram chat ID 請在 /admin 頁面設定；TELEGRAM_ADMIN_CHAT_ID 只在頁面未設定時使用。
+# Email 通知（選用，寄件人 yzu_class@piyou.me）：把 SMTP 連線網址存成 secret 後重新執行本腳本：
+#   read -rs SMTP && printf %s "$SMTP" | gcloud secrets create smtp-url --data-file=- ; unset SMTP
+#   （格式 smtps://帳號:密碼@smtp.example.com:465；寄件人可用 MAIL_FROM 環境變數覆寫）
 set -euo pipefail
 
 project="${1:?usage: bash cloud/deploy_seats.sh PROJECT_ID}"
@@ -54,11 +57,11 @@ if ! has_secret webpush-vapid-private; then
   unset vapid
 fi
 secrets="SEAT_COOKIE_KEY=seat-cookie-key:latest,VAPID_PUBLIC_KEY=webpush-vapid-public:latest,VAPID_PRIVATE_KEY=webpush-vapid-private:latest"
-for pair in TELEGRAM_BOT_TOKEN=telegram-bot-token TELEGRAM_WEBHOOK_SECRET=telegram-webhook-secret; do
+for pair in TELEGRAM_BOT_TOKEN=telegram-bot-token TELEGRAM_WEBHOOK_SECRET=telegram-webhook-secret SMTP_URL=smtp-url; do
   name="${pair#*=}"
   if has_secret "$name"; then secrets+=",${pair%%=*}=${name}:latest"; fi
 done
-for name in seat-cookie-key webpush-vapid-public webpush-vapid-private telegram-bot-token telegram-webhook-secret; do
+for name in seat-cookie-key webpush-vapid-public webpush-vapid-private telegram-bot-token telegram-webhook-secret smtp-url; do
   if has_secret "$name"; then
     gcp secrets add-iam-policy-binding "$name" --member="serviceAccount:$(identity yzu-seats-run)" \
       --role=roles/secretmanager.secretAccessor >/dev/null

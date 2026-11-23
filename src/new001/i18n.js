@@ -1,6 +1,7 @@
 // src/new001/i18n.js
 // /new001 的中英雙語：介面文字完全分開，不混用。語言存在這台裝置（localStorage），在「我的」切換。
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { enExtra, zhExtra } from './i18nExtra.js';
 
 const LANG_KEY = 'yzu_new001_lang';
 export const LANGS = ['zh', 'en'];
@@ -893,6 +894,13 @@ const en = {
   },
   errorFallback: 'Something went wrong. Please try again later.',
 };
+
+// 新功能的文字（i18nExtra.js）覆蓋或補上同名的項目；錯誤代碼逐筆合併。
+for (const [table, extra] of [[zh, zhExtra], [en, enExtra]]) {
+  const { errors, ...rest } = extra;
+  Object.assign(table, rest);
+  Object.assign(table.errors, errors);
+}
 
 export const STRINGS = { zh, en };
 

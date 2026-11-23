@@ -21,8 +21,8 @@ const env = {
   VITE_SITE_BASE: '/',
   VITE_CLOUD_CATALOG: 'true',
   VITE_LEGACY_REDIRECT: 'false',
-  // 首頁介面：DEPLOY_MAIN_UI=new001 時首頁改用新版，舊版留在 /classic。
-  VITE_MAIN_UI: process.env.DEPLOY_MAIN_UI === 'new001' ? 'new001' : 'classic',
+  // 首頁介面：預設新版（new001）；DEPLOY_MAIN_UI=classic 時改回舊版。舊版一律留在 /classic。
+  VITE_MAIN_UI: process.env.DEPLOY_MAIN_UI === 'classic' ? 'classic' : 'new001',
   VITE_FIREBASE_CONFIG: JSON.stringify({ apiKey, appId, projectId, authDomain: hostname }),
   VITE_APP_VERSION: buildVersion,
   VITE_APP_BUILD_NUMBER: buildNumber,

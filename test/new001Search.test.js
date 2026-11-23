@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_SLOTS, filterCourses, matchesQuery, matchesSlots, searchTokens, slotSummary } from '../src/new001/model.js';
 import { parseInvitePayload } from '../src/new001/invites.js';
-import { ADMIN_ONLY_FEATURES, SUPER_ADMIN_EMAIL, withAdminOnlyFeatures } from '../shared/permissionRules.js';
+import { ADMIN_ONLY_FEATURES, FEATURES, SUPER_ADMIN_EMAIL, resolvePermissions, withAdminOnlyFeatures } from '../shared/permissionRules.js';
 
 const course = (overrides = {}) => ({
   cos_id: 'CS352',
@@ -88,16 +88,24 @@ describe('分享內容解析', () => {
   });
 });
 
-describe('僅管理員功能', () => {
-  it('只有最高管理員會打開，其他人一律關閉', () => {
-    const keys = ADMIN_ONLY_FEATURES.map(({ key }) => key);
-    assert.ok(keys.includes('courseBot'));
+describe('選課機器人權限', () => {
+  it('最高管理員一律開啟；其他帳號依管理員分配', () => {
+    assert.equal(ADMIN_ONLY_FEATURES.length, 0);
+    assert.ok(FEATURES.some(({ key }) => key === 'courseBot'));
     const admin = withAdminOnlyFeatures({ schedule: true }, { email: SUPER_ADMIN_EMAIL, emailVerified: true });
-    const other = withAdminOnlyFeatures({ schedule: true, courseBot: true }, { email: 'someone@example.test', emailVerified: true });
+    const granted = withAdminOnlyFeatures({ schedule: true, courseBot: true }, { email: 'someone@example.test', emailVerified: true });
+    const other = withAdminOnlyFeatures({ schedule: true }, { email: 'someone@example.test', emailVerified: true });
     const unverified = withAdminOnlyFeatures({}, { email: SUPER_ADMIN_EMAIL, emailVerified: false });
     assert.equal(admin.courseBot, true);
     assert.equal(admin.schedule, true);
+    assert.equal(granted.courseBot, true);
     assert.equal(other.courseBot, false);
     assert.equal(unverified.courseBot, false);
+  });
+
+  it('追蹤上限可設到 20 門', () => {
+    const own = { seatQuery: true, seatWatch: { enabled: true, minIntervalMin: 10, maxWatches: 20 } };
+    assert.equal(resolvePermissions(null, own).seatWatch.maxWatches, 20);
+    assert.equal(resolvePermissions(null, { ...own, seatWatch: { ...own.seatWatch, maxWatches: 21 } }).seatWatch.maxWatches, 3);
   });
 });

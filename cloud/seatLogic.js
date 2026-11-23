@@ -132,3 +132,31 @@ export function planTick(entries, now) {
 export function formatSeatMessage(course, seat, termKey) {
   return `【有名額】${course.name}（${course.key.replace('_', ' ')}）\n${termKey}：${seat.enrolled}/${seat.limit}，請盡快到選課系統自行加選。\nhttps://isdna1.yzu.edu.tw/Cnstdsel/default.aspx`;
 }
+
+/** 追蹤歷史最多保留幾筆（「我的 → 課程追蹤 → 追蹤歷史」）。 */
+export const WATCH_HISTORY_LIMIT = 60;
+
+/**
+ * 在追蹤歷史前面加上新的紀錄（最新的在最前面）。
+ * 每筆：{ type: 'start'|'stop'|'notified'|'error'|'loginOk'|'loginFail', key?, name?, text?, at }
+ */
+export function appendWatchHistory(previous, entries, at) {
+  const list = (Array.isArray(entries) ? entries : [entries]).filter(Boolean).map((entry) => ({
+    type: String(entry.type || 'info').slice(0, 20),
+    ...(entry.key ? { key: String(entry.key).slice(0, 20) } : {}),
+    ...(entry.name ? { name: String(entry.name).slice(0, 80) } : {}),
+    ...(entry.text ? { text: String(entry.text).slice(0, 200) } : {}),
+    at,
+  }));
+  return [...list.reverse(), ...(Array.isArray(previous) ? previous : [])].slice(0, WATCH_HISTORY_LIMIT);
+}
+
+/** 比對新舊追蹤清單，回傳「開始／停止追蹤」的歷史紀錄。 */
+export function watchListChanges(previous, next) {
+  const before = new Map((previous || []).map((course) => [course.key, course]));
+  const after = new Map((next || []).map((course) => [course.key, course]));
+  return [
+    ...[...after.values()].filter((course) => !before.has(course.key)).map((course) => ({ type: 'start', key: course.key, name: course.name, text: `每 ${course.intervalMin} 分鐘` })),
+    ...[...before.values()].filter((course) => !after.has(course.key)).map((course) => ({ type: 'stop', key: course.key, name: course.name })),
+  ];
+}
