@@ -2,7 +2,14 @@
 // 排課資料的 Firebase 同步核心：單一文件 scheduleUsers/{uid}/workspaces/current
 // 文件格式（與 firestore.rules 一致）：{ revision: int>=1, payload: string(JSON), updatedAt: serverTimestamp }
 import { initializeApp, getApps } from 'firebase/app';
-import { browserPopupRedirectResolver, browserSessionPersistence, getAuth, initializeAuth } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
@@ -72,8 +79,12 @@ function readConfig() {
 
 let cached; // undefined = 尚未初始化；null = 無設定
 
-/** 同步取得 { auth, db }；設定缺少或格式錯誤時回傳 null。使用獨立命名 app 與記憶體快取（不持久化）。 */
-export function getScheduleFirebase() {
+/**
+ * 同步取得 { auth, db }；設定缺少或格式錯誤時回傳 null。使用獨立命名 app 與記憶體快取（課表不落地）。
+ * remember：登入狀態記在這台裝置（IndexedDB，關掉瀏覽器也不會登出，直到按「登出」）；
+ * 預設只保留到分頁關閉。同一頁第一次呼叫決定設定（/new001 與 /admin 使用 remember）。
+ */
+export function getScheduleFirebase({ remember = false } = {}) {
   if (cached !== undefined) return cached;
   const config = readConfig();
   if (!config) return (cached = null);
@@ -86,8 +97,12 @@ export function getScheduleFirebase() {
     } catch {
       db = getFirestore(app); // HMR：同一 app 已初始化過
     }
+    // 陣列依序取第一個可用的儲存方式；已存在其他儲存方式的登入會自動搬過來。
+    const persistence = remember
+      ? [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence]
+      : browserSessionPersistence;
     const auth = existing ? getAuth(app) : initializeAuth(app, {
-      persistence: browserSessionPersistence,
+      persistence,
       popupRedirectResolver: browserPopupRedirectResolver,
     });
     cached = { auth, db };

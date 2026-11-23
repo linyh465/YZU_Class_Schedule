@@ -52,7 +52,7 @@ export function ThemeSwitch({ theme }) {
   );
 }
 
-export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, onClose, onProfile, onVault, onSchool, onSignIn, onSignOut }) {
+export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, courseBot = false, onClose, onProfile, onVault, onSchool, onSignIn, onSignOut }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -84,7 +84,7 @@ export function AvatarMenu({ anchor, user, profile, departments, sync, theme, is
         </div>
       </div>
       <button type="button" role="menuitem" className="menu-item" onClick={pick(onProfile)}><User size={16} />{t('profileItem')}</button>
-      <button type="button" role="menuitem" className="menu-item" onClick={pick(onVault)}><KeyRound size={16} />{t('vaultItem')}</button>
+      {courseBot && <button type="button" role="menuitem" className="menu-item" onClick={pick(onVault)}><KeyRound size={16} />{t('vaultItem')}</button>}
       {seats.enabled && <button type="button" role="menuitem" className="menu-item" onClick={pick(onSchool)}><School size={16} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
       {sync.retry && <button type="button" role="menuitem" className="menu-item" onClick={pick(sync.retry)}><RefreshCw size={16} />{t('syncNow')}</button>}
       {isAdmin && <a role="menuitem" className="menu-item" href="/admin"><Shield size={16} />{t('adminItem')}</a>}

@@ -247,16 +247,75 @@ export function termLabel(term, lang = 'zh') {
   return `${words}學年度　${semester}`;
 }
 
-export function filterCourses(allCourses, { query = '', dept = 'ALL', category = 'ALL', day = 'ALL', noConflictWith = null }) {
-  const q = query.trim().toLowerCase();
+// 搜尋用的正規化：全形轉半形、不分大小寫。
+const normalizeText = (text) => String(text || '').normalize('NFKC').toLowerCase();
+const haystackCache = new WeakMap();
+
+/** 一門課可被搜尋到的文字：中英課名、課號（含班別的各種寫法）、教師（中文與拼音）、系所。 */
+function searchText(course) {
+  if (haystackCache.has(course)) return haystackCache.get(course);
+  const id = course.cos_id || course.baseId || '';
+  const cls = course.cos_class || course.classCode || '';
+  const text = normalizeText([
+    courseName(course), course.cos_cname, course.cos_name,
+    course.teacher_name || course.teacher, teacherName(course, 'en'),
+    id, `${id}${cls}`, `${id}_${cls}`, `${id} ${cls}`,
+    course.dept_name_s || course.deptName, course.dept_no || course.deptNo,
+  ].filter(Boolean).join(' | '));
+  haystackCache.set(course, text);
+  return text;
+}
+
+/** 搜尋字串拆成關鍵詞（空白、逗號、頓號分隔）；每個關鍵詞都要對上。 */
+export function searchTokens(query) {
+  return normalizeText(query).split(/[\s,，、;；]+/).filter(Boolean);
+}
+
+export function matchesQuery(course, query) {
+  const tokens = Array.isArray(query) ? query : searchTokens(query);
+  if (!tokens.length) return true;
+  const text = searchText(course);
+  return tokens.every((token) => text.includes(token));
+}
+
+/** 時段篩選：within＝每一節都落在所選時段內；any＝至少一節在所選時段內。沒有時間的課不列入。 */
+export function matchesSlots(course, slots, mode = 'within') {
+  const chosen = slots instanceof Set ? slots : new Set(slots || []);
+  if (!chosen.size) return true;
+  const codes = timeCodes(course);
+  if (!codes.length) return false;
+  return mode === 'any' ? codes.some((code) => chosen.has(code)) : codes.every((code) => chosen.has(code));
+}
+
+/** 所有可選的時段代碼：101（週一第 1 節）到 613（週六第 13 節）。 */
+export const ALL_SLOTS = Array.from({ length: 6 }, (_, d) => Array.from({ length: 13 }, (__, p) => (d + 1) * 100 + p + 1)).flat();
+
+/** 時段篩選的精簡說明：整天選取時寫「週一」，其餘寫節數。 */
+export function slotSummary(slots, lang = 'zh') {
+  const chosen = new Set(slots || []);
+  if (!chosen.size) return '';
+  if (chosen.size === ALL_SLOTS.length) return lang === 'en' ? 'Any time' : '全部時段';
+  const fullDays = [];
+  let rest = 0;
+  for (let day = 1; day <= 6; day += 1) {
+    const codes = ALL_SLOTS.filter((code) => Math.floor(code / 100) === day);
+    const picked = codes.filter((code) => chosen.has(code)).length;
+    if (picked === codes.length) fullDays.push(dayLabel(day, lang, 'week'));
+    else rest += picked;
+  }
+  const parts = [...fullDays];
+  if (rest) parts.push(lang === 'en' ? `${rest} period${rest === 1 ? '' : 's'}` : `${rest} 節`);
+  return parts.join(lang === 'en' ? ', ' : '、');
+}
+
+export function filterCourses(allCourses, { query = '', dept = 'ALL', category = 'ALL', slots = [], slotMode = 'within', noConflictWith = null }) {
+  const tokens = searchTokens(query);
+  const chosen = new Set(slots);
   return allCourses.filter((course) => {
     if (dept !== 'ALL' && String(course.dept_no) !== dept) return false;
     if (category !== 'ALL' && courseCategory(course) !== category) return false;
-    if (day !== 'ALL' && !timeCodes(course).some((code) => Math.floor(code / 100) === Number(day))) return false;
-    if (q) {
-      const haystack = `${courseName(course)} ${course.cos_name || ''} ${course.teacher_name || ''} ${teacherName(course, 'en')} ${course.cos_id || ''}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
+    if (chosen.size && !matchesSlots(course, chosen, slotMode)) return false;
+    if (tokens.length && !matchesQuery(course, tokens)) return false;
     if (noConflictWith && conflictsWith(course, noConflictWith).length) return false;
     return true;
   });

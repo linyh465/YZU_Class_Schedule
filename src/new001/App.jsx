@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarRange, Clock, Copy, Download, LayoutGrid, Menu, Moon, Pencil, Plus, Search as SearchIcon, Sun, Trash2, User, Wrench } from 'lucide-react';
+import { CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
@@ -10,10 +10,13 @@ import SearchPanel from './Search.jsx';
 import CourseDetail from './CourseDetail.jsx';
 import { ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
 import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, VaultDialog, Welcome, useProfile } from './Account.jsx';
+import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
+import { useInvites } from './invites.js';
 import { useI18n } from './i18n.js';
 import './new001.css';
 
 const WELCOME_KEY = 'yzu_new001_welcomed_v1';
+const TABS = ['schedule', 'search', 'tools', 'me'];
 
 function useMedia(query) {
   const [match, setMatch] = useState(() => window.matchMedia(query).matches);
@@ -47,19 +50,22 @@ function GoogleMark() {
 
 function Inner({ account }) {
   const { user, db, permissions, controller, sync, onSignIn, onSignOut, isAdmin } = account;
+  const courseBot = Boolean(permissions?.courseBot);
   const { t, lang } = useI18n();
   const toast = useToast();
   const theme = useTheme();
   const ws = useWorkspace({ controller, t });
   const seats = useSeats({ user, db, permissions, term: ws.term });
+  const invites = useInvites({ user, db });
   const [profile, setProfile] = useProfile();
   const phone = useMedia('(max-width: 767px)');
   const tablet = useMedia('(max-width: 1199px)');
   const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch { return true; } });
-  const [filters, setFilters] = useState(() => ({ query: '', dept: 'ALL', category: 'ALL', day: 'ALL', noConflict: false }));
+  const [filters, setFilters] = useState(() => ({ query: '', dept: 'ALL', category: 'ALL', slots: [], slotMode: 'within', noConflict: false }));
   const [openCourse, setOpenCourse] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [sheetMenu, setSheetMenu] = useState(null);
   const [tab, setTab] = useState('schedule');
   const [drawer, setDrawer] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -164,9 +170,9 @@ function Inner({ account }) {
     </div>
   );
 
-  // 課表上方的工作表列：切換、新增、重新命名、複製、刪除。
+  // 課表上方的工作表列：切換、新增（重新命名、複製、刪除、分享在標題旁的「⋯」）。
   const sheetBar = (
-    <div className="sheetbar" role="toolbar" aria-label={t('sheetActions')}>
+    <div className="sheetbar" role="toolbar" aria-label={t('worksheets')}>
       <div className="sheets" aria-label={t('worksheets')}>
         {ws.sheets.map((sheet) => (
           <button key={sheet.id} type="button" className={`chip ${sheet.id === ws.activeSheet.id ? 'active' : ''}`} aria-pressed={sheet.id === ws.activeSheet.id}
@@ -175,11 +181,6 @@ function Inner({ account }) {
           </button>
         ))}
         <button type="button" className="chip" aria-label={t('addSheet')} title={t('addSheet')} onClick={addSheet}><Plus size={13} /></button>
-      </div>
-      <div className="sheet-actions">
-        <button type="button" className="btn ghost sm" aria-label={t('renameSheet')} title={t('renameSheet')} onClick={startRename}><Pencil size={14} />{!phone && t('renameShort')}</button>
-        <button type="button" className="btn ghost sm" aria-label={t('duplicateSheet')} title={t('duplicateSheet')} onClick={duplicateSheet}><Copy size={14} />{!phone && t('duplicateShort')}</button>
-        {ws.sheets.length > 1 && <button type="button" className="btn ghost sm danger" aria-label={t('deleteSheet')} title={t('deleteSheet')} onClick={deleteSheet}><Trash2 size={14} />{!phone && t('deleteShort')}</button>}
       </div>
     </div>
   );
@@ -197,7 +198,8 @@ function Inner({ account }) {
         ) : (
           <div className="title-row">
             <button type="button" className="title" onClick={startRename} title={t('renameHint')}>{ws.activeSheet.name}</button>
-            <button type="button" className="btn icon ghost" aria-label={t('renameSheet')} title={t('renameSheet')} onClick={startRename}><Pencil size={15} /></button>
+            <button type="button" className={`more-btn ${sheetMenu ? 'open' : ''}`} aria-label={t('sheetActions')} title={t('sheetActions')} aria-haspopup="menu" aria-expanded={Boolean(sheetMenu)}
+              onClick={(event) => setSheetMenu(sheetMenu ? null : event.currentTarget)}><MoreHorizontal size={18} /></button>
           </div>
         )}
       </div>
@@ -219,6 +221,7 @@ function Inner({ account }) {
 
   const banners = (
     <>
+      <InviteBanners invites={invites} ws={ws} />
       {sync.banner && <div className="banner" role="alert">{sync.banner}</div>}
       {ws.conflicts.length > 0 && <div className="banner" role="status">⚠ {conflictText(ws.conflicts, t, lang)}{t('conflictTail')}</div>}
       {ws.catalog.status === 'error' && <div className="banner" role="alert">{t('catalogError', ws.catalog.error)}</div>}
@@ -275,7 +278,7 @@ function Inner({ account }) {
         <div className="list">
           {user && <div className="row"><span className={`dot ${sync.tone}`} /><span>{sync.label}</span>{sync.retry && <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={sync.retry}>{t('syncNow')}</button>}</div>}
           <button type="button" className="tool" onClick={() => setDialog('profile')}><User size={17} />{t('profileItem')}</button>
-          <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>
+          {courseBot && <button type="button" className="tool" onClick={() => setDialog('vault')}><Wrench size={17} />{t('vaultItem')}</button>}
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
           {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />{t('adminItem')}</a>}
         </div>
@@ -361,7 +364,8 @@ function Inner({ account }) {
       </div>
 
       {phone && (
-        <nav className="tabs" aria-label={t('mainNav')}>
+        <nav className="tabs" aria-label={t('mainNav')} style={{ '--tab': TABS.indexOf(tab), '--tabs': TABS.length }}>
+          <span className="tab-blob" aria-hidden="true"><i key={tab} /></span>
           <button type="button" aria-pressed={tab === 'schedule'} onClick={() => setTab('schedule')}><CalendarRange size={20} />{t('navSchedule')}</button>
           <button type="button" aria-pressed={tab === 'search'} onClick={() => setTab('search')}><SearchIcon size={20} />{t('navSearch')}</button>
           <button type="button" aria-pressed={tab === 'tools'} onClick={() => setTab('tools')}><Menu size={20} />{t('navTools')}</button>
@@ -370,15 +374,20 @@ function Inner({ account }) {
       )}
 
       {menuAnchor && (
-        <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats}
+        <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats} courseBot={courseBot}
           onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onVault={() => setDialog('vault')} onSchool={() => setDialog('school')}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
       {openCourse && <CourseDetail course={openCourse} ws={ws} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
       {dialog === 'share' && <ShareDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'shareSheet' && <ShareSheetDialog ws={ws} sheet={ws.activeSheet} user={user} invites={invites} onSignIn={onSignIn} onClose={() => setDialog(null)} />}
+      {sheetMenu && (
+        <SheetMenu anchor={sheetMenu} canDelete={ws.sheets.length > 1} onClose={() => setSheetMenu(null)}
+          onRename={startRename} onDuplicate={duplicateSheet} onDelete={deleteSheet} onShare={() => setDialog('shareSheet')} />
+      )}
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
-      {dialog === 'vault' && <VaultDialog onClose={() => setDialog(null)} />}
+      {dialog === 'vault' && courseBot && <VaultDialog onClose={() => setDialog(null)} />}
       {dialog === 'school' && seats.enabled && <SchoolLoginDialog seats={seats} onClose={() => setDialog(null)} />}
       {dialog === 'guide' && (
         <Dialog label={t('guideLabel')} onClose={() => setDialog(null)}>

@@ -3,7 +3,7 @@ import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPo
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { createTermScheduleState } from '../lib/termScheduleStore.js';
 import { useCloudSchedule } from '../lib/useCloudSchedule.js';
-import { isSuperAdmin, loadPermissions, resolvePermissions, touchUserDirectory } from '../lib/permissions.js';
+import { isSuperAdmin, loadPermissions, resolvePermissions, touchUserDirectory, withAdminOnlyFeatures } from '../lib/permissions.js';
 import { hasSavedSchedules, mergeWorkspaceBackup, readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
 import New001App from './App.jsx';
 import { I18nProvider, useI18n } from './i18n.js';
@@ -100,7 +100,8 @@ function SignedIn({ auth, db, user }) {
   useEffect(() => {
     let alive = true;
     touchUserDirectory(db, user);
-    loadPermissions(db, user).then((result) => { if (alive) setPermissions(result); });
+    // 「僅管理員」功能（選課機器人）只依帳號決定，不受 grants 影響。
+    loadPermissions(db, user).then((result) => { if (alive) setPermissions(withAdminOnlyFeatures(result, user)); });
     return () => { alive = false; };
   }, [db, user]);
   const leave = () => signOut(auth).catch(() => {});
@@ -131,7 +132,8 @@ export default function New001Root() {
 
 function RootInner() {
   const { t } = useI18n();
-  const services = getScheduleFirebase();
+  // 登入後記住這台裝置：關掉瀏覽器再回來仍是登入狀態，直到按「登出」。
+  const services = getScheduleFirebase({ remember: true });
   const [user, setUser] = useState(undefined);
   const { signIn, failed } = useSignIn(services?.auth);
 

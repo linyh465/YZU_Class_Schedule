@@ -11,6 +11,22 @@ export const FEATURES = [
   { key: 'notify', label: '有名額通知', fallback: false },
 ];
 
+// 只有最高管理員能用的功能：在權限頁面顯示為鎖定，無法開放給其他帳號（不寫入 grants）。
+export const ADMIN_ONLY_FEATURES = [
+  {
+    key: 'courseBot',
+    label: '選課機器人',
+    description: '自動登入選課系統並依序加選（參考 yzuCourseBot）。目前鎖定為僅最高管理員帳號可使用。',
+  },
+];
+
+/** 在生效權限上補上「僅管理員」功能：只有最高管理員為 true。 */
+export function withAdminOnlyFeatures(permissions, user) {
+  const admin = isSuperAdmin(user);
+  const extra = Object.fromEntries(ADMIN_ONLY_FEATURES.map(({ key }) => [key, admin]));
+  return { ...(permissions || {}), ...extra };
+}
+
 export const SEAT_WATCH_DEFAULT = Object.freeze({
   enabled: false,
   validFrom: null,

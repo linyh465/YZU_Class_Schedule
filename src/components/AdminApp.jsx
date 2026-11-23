@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import { ArrowLeft, Lock, LogOut, Moon, Plus, RefreshCw, Search, Shield, Sun, Trash2 } from 'lucide-react';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import {
+  ADMIN_ONLY_FEATURES,
   ALL_USERS_KEY,
   FEATURES,
   INTERVAL_CHOICES,
+  SUPER_ADMIN_EMAIL,
   isEmailKey,
   isSuperAdmin,
   listGrants,
@@ -15,11 +18,10 @@ import {
   saveGrant,
   SEAT_WATCH_DEFAULT,
 } from '../lib/permissions.js';
-
-const ink = 'text-[#2B2620]';
-const quiet = 'text-[#7A6F62]';
-const btn = 'rounded-md border border-[#C5B7A6] bg-white px-3 py-1.5 text-sm font-semibold hover:bg-[#F2ECE4] disabled:opacity-50';
-const primaryBtn = 'rounded-md border border-[#8B6F3E] bg-[#8B6F3E] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#765C31] disabled:opacity-50';
+import { useTheme } from '../new001/ui.jsx';
+import { CalendarMark } from '../new001/Account.jsx';
+import '../new001/new001.css';
+import './AdminApp.css';
 
 function toLocalInput(date) {
   if (!date) return '';
@@ -47,16 +49,10 @@ function FeatureChoice({ value, onChange, allowInherit, label }) {
     : [['on', '開'], ['off', '關']];
   const current = value === true ? 'on' : value === false ? 'off' : 'inherit';
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-[#D8CCBC]">
+    <div role="radiogroup" aria-label={label} className="seg">
       {options.map(([key, text]) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={current === key}
-          onClick={() => onChange(key === 'on' ? true : key === 'off' ? false : undefined)}
-          className={`px-2 py-1 text-xs ${current === key ? 'bg-[#2B2620] text-white' : 'bg-white text-[#3A352F] hover:bg-[#F2ECE4]'}`}
-        >
+        <button key={key} type="button" role="radio" aria-checked={current === key} aria-pressed={current === key}
+          onClick={() => onChange(key === 'on' ? true : key === 'off' ? false : undefined)}>
           {text}
         </button>
       ))}
@@ -159,75 +155,78 @@ function GrantRow({ entry, allGrant, adminEmail, db, onSaved }) {
     }
   };
 
+  const active = FEATURES.filter(({ key }) => effective[key]).map(({ label }) => label);
+  if (effective.seatWatch.activeNow) active.push('定時查詢（目前有效）');
+  const initial = [...(entry.user?.displayName || entry.key)][0]?.toUpperCase() || '?';
+
   return (
-    <li className="rounded-lg border border-[#E4DACC] bg-white p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <p className={`font-semibold ${ink}`}>{isAll ? '所有使用者（預設）' : entry.key}</p>
-          <p className={`text-xs ${quiet}`}>
+    <li className={`admin-card ${isAll ? 'all' : ''} ${dirty ? 'dirty' : ''}`}>
+      <div className="admin-card-head">
+        <span className="avatar" aria-hidden="true">{isAll ? <Shield size={18} /> : initial}</span>
+        <div className="admin-who">
+          <div className="admin-name">{isAll ? '所有使用者（預設）' : entry.key}</div>
+          <div className="note">
             {isAll ? '每個人都套用這份設定，除非下面另有個別設定。' : entry.user
-              ? `${entry.user.displayName || '未提供名稱'} · 最近登入 ${formatDate(entry.user.lastSeenAt)}`
+              ? `${entry.user.displayName || '未提供名稱'}・最近登入 ${formatDate(entry.user.lastSeenAt)}`
               : '尚未登入過；登入後自動套用'}
-            {entry.grant?.updatedAt && ` · 設定更新 ${formatDate(entry.grant.updatedAt)}`}
-          </p>
+            {entry.grant?.updatedAt && `・設定更新 ${formatDate(entry.grant.updatedAt)}`}
+          </div>
         </div>
-        <p className={`text-xs ${quiet}`}>
-          生效：{FEATURES.filter(({ key }) => effective[key]).map(({ label }) => label).join('、') || '無'}
-          {effective.seatWatch.activeNow && '、定時查詢（目前有效）'}
-        </p>
+        <div className="admin-effective">
+          <span className="kicker">生效</span>
+          <span>{active.join('、') || '無'}</span>
+        </div>
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="admin-features">
         {FEATURES.map(({ key, label }) => (
-          <label key={key} className="flex items-center justify-between gap-2 text-sm">
-            <span className={ink}>{label}</span>
+          <div key={key} className="admin-feature">
+            <span>{label}</span>
             <FeatureChoice label={label} value={form[key]} allowInherit={!isAll} onChange={(value) => update({ [key]: value })} />
-          </label>
+          </div>
         ))}
       </div>
 
-      <fieldset className="mt-4 rounded-md border border-[#EFE7DB] bg-[#FBF8F3] p-3">
-        <legend className={`px-1 text-sm font-semibold ${ink}`}>定時查詢餘額</legend>
+      <fieldset className="admin-watch">
+        <legend>定時查詢餘額</legend>
         {!isAll && (
-          <label className="mb-2 flex items-center gap-2 text-sm">
+          <label className="admin-check">
             <input type="checkbox" checked={form.customWatch} onChange={(event) => update({ customWatch: event.target.checked })} />
             <span>個別設定（不勾選則沿用所有使用者的設定）</span>
           </label>
         )}
         {form.customWatch && (
-          <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <label className="flex items-center gap-2">
+          <div className="admin-watch-grid">
+            <label className="admin-check">
               <input type="checkbox" checked={form.seatWatch.enabled} onChange={(event) => updateWatch({ enabled: event.target.checked })} />
               <span>允許定時查詢</span>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="admin-inline">
               <span>最短間隔</span>
-              <select className="rounded border border-[#D8CCBC] px-2 py-1" value={form.seatWatch.minIntervalMin}
+              <select className="field sm" value={form.seatWatch.minIntervalMin}
                 onChange={(event) => updateWatch({ minIntervalMin: Number(event.target.value) })}>
                 {INTERVAL_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes} 分鐘</option>)}
               </select>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="admin-inline">
               <span>最多追蹤</span>
-              <input type="number" min="1" max="10" className="w-16 rounded border border-[#D8CCBC] px-2 py-1"
+              <input type="number" min="1" max="10" className="field sm" style={{ width: 72 }}
                 value={form.seatWatch.maxWatches} onChange={(event) => updateWatch({ maxWatches: Number(event.target.value) })} />
               <span>門課</span>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="admin-check">
               <input type="checkbox" checked={form.seatWatch.unlimited} onChange={(event) => updateWatch({ unlimited: event.target.checked })} />
               <span>不限時間</span>
             </label>
             {!form.seatWatch.unlimited && (
               <>
-                <label className="flex flex-col gap-1 sm:col-span-1 lg:col-span-2">
-                  <span className={quiet}>開始（台北時間）</span>
-                  <input type="datetime-local" className="rounded border border-[#D8CCBC] px-2 py-1"
-                    value={form.seatWatch.validFrom} onChange={(event) => updateWatch({ validFrom: event.target.value })} />
+                <label className="admin-stack">
+                  <span className="note">開始（台北時間）</span>
+                  <input type="datetime-local" className="field sm" value={form.seatWatch.validFrom} onChange={(event) => updateWatch({ validFrom: event.target.value })} />
                 </label>
-                <label className="flex flex-col gap-1 sm:col-span-1 lg:col-span-2">
-                  <span className={quiet}>結束（台北時間）</span>
-                  <input type="datetime-local" className="rounded border border-[#D8CCBC] px-2 py-1"
-                    value={form.seatWatch.validUntil} onChange={(event) => updateWatch({ validUntil: event.target.value })} />
+                <label className="admin-stack">
+                  <span className="note">結束（台北時間）</span>
+                  <input type="datetime-local" className="field sm" value={form.seatWatch.validUntil} onChange={(event) => updateWatch({ validUntil: event.target.value })} />
                 </label>
               </>
             )}
@@ -235,18 +234,43 @@ function GrantRow({ entry, allGrant, adminEmail, db, onSaved }) {
         )}
       </fieldset>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input className="min-w-[12rem] flex-1 rounded border border-[#D8CCBC] px-2 py-1 text-sm" maxLength={200}
-          placeholder="備註（例如：同班同學）" value={form.note} onChange={(event) => update({ note: event.target.value })} />
-        <button className={primaryBtn} disabled={busy || !dirty} onClick={save}>{busy ? '處理中…' : '儲存'}</button>
-        {!isAll && entry.grant && <button className={btn} disabled={busy} onClick={remove}>移除個別設定</button>}
-        {message && <span role="status" className={`text-sm ${quiet}`}>{message}</span>}
+      <div className="admin-row-actions">
+        <input className="field sm" maxLength={200} aria-label="備註" placeholder="備註（例如：同班同學）" value={form.note} onChange={(event) => update({ note: event.target.value })} />
+        <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>{busy ? '處理中…' : '儲存'}</button>
+        {!isAll && entry.grant && <button type="button" className="btn ghost danger" disabled={busy} onClick={remove}><Trash2 size={14} />移除個別設定</button>}
+        {message && <span role="status" className="note">{message}</span>}
       </div>
     </li>
   );
 }
 
-function AdminConsole({ auth, db, user }) {
+/** 僅限最高管理員的功能：鎖定，不能在這裡開放給其他帳號。 */
+function AdminOnlyPanel() {
+  return (
+    <section className="admin-card locked" aria-label="僅限管理員的功能">
+      <div className="admin-card-head">
+        <span className="avatar" aria-hidden="true"><Lock size={17} /></span>
+        <div className="admin-who">
+          <div className="admin-name">僅限管理員的功能</div>
+          <div className="note">這些功能固定只有 {SUPER_ADMIN_EMAIL} 能使用，其他帳號一律關閉，也無法在下方個別開放。</div>
+        </div>
+      </div>
+      <div className="admin-features">
+        {ADMIN_ONLY_FEATURES.map(({ key, label, description }) => (
+          <div key={key} className="admin-feature locked">
+            <div>
+              <div>{label}</div>
+              <div className="note" style={{ lineHeight: 1.5 }}>{description}</div>
+            </div>
+            <span className="lock-badge"><Lock size={12} aria-hidden="true" />僅管理員</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function AdminConsole({ auth, db, user, theme }) {
   const [grants, setGrants] = useState(null);
   const [users, setUsers] = useState([]);
   const [error, setError] = useState('');
@@ -293,45 +317,80 @@ function AdminConsole({ auth, db, user }) {
   };
 
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DACC] pb-4">
-        <div>
-          <h1 className={`text-xl font-bold ${ink}`}>YZU Classes 權限管理</h1>
-          <p className={`text-sm ${quiet}`}>個別設定逐欄覆蓋「所有使用者」；關掉同步會立即拒絕該帳號的雲端讀寫。</p>
-        </div>
-        <div className="flex items-center gap-2 text-sm">
-          <span className={quiet}>{user.email}</span>
-          <a className={btn} href="./">回課表</a>
-          <button className={btn} onClick={() => signOut(auth)}>登出</button>
-        </div>
-      </header>
+    <div className="admin-wrap">
+      <AdminTopBar user={user} theme={theme} onSignOut={() => signOut(auth)} />
+      <div>
+        <div className="kicker gold">權限管理・{users.length} 位登入過的使用者</div>
+        <h1 className="title" style={{ cursor: 'default' }}>權限管理</h1>
+        <p className="note" style={{ margin: '6px 0 0' }}>個別設定逐欄覆蓋「所有使用者」；關掉同步會立即拒絕該帳號的雲端讀寫。</p>
+      </div>
+      <div className="rule" />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <input className="min-w-[14rem] flex-1 rounded border border-[#D8CCBC] px-3 py-1.5 text-sm" type="email"
-          placeholder="新增指定使用者 email（對方未登入過也可以）" value={newEmail}
-          onChange={(event) => setNewEmail(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addEmail()} />
-        <button className={primaryBtn} onClick={addEmail}>新增</button>
-        <input className="w-48 rounded border border-[#D8CCBC] px-3 py-1.5 text-sm" placeholder="篩選 email 或名稱"
-          value={filter} onChange={(event) => setFilter(event.target.value)} />
-        <button className={btn} onClick={reload}>重新整理</button>
+      <AdminOnlyPanel />
+
+      <div className="admin-toolbar">
+        <form className="admin-add" onSubmit={(event) => { event.preventDefault(); addEmail(); }}>
+          <input className="field" type="email" aria-label="新增指定使用者 email" placeholder="新增指定使用者 email（對方未登入過也可以）"
+            value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
+          <button type="submit" className="btn primary"><Plus size={15} />新增</button>
+        </form>
+        <div className="search admin-filter">
+          <Search size={15} aria-hidden="true" />
+          <input className="field" aria-label="篩選 email 或名稱" placeholder="篩選 email 或名稱" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        </div>
+        <button type="button" className="btn" onClick={reload}><RefreshCw size={14} />重新整理</button>
       </div>
 
-      {error && <p role="alert" className="mb-3 rounded border border-[#E8C4B8] bg-[#FBEFEA] px-3 py-2 text-sm text-[#8A3B22]">{error}</p>}
-      {!grants ? <p className={`text-sm ${quiet}`} role="status">讀取中…</p> : (
-        <ul className="space-y-3">
+      {error && <div role="alert" className="alert">{error}</div>}
+      {!grants ? <p className="muted" role="status">讀取中…</p> : (
+        <ul className="admin-list">
           {entries.map((entry) => (
             <GrantRow key={entry.key} entry={{ ...entry, grant: entry.grant?.__draft ? null : entry.grant }}
               allGrant={allGrant} adminEmail={user.email} db={db} onSaved={reload} />
           ))}
         </ul>
       )}
-      <p className={`mt-6 text-xs ${quiet}`}>管理員頁面看不到任何人的課表內容、學校密碼或登入 cookie。</p>
+      <p className="note" style={{ textAlign: 'center' }}>管理員頁面看不到任何人的課表內容、學校密碼或登入 cookie。</p>
+    </div>
+  );
+}
+
+function AdminTopBar({ user, theme, onSignOut }) {
+  return (
+    <header className="admin-top">
+      <a className="admin-brand" href="/new001" aria-label="回到課表">
+        <span className="brand-mark" aria-hidden="true"><CalendarMark /></span>
+        <span>
+          <span className="brand-name">元智排課</span>
+          <span className="kicker" style={{ display: 'block' }}>ADMIN CONSOLE</span>
+        </span>
+      </a>
+      <span style={{ flex: 1 }} />
+      {user && <span className="note admin-email">{user.email}</span>}
+      <button type="button" className="pill icon-pill" onClick={theme.toggle} aria-label="切換晝夜主題" title="切換晝夜主題">
+        {theme.theme === 'night' ? <Moon size={14} style={{ color: 'var(--accent)' }} /> : <Sun size={14} style={{ color: 'var(--accent)' }} />}
+      </button>
+      <a className="pill" href="/new001"><ArrowLeft size={13} />回課表</a>
+      {user && onSignOut && <button type="button" className="pill" onClick={onSignOut}><LogOut size={13} />登出</button>}
+    </header>
+  );
+}
+
+function CenterCard({ theme, user, onSignOut, children }) {
+  return (
+    <div className="admin-wrap">
+      <AdminTopBar user={user} theme={theme} onSignOut={onSignOut} />
+      <div className="admin-center">
+        <div className="admin-card admin-gate">{children}</div>
+      </div>
     </div>
   );
 }
 
 export default function AdminApp() {
-  const services = getScheduleFirebase();
+  // 與 /new001 相同：登入後記住這台裝置，不會每次關掉瀏覽器就登出。
+  const services = getScheduleFirebase({ remember: true });
+  const theme = useTheme();
   const [user, setUser] = useState(undefined);
   const [failed, setFailed] = useState(false);
 
@@ -340,39 +399,46 @@ export default function AdminApp() {
     return onAuthStateChanged(services.auth, setUser, () => setUser(null));
   }, [services]);
 
-  if (!services) return <p className="p-6 text-sm">此版本未設定 Firebase，無法使用管理員頁面。</p>;
-  if (user === undefined) return <p className="p-6 text-sm" role="status">檢查登入狀態…</p>;
-
-  if (!user) {
+  let body;
+  if (!services) {
+    body = <CenterCard theme={theme}><p>此版本未設定 Firebase，無法使用管理員頁面。</p></CenterCard>;
+  } else if (user === undefined) {
+    body = <CenterCard theme={theme}><p className="muted" role="status">檢查登入狀態…</p></CenterCard>;
+  } else if (!user) {
     const enter = async () => {
       setFailed(false);
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       try { await signInWithPopup(services.auth, provider); } catch (error) {
-        if (error?.code !== 'auth/popup-closed-by-user') setFailed(true);
+        if (error?.code === 'auth/popup-blocked') {
+          try { await signInWithRedirect(services.auth, provider); } catch { setFailed(true); }
+        } else if (error?.code !== 'auth/popup-closed-by-user') setFailed(true);
       }
     };
-    return (
-      <div className="mx-auto mt-24 max-w-sm space-y-3 p-6 text-center">
-        <h1 className={`text-lg font-bold ${ink}`}>權限管理</h1>
-        <p className={`text-sm ${quiet}`}>請以最高管理員的 Google 帳號登入。</p>
-        <button className={primaryBtn} onClick={enter}>使用 Google 登入</button>
-        {failed && <p role="alert" className="text-sm text-[#8A3B22]">登入失敗，請重試。</p>}
-      </div>
+    body = (
+      <CenterCard theme={theme}>
+        <div className="kicker gold">ADMIN</div>
+        <h1 className="title" style={{ cursor: 'default', fontSize: 28 }}>權限管理</h1>
+        <div className="rule" style={{ width: 56, margin: '14px auto' }} />
+        <p className="note">請以最高管理員的 Google 帳號登入。登入後這台裝置會記住你，直到按「登出」。</p>
+        <button type="button" className="btn primary" style={{ height: 46, width: '100%' }} onClick={enter}>使用 Google 登入</button>
+        {failed && <div role="alert" className="alert" style={{ marginTop: 12 }}>登入失敗，請重試。</div>}
+      </CenterCard>
     );
-  }
-
-  if (!isSuperAdmin(user)) {
-    return (
-      <div className="mx-auto mt-24 max-w-sm space-y-3 p-6 text-center">
-        <p className={ink}>此頁面僅限最高管理員使用。</p>
-        <div className="flex justify-center gap-2">
-          <a className={btn} href="./">回課表</a>
-          <button className={btn} onClick={() => signOut(services.auth)}>換帳號</button>
+  } else if (!isSuperAdmin(user)) {
+    body = (
+      <CenterCard theme={theme} user={user} onSignOut={() => signOut(services.auth)}>
+        <Lock size={22} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+        <p>此頁面僅限最高管理員使用。</p>
+        <div className="actions" style={{ justifyContent: 'center' }}>
+          <a className="btn" href="/new001">回課表</a>
+          <button type="button" className="btn" onClick={() => signOut(services.auth)}>換帳號</button>
         </div>
-      </div>
+      </CenterCard>
     );
+  } else {
+    body = <AdminConsole {...services} user={user} theme={theme} />;
   }
 
-  return <AdminConsole {...services} user={user} />;
+  return <div className="n1 admin" data-theme={theme.theme}>{body}</div>;
 }

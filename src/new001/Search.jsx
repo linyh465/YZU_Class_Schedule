@@ -1,26 +1,142 @@
-import React, { useDeferredValue, useMemo, useState } from 'react';
-import { Minus, Plus, Search as SearchIcon } from 'lucide-react';
-import { categoryLabel, conflictsWith, courseKey, courseName, credits, dayLabel, deptLabel, filterCourses, formatTimes, teacherName } from './model.js';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, Minus, Plus, Search as SearchIcon, X } from 'lucide-react';
+import {
+  ALL_SLOTS, PERIOD_TIMES, categoryLabel, conflictsWith, courseKey, courseName, credits, dayLabel, deptLabel,
+  filterCourses, formatTimes, slotSummary, teacherName,
+} from './model.js';
 import { seatState, seatText } from './seats.js';
+import { Dialog, DialogHead } from './ui.jsx';
 import { useI18n } from './i18n.js';
 
 const PAGE = 40;
-const DAYS = ['1', '2', '3', '4', '5', '6'];
 const CATEGORIES = ['req', 'ele', 'ge'];
+const DAYS = [1, 2, 3, 4, 5, 6];
+const PERIODS = Array.from({ length: 13 }, (_, index) => index + 1);
+
+/**
+ * 時間篩選彈窗：週一第 1 節（101）到週六第 13 節（613）。
+ * 點格子切換單一節次，按住拖曳可連續選取；點星期標題選整天，點節次標題選整列。
+ */
+function TimeFilterDialog({ slots, mode, onApply, onClose }) {
+  const { t, lang } = useI18n();
+  const [draft, setDraft] = useState(() => new Set(slots));
+  const [draftMode, setDraftMode] = useState(mode);
+  const paint = useRef(null);
+
+  const setMany = (codes, on) => setDraft((previous) => {
+    const next = new Set(previous);
+    codes.forEach((code) => (on ? next.add(code) : next.delete(code)));
+    return next;
+  });
+  const toggleGroup = (codes) => setMany(codes, !codes.every((code) => draft.has(code)));
+
+  // 拖曳選取：按下時決定是「選取」還是「取消」，之後經過的格子都套用同一個動作（滑鼠與觸控都可用）。
+  const cellAt = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-slot]');
+  const onPointerDown = (event) => {
+    const cell = cellAt(event);
+    if (!cell) return;
+    event.preventDefault();
+    const code = Number(cell.dataset.slot);
+    paint.current = { on: !draft.has(code), last: code };
+    setMany([code], paint.current.on);
+  };
+  const onPointerMove = (event) => {
+    if (!paint.current) return;
+    const cell = cellAt(event);
+    if (!cell) return;
+    const code = Number(cell.dataset.slot);
+    if (code === paint.current.last) return;
+    paint.current.last = code;
+    setMany([code], paint.current.on);
+  };
+  useEffect(() => {
+    const stop = () => { paint.current = null; };
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => { window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
+  }, []);
+
+  const summary = slotSummary([...draft], lang);
+  return (
+    <Dialog label={t('timeFilterTitle')} onClose={onClose} wide>
+      <DialogHead kicker={t('timeFilterKicker')} title={t('timeFilterTitle')} sub={t('timeFilterSub')} onClose={onClose} />
+      <div className="slot-tools">
+        <div className="seg" role="group" aria-label={t('timeFilterMode')}>
+          <button type="button" aria-pressed={draftMode === 'within'} onClick={() => setDraftMode('within')}>{t('timeModeWithin')}</button>
+          <button type="button" aria-pressed={draftMode === 'any'} onClick={() => setDraftMode('any')}>{t('timeModeAny')}</button>
+        </div>
+        <span className="spacer" />
+        <button type="button" className="btn ghost sm" onClick={() => setDraft(new Set(ALL_SLOTS))}>{t('selectAll')}</button>
+        <button type="button" className="btn ghost sm" onClick={() => setDraft(new Set())}>{t('clearAll')}</button>
+      </div>
+      <p className="note" style={{ margin: '6px 0 10px' }}>{draftMode === 'within' ? t('timeModeWithinNote') : t('timeModeAnyNote')}</p>
+      <div className="slot-scroll">
+        <div className="slot-grid" role="grid" aria-label={t('timeFilterTitle')} aria-multiselectable="true"
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove}>
+          <span className="slot-corner" />
+          {DAYS.map((day) => {
+            const codes = PERIODS.map((p) => day * 100 + p);
+            const all = codes.every((code) => draft.has(code));
+            return (
+              <button key={day} type="button" className={`slot-head ${all ? 'on' : ''}`} aria-pressed={all}
+                onPointerDown={(event) => event.stopPropagation()} onClick={() => toggleGroup(codes)}
+                aria-label={t('selectWholeDay', dayLabel(day, lang, 'long'))}>
+                {dayLabel(day, lang, 'week')}
+              </button>
+            );
+          })}
+          {PERIODS.map((period) => {
+            const codes = DAYS.map((day) => day * 100 + period);
+            const all = codes.every((code) => draft.has(code));
+            return (
+              <React.Fragment key={period}>
+                <button type="button" className={`slot-row ${all ? 'on' : ''}`} aria-pressed={all}
+                  onPointerDown={(event) => event.stopPropagation()} onClick={() => toggleGroup(codes)}
+                  aria-label={t('selectWholePeriod', period)}>
+                  <b>{String(period).padStart(2, '0')}</b><small>{PERIOD_TIMES[period][0]}</small>
+                </button>
+                {DAYS.map((day) => {
+                  const code = day * 100 + period;
+                  const on = draft.has(code);
+                  return (
+                    <button key={code} type="button" role="gridcell" data-slot={code} className={`slot ${on ? 'on' : ''}`} aria-selected={on}
+                      aria-label={t('slotAria', dayLabel(day, lang, 'long'), period, code)}
+                      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setMany([code], !on); } }}>
+                      {code}
+                    </button>
+                  );
+                })}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+      <div className="actions">
+        <span className="note" style={{ marginRight: 'auto', alignSelf: 'center' }}>{summary ? t('slotChosen', summary) : t('slotNone')}</span>
+        <button type="button" className="btn" onClick={onClose}>{t('cancel')}</button>
+        <button type="button" className="btn primary" onClick={() => { onApply([...draft].sort((a, b) => a - b), draftMode); onClose(); }}>{t('apply')}</button>
+      </div>
+    </Dialog>
+  );
+}
 
 export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, onToggle, autoFocus = false }) {
   const { t, lang } = useI18n();
   const [limit, setLimit] = useState(PAGE);
+  const [timeOpen, setTimeOpen] = useState(false);
   const query = useDeferredValue(filters.query);
+  const slots = useMemo(() => filters.slots || [], [filters.slots]);
   const results = useMemo(() => filterCourses(ws.catalog.courses, {
     query,
     dept: filters.dept,
     category: filters.category,
-    day: filters.day,
+    slots,
+    slotMode: filters.slotMode,
     noConflictWith: filters.noConflict ? ws.courses : null,
-  }), [ws.catalog.courses, ws.courses, query, filters.dept, filters.category, filters.day, filters.noConflict]);
-  const active = Boolean(query.trim()) || filters.dept !== 'ALL' || filters.category !== 'ALL' || filters.day !== 'ALL' || filters.noConflict;
+  }), [ws.catalog.courses, ws.courses, query, filters.dept, filters.category, slots, filters.slotMode, filters.noConflict]);
+  const active = Boolean(query.trim()) || filters.dept !== 'ALL' || filters.category !== 'ALL' || slots.length > 0 || filters.noConflict;
   const update = (patch) => { setFilters((previous) => ({ ...previous, ...patch })); setLimit(PAGE); };
+  const summary = slotSummary(slots, lang);
 
   return (
     <>
@@ -41,11 +157,14 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
           <option value="ALL">{t('categoryAll')}</option>
           {CATEGORIES.map((value) => <option key={value} value={value}>{categoryLabel(value, lang)}</option>)}
         </select>
-        <label className="sr" htmlFor="n1-day">{t('dayFilter')}</label>
-        <select id="n1-day" value={filters.day} onChange={(event) => update({ day: event.target.value })}>
-          <option value="ALL">{t('dayAll')}</option>
-          {DAYS.map((value) => <option key={value} value={value}>{dayLabel(value, lang, 'long')}</option>)}
-        </select>
+        <span className={`chip time-chip ${slots.length ? 'active' : ''}`}>
+          <button type="button" className="chip-main" aria-haspopup="dialog" onClick={() => setTimeOpen(true)} title={t('timeFilterTitle')}>
+            <Clock size={13} aria-hidden="true" />{summary ? `${t('timeFilter')}・${summary}` : t('timeFilter')}
+          </button>
+          {slots.length > 0 && (
+            <button type="button" className="chip-x" aria-label={t('timeFilterClear')} onClick={() => update({ slots: [] })}><X size={12} /></button>
+          )}
+        </span>
         <button type="button" className="chip" aria-pressed={filters.noConflict} onClick={() => update({ noConflict: !filters.noConflict })}>{t('noConflict')}</button>
       </div>
 
@@ -87,6 +206,10 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
             </div>
           ) : <p className="note">{t('searchHint')}</p>}
         </>
+      )}
+      {timeOpen && (
+        <TimeFilterDialog slots={slots} mode={filters.slotMode || 'within'} onClose={() => setTimeOpen(false)}
+          onApply={(next, mode) => update({ slots: next, slotMode: mode })} />
       )}
     </>
   );

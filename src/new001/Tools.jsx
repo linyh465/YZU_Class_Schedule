@@ -3,50 +3,49 @@ import { CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIc
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { buildIcs, shareUrl } from './model.js';
+import { canvasBlob, captureSchedule, saveFile } from './exportCapture.jsx';
 import { formatRegistrationDate, getRegistrationInfo, registrationEventStatus } from '../lib/registrationInfo.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 import { formatGregorianDate, registrationEnglish } from './registrationEn.js';
 
-async function captureGrid(theme, t) {
-  const node = document.getElementById('n1-grid');
-  if (!node) throw new Error(t('gridMissing'));
-  const { default: html2canvas } = await import('html2canvas');
-  return html2canvas(node, { backgroundColor: theme === 'night' ? '#121822' : '#FFFDF8', scale: 2, useCORS: false, logging: false });
-}
-
 export function useExports(ws, theme) {
   const toast = useToast();
   const { t, lang } = useI18n();
-  const name = `YZU_${termKey(ws.term)}_${ws.activeSheet.name}`;
+  const name = `YZU_${termKey(ws.term)}_${ws.activeSheet.name}`.replace(/[\\/:*?"<>|]+/g, '_');
   const guard = () => {
     if (!ws.courses.length) { toast(t('sheetEmpty'), 'error'); return false; }
     if (ws.conflicts.length) toast(t('stillClash'));
     return true;
   };
+  const busy = useRef(false);
+  const run = async (task, failKey) => {
+    if (busy.current || !guard()) return;
+    busy.current = true;
+    toast(t('exportWorking'));
+    try { await task(); } catch { toast(t(failKey), 'error'); } finally { busy.current = false; }
+  };
+  const report = (result, savedKey) => { if (result !== 'cancelled') toast(t(savedKey)); };
   return {
-    image: async () => {
-      if (!guard()) return;
-      try {
-        const canvas = await captureGrid(theme, t);
-        canvas.toBlob((blob) => { download(`${name}.png`, blob); toast(t('imageSaved')); }, 'image/png');
-      } catch { toast(t('imageFailed'), 'error'); }
-    },
-    pdf: async () => {
-      if (!guard()) return;
-      try {
-        const [canvas, { jsPDF }] = await Promise.all([captureGrid(theme, t), import('jspdf')]);
-        const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-        const width = pdf.internal.pageSize.getWidth() - 48;
-        const height = Math.min(pdf.internal.pageSize.getHeight() - 48, (canvas.height / canvas.width) * width);
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 24, 24, (canvas.width / canvas.height) * height, height);
-        pdf.setProperties({ title: name });
-        // 與舊版相同：在 PDF 結尾附上課表資料，之後可用「匯入課表備份」從 PDF 還原。
-        const data = JSON.stringify(ws.exportBackup());
-        download(`${name}.pdf`, new Blob([pdf.output('blob'), '\n###YZU_SCHEDULE_DATA###\n', data, '\n###YZU_SCHEDULE_DATA_END###\n'], { type: 'application/pdf' }));
-        toast(t('pdfSaved'));
-      } catch { toast(t('pdfFailed'), 'error'); }
-    },
+    image: () => run(async () => {
+      const canvas = await captureSchedule(ws, theme, lang);
+      report(await saveFile(`${name}.png`, await canvasBlob(canvas), download), 'imageSaved');
+    }, 'imageFailed'),
+    pdf: () => run(async () => {
+      const [canvas, { jsPDF }] = await Promise.all([captureSchedule(ws, theme, lang), import('jspdf')]);
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth() - 48;
+      const pageH = pdf.internal.pageSize.getHeight() - 48;
+      const ratio = Math.min(pageW / canvas.width, pageH / canvas.height);
+      const w = canvas.width * ratio;
+      const h = canvas.height * ratio;
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 24 + (pageW - w) / 2, 24, w, h);
+      pdf.setProperties({ title: name });
+      // 與舊版相同：在 PDF 結尾附上課表資料，之後可用「匯入課表備份」從 PDF 還原。
+      const data = JSON.stringify(ws.exportBackup());
+      const blob = new Blob([pdf.output('blob'), '\n###YZU_SCHEDULE_DATA###\n', data, '\n###YZU_SCHEDULE_DATA_END###\n'], { type: 'application/pdf' });
+      report(await saveFile(`${name}.pdf`, blob, download), 'pdfSaved');
+    }, 'pdfFailed'),
     ics: () => {
       if (!guard()) return;
       download(`${name}.ics`, buildIcs(ws.courses, ws.term, new Date(), lang), 'text/calendar;charset=utf-8');

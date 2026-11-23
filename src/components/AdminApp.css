@@ -1,0 +1,69 @@
+/* /admin：沿用 /new001 的墨金設計（new001.css 的色票與元件），這裡只放管理頁專用的版面。 */
+.n1.admin { min-height: 100vh; min-height: 100dvh; }
+.n1 .admin-wrap { max-width: 1040px; margin: 0 auto; padding: 18px 24px 40px; display: flex; flex-direction: column; gap: 18px; }
+
+/* 頂列：品牌、帳號、主題、回課表、登出 */
+.n1 .admin-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.n1 .admin-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.n1 .admin-brand .brand-name { display: block; }
+.n1 .admin-top .pill { text-decoration: none; color: var(--ink); }
+.n1 .admin-top .pill svg { color: var(--accent); }
+.n1 .admin-email { font-family: var(--mono); font-size: 12px; }
+
+/* 登入／無權限的置中卡片 */
+.n1 .admin-center { display: flex; justify-content: center; padding-top: 8vh; }
+.n1 .admin-gate { width: min(420px, 100%); text-align: center; align-items: center; padding: 30px 28px; }
+.n1 .admin-gate .note { margin: 0 0 18px; }
+
+/* 工具列 */
+.n1 .admin-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.n1 .admin-add { display: flex; gap: 8px; flex: 2 1 360px; min-width: 0; }
+.n1 .admin-add .field { flex: 1; min-width: 0; }
+.n1 .admin-add .btn, .n1 .admin-toolbar > .btn { height: 42px; }
+.n1 .admin-toolbar .btn svg { color: var(--accent); }
+.n1 .admin-toolbar .btn.primary svg { color: inherit; }
+.n1 .admin-filter { flex: 1 1 200px; min-width: 0; }
+
+/* 每個帳號一張卡片 */
+.n1 .admin-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.n1 .admin-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 14px; box-shadow: var(--glow);
+  transition: border-color .2s ease, transform .35s cubic-bezier(.34,1.6,.5,1);
+}
+.n1 .admin-card.all { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.n1 .admin-card.dirty { border-color: var(--accent); }
+.n1 .admin-card.locked { background: color-mix(in srgb, var(--raised) 70%, var(--surface)); border-style: dashed; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.n1 .admin-card-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.n1 .admin-card-head .avatar { cursor: default; flex: 0 0 auto; color: var(--accent); }
+.n1 .admin-who { flex: 1 1 260px; min-width: 0; }
+.n1 .admin-name { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.n1 .admin-who .note { line-height: 1.5; }
+.n1 .admin-effective { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; text-align: right; max-width: 320px; }
+.n1 .admin-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.n1 .admin-feature { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--raised); font-size: 14px; }
+.n1 .admin-feature .seg button { padding: 4px 10px; font-size: 13px; }
+.n1 .admin-feature.locked { grid-column: 1 / -1; }
+.n1 .lock-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 10px; }
+
+.n1 .admin-watch { border: 1px solid var(--line2); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
+.n1 .admin-watch legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.n1 .admin-watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; align-items: center; margin-top: 4px; }
+.n1 .admin-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.n1 .admin-check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.n1 .admin-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.n1 .admin-stack { display: flex; flex-direction: column; gap: 4px; }
+.n1 .field.sm { height: 34px; font-size: 14px; padding: 0 10px; }
+.n1 select.field.sm { padding-right: 30px; width: auto; }
+
+.n1 .admin-row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.n1 .admin-row-actions .field { flex: 1 1 220px; min-width: 0; width: auto; }
+.n1 .admin-row-actions .btn { height: 34px; }
+.n1 .admin-row-actions .btn.danger svg { color: var(--warn); }
+
+@media (max-width: 767px) {
+  .n1 .admin-wrap { padding: 14px 14px 32px; }
+  .n1 .admin-email { display: none; }
+  .n1 .admin-effective { align-items: flex-start; text-align: left; max-width: none; flex-basis: 100%; }
+  .n1 .admin-card { padding: 16px; }
+}

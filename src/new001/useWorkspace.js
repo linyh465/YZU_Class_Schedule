@@ -212,6 +212,20 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     return built.length;
   }, [catalogByKey, setActiveSheet, term, updateSheets]);
 
+  /** 收到別人分享的工作表：加到指定學期（可與目前學期不同），並切換過去。 */
+  const addSharedSheet = useCallback((targetTermKey, { name, courses: shared }) => {
+    const [academicYear, semester] = String(targetTermKey).split('-');
+    const target = { academicYear, semester };
+    if (!isValidTerm(target)) return false;
+    const id = `sheet-invite-${Date.now()}`;
+    setState((previous) => updateWorkspace(previous, target, (ws) => ({
+      sheets: [...ws.sheets, { id, name: `${tRef.current('sharedPrefix')}${name}`.slice(0, 40), courses: structuredClone(shared) }],
+      activeSheetId: id,
+    })));
+    if (termKey(target) !== termKey(term) && terms.some((item) => termKey(item) === termKey(target))) setTerm(target);
+    return true;
+  }, [setState, term, terms]);
+
   const exportBackup = useCallback(() => createScheduleBackup(sheets, term), [sheets, term]);
 
   /** 匯入舊版或新版的備份 JSON；回傳結果文字或丟出錯誤。 */
@@ -252,7 +266,7 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     terms, term, setTerm, catalog, catalogByKey,
     sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet,
     courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
-    allowConflict, setAllowConflict, importShared, exportBackup, importBackup, loadDetails,
+    allowConflict, setAllowConflict, importShared, addSharedSheet, exportBackup, importBackup, loadDetails,
     courseName,
   };
 }
