@@ -1,0 +1,258 @@
+// src/components/AdminPolling.jsx
+// 權限頁的「輪詢狀態」與「系統紀錄」：透過 /api/seats/admin/*（只有最高管理員可用）讀取與控制。
+import React, { useCallback, useEffect, useState } from 'react';
+import { Bot, Pause, Play, RefreshCw, School, Timer, Users } from 'lucide-react';
+import { seatApi } from '../new001/seats.js';
+
+const INTERVALS = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
+const EXTENDS = [[60, '+1 小時'], [1440, '+1 天'], [10080, '+7 天']];
+const SYSTEM_LABEL = { portalfun: '全校課程查詢系統', isdna1: '選課系統', yzu: '本站' };
+const KIND_LABEL = {
+  'portal-login': '登入查詢系統',
+  'portal-logout': '登出查詢系統',
+  refresh: '手動查詢人數',
+  'catalog-sync': '全校人數同步',
+  'watch-query': '追蹤課程查詢',
+  'bot-run': '選課機器人執行',
+  'bot-credentials': '選課機器人帳密',
+  'admin-change': '管理員調整輪詢',
+};
+const TARGET_LABEL = { sync: '全校人數同步', bot: '選課機器人', watch: '使用者追蹤' };
+const ACTION_LABEL = { pause: '暫停', resume: '繼續', interval: '改間隔', extend: '延長', until: '設定結束時間', saved: '更新', deleted: '刪除' };
+
+export function formatTime(value, withDate = true) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return date.toLocaleString('zh-TW', withDate
+    ? { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+    : { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function toLocalInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const expired = (value) => Boolean(value) && new Date(value) <= new Date();
+
+/** 一個輪詢項目：狀態、間隔、結束時間與控制按鈕。 */
+function PollerCard({ icon: Icon, title, subtitle, state, rows, paused, intervalMin, until, busy, onAction, children, canControl = true }) {
+  const [draft, setDraft] = useState(toLocalInput(until));
+  useEffect(() => { setDraft(toLocalInput(until)); }, [until]);
+  return (
+    <section className="admin-card poller">
+      <div className="admin-card-head">
+        <span className="avatar" aria-hidden="true"><Icon size={17} /></span>
+        <div className="admin-who">
+          <div className="admin-name">{title}</div>
+          {subtitle && <div className="note">{subtitle}</div>}
+        </div>
+        <span className={`poll-state ${state.tone}`}>{state.label}</span>
+      </div>
+      <dl className="poll-facts">
+        {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      {children}
+      {canControl && (
+        <div className="poll-controls">
+          <button type="button" className="btn" disabled={busy} onClick={() => onAction({ action: paused ? 'resume' : 'pause' })}>
+            {paused ? <><Play size={14} />繼續</> : <><Pause size={14} />暫停</>}
+          </button>
+          <label className="admin-inline">
+            <span>每</span>
+            <select className="field sm" value={intervalMin} disabled={busy} onChange={(e) => onAction({ action: 'interval', intervalMin: Number(e.target.value) })}>
+              {INTERVALS.map((n) => <option key={n} value={n}>{n} 分鐘</option>)}
+            </select>
+          </label>
+          <span className="poll-until">
+            <span className="note">結束：{until ? formatTime(until) : '不限'}{expired(until) ? '（已到期）' : ''}</span>
+            {until && EXTENDS.map(([minutes, label]) => (
+              <button key={minutes} type="button" className="btn ghost sm" disabled={busy} onClick={() => onAction({ action: 'extend', extendMin: minutes })}>{label}</button>
+            ))}
+          </span>
+          <span className="poll-until">
+            <input type="datetime-local" className="field sm" aria-label="新的結束時間" value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <button type="button" className="btn ghost sm" disabled={busy || !draft} onClick={() => onAction({ action: 'until', until: new Date(draft).toISOString() })}>設定</button>
+            {until && <button type="button" className="btn ghost sm" disabled={busy} onClick={() => onAction({ action: 'until', until: null })}>不限</button>}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function syncState(sync) {
+  if (sync.paused) return { label: '已暫停', tone: 'idle' };
+  if (expired(sync.until)) return { label: '已到期', tone: 'idle' };
+  if (!sync.sessionOk) return { label: '需要學校登入', tone: 'warn' };
+  return { label: '運作中', tone: 'ok' };
+}
+
+function botState(bot) {
+  if (!bot.credentialsSet) return { label: '未設定帳密', tone: 'idle' };
+  if (bot.pausedUntil && new Date(bot.pausedUntil) > new Date()) return { label: '異常登入暫停中', tone: 'warn' };
+  if (expired(bot.until)) return { label: '已到期', tone: 'idle' };
+  return bot.active ? { label: '運作中', tone: 'ok' } : { label: '已暫停', tone: 'idle' };
+}
+
+function watchState(watch) {
+  if (watch.adminPaused) return { label: '管理員暫停', tone: 'idle' };
+  if (expired(watch.pollUntil)) return { label: '已到期', tone: 'idle' };
+  if (!watch.sessionValid) return { label: '學校登入失效', tone: 'warn' };
+  if (!watch.grantActive) return { label: '不在權限期間', tone: 'warn' };
+  if (!watch.active || !watch.courses.length) return { label: '沒有追蹤', tone: 'idle' };
+  return { label: '運作中', tone: 'ok' };
+}
+
+export function PollingPanel({ user }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async () => {
+    try { setData(await seatApi(user, 'GET', 'admin/overview')); setError(''); } catch (e) { setError(e.message || '讀取失敗。'); }
+  }, [user]);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 20_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const act = (target, uid) => async (payload) => {
+    setBusy(true); setMessage('');
+    try {
+      setData(await seatApi(user, 'POST', 'admin/poller', { target, uid, ...payload }));
+      setMessage('已更新。');
+    } catch (e) { setMessage(e.message || '操作失敗。'); } finally { setBusy(false); }
+  };
+
+  if (error) return <div className="alert" role="alert">{error}（請確認 yzu-seats 服務已部署最新版本）</div>;
+  if (!data) return <p className="muted" role="status">讀取輪詢狀態…</p>;
+  const { tick, sync, bot, watches } = data;
+  return (
+    <div className="admin-polling">
+      <div className="admin-card tick">
+        <div className="admin-card-head">
+          <span className="avatar" aria-hidden="true"><Timer size={17} /></span>
+          <div className="admin-who">
+            <div className="admin-name">排程：每 5 分鐘一輪</div>
+            <div className="note">
+              {tick ? `上一輪 ${formatTime(tick.at)}（${Math.round((tick.durationMs || 0) / 1000)} 秒）・同步 ${tick.catalogDepts || 0} 個系所・追蹤查詢 ${tick.watchDepts || 0} 個・${tick.watchers || 0} 位使用者追蹤中・機器人執行 ${tick.bots || 0} 次・通知 ${tick.notified || 0} 則`
+                : '還沒有排程紀錄。'}
+            </div>
+          </div>
+          <button type="button" className="btn" onClick={load}><RefreshCw size={14} />重新整理</button>
+        </div>
+        {message && <p className="note" role="status" style={{ margin: 0 }}>{message}</p>}
+      </div>
+
+      <PollerCard icon={School} title="全校選課人數同步" subtitle={`${SYSTEM_LABEL.portalfun}・${sync.term || '未設定學期'}・用管理員的學校登入`}
+        state={syncState(sync)} paused={sync.paused} intervalMin={sync.intervalMin} until={sync.until} busy={busy} onAction={act('sync')}
+        rows={[
+          ['上次同步', formatTime(sync.lastRunAt)],
+          ['下次約', sync.paused ? '—' : formatTime(sync.nextAt)],
+          ['已同步系所', `${sync.syncedDepts}/${sync.totalDepts || '?'}`],
+          ['最新／最舊', `${formatTime(sync.newestAt)}／${formatTime(sync.oldestAt)}`],
+          ['錯誤', sync.lastError || '無'],
+        ]} />
+
+      <PollerCard icon={Bot} title="選課機器人" subtitle={`${SYSTEM_LABEL.isdna1}・${bot.accountHint || '未設定帳號'}・${bot.term || ''}`}
+        state={botState(bot)} paused={!bot.active} intervalMin={bot.intervalMin} until={bot.until} busy={busy} onAction={act('bot', bot.uid)}
+        canControl={bot.exists}
+        rows={[
+          ['上次執行', formatTime(bot.lastRunAt)],
+          ['下次約', bot.active ? formatTime(bot.nextAt) : '—'],
+          ['目標', bot.groups.length ? bot.groups.map((g) => `${g.id.replace(/^g/, '組')}：${g.courses.map((k) => k.replace('_', '')).join('/')}${bot.doneGroups.includes(g.id) ? ' ✓' : ''}`).join('　') : '尚未設定'],
+        ]} />
+
+      <div className="kicker" style={{ marginTop: 6 }}><Users size={12} aria-hidden="true" /> 使用者餘額追蹤（{watches.length}）</div>
+      {!watches.length && <p className="note">目前沒有使用者登入學校或追蹤課程。</p>}
+      {watches.map((watch) => (
+        <PollerCard key={watch.uid} icon={Users} title={watch.email || watch.uid}
+          subtitle={`${SYSTEM_LABEL.portalfun}・${watch.term || ''}・學校登入${watch.sessionValid ? `到 ${formatTime(watch.sessionExpiresAt)}` : '已失效'}${watch.telegramLinked ? '・Telegram 已連結' : ''}`}
+          state={watchState(watch)} paused={watch.adminPaused} intervalMin={watch.courses[0]?.intervalMin || 10} until={watch.pollUntil}
+          busy={busy} onAction={act('watch', watch.uid)}
+          rows={[['上次輪詢', formatTime(watch.lastTickAt)], ['權限期間到', watch.grantUntil ? formatTime(watch.grantUntil) : '不限']]}>
+          {watch.courses.length > 0 && (
+            <table className="poll-table">
+              <thead><tr><th>課程</th><th>間隔</th><th>上次查詢</th><th>下次約</th><th>人數</th></tr></thead>
+              <tbody>
+                {watch.courses.map((course) => (
+                  <tr key={course.key}>
+                    <td><b>{course.name}</b><span className="mono">{course.key.replace('_', '')}・{course.deptNo}</span></td>
+                    <td>{course.intervalMin} 分</td>
+                    <td>{formatTime(course.lastCheckedAt)}</td>
+                    <td>{formatTime(course.nextAt)}</td>
+                    <td className="mono">{course.lastSeat ? `${course.lastSeat.e}/${course.lastSeat.l}` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </PollerCard>
+      ))}
+      <p className="note">「間隔」會套用到這位使用者追蹤的所有課；使用者之後自己修改追蹤時，會依他的權限重新設定。權限期間在「權限設定」分頁調整。</p>
+    </div>
+  );
+}
+
+export function AuditPanel({ user }) {
+  const [system, setSystem] = useState('');
+  const [entries, setEntries] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try {
+      const result = await seatApi(user, 'GET', `admin/audit?limit=200${system ? `&system=${system}` : ''}`);
+      setEntries(result.entries);
+      setError('');
+    } catch (e) { setError(e.message || '讀取失敗。'); }
+  }, [user, system]);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 30_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  return (
+    <div className="admin-polling">
+      <div className="admin-toolbar">
+        <div className="seg" role="group" aria-label="篩選系統">
+          {[['', '全部'], ['portalfun', SYSTEM_LABEL.portalfun], ['isdna1', SYSTEM_LABEL.isdna1], ['yzu', '管理操作']].map(([value, label]) => (
+            <button key={value || 'all'} type="button" aria-pressed={system === value} onClick={() => setSystem(value)}>{label}</button>
+          ))}
+        </div>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="btn" onClick={load}><RefreshCw size={14} />重新整理</button>
+      </div>
+      <p className="note" style={{ margin: 0 }}>紀錄保留 14 天，只記錄查詢與登入的時間、系所與結果，不含密碼、cookie 或任何人的課表。</p>
+      {error && <div className="alert" role="alert">{error}（請確認 yzu-seats 服務已部署最新版本）</div>}
+      {!entries && !error && <p className="muted" role="status">讀取紀錄…</p>}
+      {entries && !entries.length && <p className="note">目前沒有紀錄。</p>}
+      {entries && entries.length > 0 && (
+        <ol className="audit-list">
+          {entries.map((entry) => (
+            <li key={entry.id} className={entry.ok ? '' : 'bad'}>
+              <span className="mono audit-time">{formatTime(entry.at)}</span>
+              <span className={`audit-system ${entry.system}`}>{SYSTEM_LABEL[entry.system] || entry.system}</span>
+              <span className="audit-body">
+                <b>{KIND_LABEL[entry.kind] || entry.kind}</b>
+                {entry.target && `・${TARGET_LABEL[entry.target] || entry.target}`}
+                {entry.action && `・${ACTION_LABEL[entry.action] || entry.action}`}
+                {entry.email && <span className="note">　{entry.email}</span>}
+                {entry.term && <span className="note">　{entry.term}</span>}
+                {entry.depts?.length > 0 && <span className="note">　系所 {entry.depts.join('、')}</span>}
+                {entry.courses?.length > 0 && <span className="note">　{entry.courses.join('、')}</span>}
+                {entry.detail && <span className="note">　{entry.detail}</span>}
+                {entry.durationMs != null && <span className="note">　{Math.round(entry.durationMs / 100) / 10} 秒</span>}
+              </span>
+              <span className={`audit-result ${entry.ok ? 'ok' : 'warn'}`}>{entry.ok ? '成功' : entry.code || '失敗'}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}

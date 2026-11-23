@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-23 — Admin polling console and audit log
+
+- The admin page now has three tabs: 權限設定, 輪詢狀態 and 系統紀錄.
+- 輪詢狀態 shows the last scheduler run, the campus-wide enrollment sync, the course bot and every user's seat watches (courses, interval, last and next check, last seats). Each poller can be paused or resumed, given a new interval (5–60 minutes), or given an end time that can be extended by 1 hour, 1 day or 7 days, set, or cleared.
+- 系統紀錄 lists every school sign-in, query and bot run against the course query system (portalfun) and the registration system (isdna1), plus admin changes. Entries keep no passwords, cookies or schedules and expire after 14 days via a Firestore TTL policy (set by `cloud/deploy_seats.sh`).
+
 ## 2026-11-23 — Course bot (admin only) and campus-wide enrollment sync
 
 - Added an admin-only course bot to the yzu-seats service: the registration-system credentials are encrypted with the server key (AES-256-GCM), the captcha is read by a pure-JavaScript port of the yzuCourseBot CNN (`cloud/captchaOcr.js`, verified against onnxruntime), and course groups ("one of these") are attempted at most every 5 minutes, with Telegram alerts on success, bad credentials or an "abnormal login" pause.

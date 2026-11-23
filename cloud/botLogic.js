@@ -58,6 +58,8 @@ export function isBotDue(bot, now) {
   if (!bot?.active || !bot.credentialsSet) return false;
   const nowMs = now.getTime();
   if (toMs(bot.pausedUntil) > nowMs) return false;
+  // 管理員設定的結束時間到了就不再執行（未設定代表不限）。
+  if (toMs(bot.until) && toMs(bot.until) <= nowMs) return false;
   const interval = Math.max(BOT_MIN_INTERVAL_MIN, Number(bot.intervalMin) || BOT_MIN_INTERVAL_MIN) * 60_000;
   return nowMs - toMs(bot.lastRunAt) >= interval - 30_000;
 }

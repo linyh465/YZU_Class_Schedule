@@ -1,0 +1,100 @@
+// cloud/pollerControl.js
+// 管理員控制輪詢：暫停／繼續、改間隔、延長或設定結束時間；以及系統紀錄的格式。純邏輯，不碰網路。
+import { INTERVAL_CHOICES } from '../shared/permissionRules.js';
+
+export const POLLER_TARGETS = ['sync', 'bot', 'watch'];
+export const POLLER_ACTIONS = ['pause', 'resume', 'interval', 'extend', 'until'];
+/** 延長的選項：1 小時、1 天、7 天。 */
+export const EXTEND_CHOICES_MIN = [60, 24 * 60, 7 * 24 * 60];
+export const AUDIT_TTL_DAYS = 14;
+export const AUDIT_SYSTEMS = ['portalfun', 'isdna1', 'yzu'];
+const MAX_UNTIL_DAYS = 180;
+
+const fail = (code, message) => Object.assign(new Error(message), { code });
+const toMs = (value) => {
+  if (!value) return 0;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string') return Date.parse(value) || 0;
+  return Number(value) || 0;
+};
+
+/** 已過結束時間？沒有設定結束時間代表不限。 */
+export function isExpired(until, now) {
+  const ms = toMs(until);
+  return Boolean(ms) && ms <= now.getTime();
+}
+
+/** 下次執行時間（毫秒）；從未執行過時為現在。 */
+export function nextRunAt(lastRun, intervalMin, now) {
+  const last = toMs(lastRun);
+  if (!last) return now.getTime();
+  return Math.max(now.getTime(), last + Math.max(5, Number(intervalMin) || 5) * 60_000);
+}
+
+/** 依上次執行時間與間隔判斷是否該執行（預留 30 秒誤差）。 */
+export function isIntervalDue(lastRun, intervalMin, now) {
+  const last = toMs(lastRun);
+  return !last || now.getTime() - last >= Math.max(5, Number(intervalMin) || 5) * 60_000 - 30_000;
+}
+
+/**
+ * 驗證管理員的操作。回傳 { target, uid, action, intervalMin?, extendMin?, until? }。
+ * until：ISO 字串轉成 Date，null 表示不限。
+ */
+export function normalizePollerAction(body, now = new Date()) {
+  const target = String(body?.target || '');
+  const action = String(body?.action || '');
+  if (!POLLER_TARGETS.includes(target) || !POLLER_ACTIONS.includes(action)) throw fail('admin/bad-request', '不支援的操作。');
+  const uid = String(body?.uid || '');
+  if (target !== 'sync' && !/^[A-Za-z0-9_-]{6,128}$/.test(uid)) throw fail('admin/bad-request', '缺少使用者。');
+  const result = { target, uid: target === 'sync' ? '' : uid, action };
+  if (action === 'interval') {
+    const intervalMin = Number(body?.intervalMin);
+    if (!INTERVAL_CHOICES.includes(intervalMin) || intervalMin < 5) throw fail('admin/bad-interval', '間隔必須是 5–60 分鐘、以 5 分鐘為單位。');
+    result.intervalMin = intervalMin;
+  }
+  if (action === 'extend') {
+    const extendMin = Number(body?.extendMin);
+    if (!EXTEND_CHOICES_MIN.includes(extendMin)) throw fail('admin/bad-request', '延長的時間不支援。');
+    result.extendMin = extendMin;
+  }
+  if (action === 'until') {
+    if (body?.until == null || body.until === '') result.until = null;
+    else {
+      const date = new Date(body.until);
+      if (Number.isNaN(date.getTime())) throw fail('admin/bad-request', '結束時間格式錯誤。');
+      if (date <= now) throw fail('admin/bad-until', '結束時間必須晚於現在。');
+      if (date.getTime() - now.getTime() > MAX_UNTIL_DAYS * 86_400_000) throw fail('admin/bad-until', `結束時間最多 ${MAX_UNTIL_DAYS} 天後。`);
+      result.until = date;
+    }
+  }
+  return result;
+}
+
+/** 延長：從「目前的結束時間」與「現在」較晚的那個往後加；原本不限時間則維持不限。 */
+export function extendUntil(current, extendMin, now) {
+  const ms = toMs(current);
+  if (!ms) return null;
+  return new Date(Math.max(ms, now.getTime()) + extendMin * 60_000);
+}
+
+/** 系統紀錄：只保留允許的欄位，並加上到期時間（Firestore TTL 自動刪除）。 */
+export function auditRecord(entry, now = new Date()) {
+  const system = AUDIT_SYSTEMS.includes(entry?.system) ? entry.system : 'yzu';
+  const record = {
+    kind: String(entry?.kind || 'event').slice(0, 40),
+    system,
+    ok: entry?.ok !== false,
+    at: now,
+    expireAt: new Date(now.getTime() + AUDIT_TTL_DAYS * 86_400_000),
+  };
+  for (const field of ['uid', 'email', 'term', 'code', 'trigger', 'target', 'action', 'detail']) {
+    if (entry?.[field] != null && entry[field] !== '') record[field] = String(entry[field]).slice(0, 300);
+  }
+  if (Array.isArray(entry?.depts)) record.depts = entry.depts.map(String).slice(0, 60);
+  if (Array.isArray(entry?.courses)) record.courses = entry.courses.map(String).slice(0, 30);
+  if (Number.isFinite(entry?.count)) record.count = entry.count;
+  if (Number.isFinite(entry?.durationMs)) record.durationMs = Math.round(entry.durationMs);
+  return record;
+}

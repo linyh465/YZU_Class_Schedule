@@ -67,3 +67,46 @@
   .n1 .admin-effective { align-items: flex-start; text-align: left; max-width: none; flex-basis: 100%; }
   .n1 .admin-card { padding: 16px; }
 }
+
+/* 分頁：權限設定／輪詢狀態／系統紀錄 */
+.n1 .admin-tabs { align-self: flex-start; }
+.n1 .admin-tabs button { padding: 7px 16px; }
+.n1 .admin-polling { display: flex; flex-direction: column; gap: 14px; }
+.n1 .admin-polling .kicker { display: inline-flex; align-items: center; gap: 6px; }
+.n1 .poll-state { font-family: var(--mono); font-size: 11px; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.n1 .poll-state.ok { color: var(--ok); border-color: var(--ok); }
+.n1 .poll-state.warn { color: var(--warn); border-color: var(--warn); }
+.n1 .poll-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; margin: 0; }
+.n1 .poll-facts div { min-width: 0; }
+.n1 .poll-facts dt { font-size: 12px; color: var(--muted); }
+.n1 .poll-facts dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.n1 .poll-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line2); }
+.n1 .poll-controls .btn { height: 34px; }
+.n1 .poll-controls .btn svg { color: var(--accent); }
+.n1 .poll-until { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.n1 .poll-until .field { width: auto; }
+.n1 .poll-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.n1 .poll-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.n1 .poll-table td { padding: 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.n1 .poll-table td b { display: block; font-weight: 600; }
+.n1 .poll-table td .mono, .n1 .poll-table td.mono { font-size: 11px; color: var(--accent); }
+.n1 .audit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.n1 .audit-list li { display: grid; grid-template-columns: 110px 130px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; font-size: 13px; }
+.n1 .audit-list li + li { border-top: 1px solid var(--line2); }
+.n1 .audit-list li.bad { background: var(--warnBg); }
+.n1 .audit-time { font-size: 11px; color: var(--muted); }
+.n1 .audit-system { font-size: 12px; color: var(--accent); }
+.n1 .audit-system.isdna1 { color: var(--warn); }
+.n1 .audit-system.yzu { color: var(--muted); }
+.n1 .audit-body { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.n1 .audit-result { font-family: var(--mono); font-size: 11px; }
+.n1 .audit-result.ok { color: var(--ok); }
+.n1 .audit-result.warn { color: var(--warn); }
+@media (max-width: 767px) {
+  .n1 .audit-list li { grid-template-columns: 1fr auto; }
+  .n1 .audit-list .audit-body { grid-column: 1 / -1; }
+  .n1 .poll-table thead { display: none; }
+  .n1 .poll-table tr { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0; border-bottom: 1px solid var(--line2); }
+  .n1 .poll-table td { border: none; padding: 2px 4px; }
+  .n1 .poll-table td:first-child { grid-column: 1 / -1; }
+}

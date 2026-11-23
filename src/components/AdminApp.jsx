@@ -19,6 +19,7 @@ import {
   SEAT_WATCH_DEFAULT,
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
+import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
 import { CalendarMark } from '../new001/Account.jsx';
 import '../new001/new001.css';
 import './AdminApp.css';
@@ -276,6 +277,8 @@ function AdminConsole({ auth, db, user, theme }) {
   const [error, setError] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [filter, setFilter] = useState('');
+  const [view, setView] = useState(() => (['grants', 'polling', 'audit'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'grants'));
+  const choose = (next) => { setView(next); window.history.replaceState(null, '', `#${next}`); };
 
   const reload = useCallback(async () => {
     setError('');
@@ -326,6 +329,15 @@ function AdminConsole({ auth, db, user, theme }) {
       </div>
       <div className="rule" />
 
+      <nav className="seg admin-tabs" role="tablist" aria-label="管理頁面">
+        {[['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄']].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} aria-pressed={view === id} onClick={() => choose(id)}>{label}</button>
+        ))}
+      </nav>
+
+      {view === 'polling' && <PollingPanel user={user} />}
+      {view === 'audit' && <AuditPanel user={user} />}
+      {view === 'grants' && (<>
       <AdminOnlyPanel />
 
       <div className="admin-toolbar">
@@ -350,6 +362,7 @@ function AdminConsole({ auth, db, user, theme }) {
           ))}
         </ul>
       )}
+      </>)}
       <p className="note" style={{ textAlign: 'center' }}>管理員頁面看不到任何人的課表內容、學校密碼或登入 cookie。</p>
     </div>
   );
