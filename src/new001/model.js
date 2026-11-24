@@ -79,6 +79,34 @@ export function roomsByCode(course) {
   return rooms;
 }
 
+/** 每段上課時間的地點：[{ day, start, end, room }]（同一天連續、同教室的節次合併）。 */
+export function roomSchedule(course) {
+  const rooms = roomsByCode(course);
+  const segments = [];
+  for (const code of [...new Set(timeCodes(course))].sort((a, b) => a - b)) {
+    const day = Math.floor(code / 100);
+    const period = code % 100;
+    const room = rooms[code] || '地點未定';
+    const last = segments.at(-1);
+    if (last && last.day === day && last.end === period - 1 && last.room === room) last.end = period;
+    else segments.push({ day, start: period, end: period, room });
+  }
+  return segments;
+}
+
+/**
+ * 課表項目的教室以課程目錄的最新資料為準（加入課表時教室常常還沒排定，存的是「地點未定」）。
+ * 目錄裡還是未定的節次保留原本的值。
+ */
+export function freshRooms(saved, source) {
+  const merged = { ...(saved?.roomsMap || {}) };
+  for (const [code, room] of Object.entries(roomsByCode(source))) {
+    if (room && room !== '地點未定') merged[code] = room;
+    else if (!merged[code]) merged[code] = room || '地點未定';
+  }
+  return merged;
+}
+
 /** 必修、選修、通識（共同）三類，對應設計稿的三種顏色。 */
 export function courseCategory(course) {
   const raw = String(course?.cos_type_name || course?.type || '');

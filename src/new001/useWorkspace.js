@@ -14,7 +14,7 @@ import {
 } from '../lib/termScheduleStore.js';
 import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup.js';
 import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
-import { appendSheets, conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
+import { appendSheets, conflictsIn, conflictsWith, courseKey, courseName, credits, freshRooms, toScheduleEntry } from './model.js';
 import { translator } from './i18n.js';
 import { PORTAL_SHEET_ID, isPortalSheet } from '../../shared/portalSchedule.js';
 
@@ -134,7 +134,7 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
   // 課表中的課加上目錄裡的最新資料（選課訊息、系所代碼），舊版存的項目也能顯示完整資訊。
   const enriched = useMemo(() => courses.map((course) => {
     const source = catalogByKey.get(courseKey(course));
-    return source ? { ...course, deptNo: course.deptNo || source.dept_no, selection_message: source.selection_message, cos_name: source.cos_name } : course;
+    return source ? { ...course, deptNo: course.deptNo || source.dept_no, selection_message: source.selection_message, cos_name: source.cos_name, roomsMap: freshRooms(course, source) } : course;
   }), [courses, catalogByKey]);
 
   const updateSheets = useCallback((updater) => {
@@ -229,6 +229,34 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     }));
     return entries.length;
   }, [setState]);
+
+  /**
+   * 選課助手加退選成功後直接更新 Portal 課表（不再向學校查詢）：加入 add（課程目錄的課）、移除 drop（課號）。
+   * 不切換目前的工作表；這個學期還沒有 Portal 課表時建立一張。回傳實際變動的數量。
+   */
+  const applyPortalChanges = useCallback((targetTermKey, { add = [], drop = [] } = {}, { via = 'bot', fetchedAt = new Date().toISOString() } = {}) => {
+    const [academicYear, semester] = String(targetTermKey).split('-');
+    const target = { academicYear, semester };
+    if (!isValidTerm(target) || (!add.length && !drop.length)) return 0;
+    const plan = (current) => {
+      const existing = current.sheets.find(isPortalSheet);
+      const dropped = new Set(drop);
+      const kept = (existing?.courses || []).filter((course) => !dropped.has(courseKey(course)));
+      const fresh = add.filter((course) => !kept.some((item) => courseKey(item) === courseKey(course)));
+      return { existing, kept, fresh, changed: (existing?.courses || []).length - kept.length + fresh.length };
+    };
+    // 先用目前的狀態算出會變動幾門（setState 的更新函式不一定立刻執行）。
+    const preview = state ? plan(getWorkspace(state, target)).changed : 0;
+    setState((previous) => updateWorkspace(previous, target, (current) => {
+      const { existing, kept, fresh, changed } = plan(current);
+      if (!changed) return current;
+      const courses = [...kept, ...fresh.map((course, index) => toScheduleEntry(course, target, kept.length + index))];
+      const portal = { ...(existing || { id: PORTAL_SHEET_ID, name: tRef.current('portalSheetName'), source: 'portal' }), courses, via, fetchedAt };
+      const others = current.sheets.filter((sheet) => !isPortalSheet(sheet));
+      return { ...current, sheets: [portal, ...others] };
+    }));
+    return preview;
+  }, [setState, state]);
 
   /** 載入任一學期的課程目錄（Portal 匯入過去學期時用）。 */
   const loadTermCatalog = useCallback(async (targetTermKey) => {
@@ -389,7 +417,7 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet, moveSheet, readOnly,
     courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
     allowConflict, setAllowConflict, importShared, addSharedSheet, importCourses, exportBackup, importBackup, previewBackup, loadDetails,
-    setPortalSheet, loadTermCatalog, state, undo, snapshot, restoreUndo,
+    setPortalSheet, applyPortalChanges, loadTermCatalog, state, undo, snapshot, restoreUndo,
     courseName,
   };
 }

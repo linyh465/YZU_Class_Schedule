@@ -22,6 +22,8 @@ import {
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
 import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
+import { CatalogPanel } from './AdminCatalog.jsx';
+import { ManualAdmin } from './AdminManual.jsx';
 import { FeedbackPanel, OverviewPanel, SitePanel, SystemPanel } from './AdminSite.jsx';
 import { GrantTable } from './AdminGrants.jsx';
 import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
@@ -402,7 +404,7 @@ function SeatSettings({ db, user }) {
   );
 }
 
-const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['system', '系統運行']];
+const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['catalog', '資料排程'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['system', '系統運行'], ['manual', '使用說明書']];
 const TAB_IDS = TABS.map(([id]) => id);
 
 function AdminConsole({ auth, db, user, theme }) {
@@ -471,6 +473,8 @@ function AdminConsole({ auth, db, user, theme }) {
       </nav>
 
       {view === 'polling' && <><SeatSettings db={db} user={user} /><PollingPanel user={user} /></>}
+      {view === 'catalog' && <CatalogPanel user={user} />}
+      {view === 'manual' && <ManualAdmin db={db} user={user} />}
       {view === 'audit' && <AuditPanel user={user} />}
       {view === 'overview' && <OverviewPanel user={user} users={users} grants={grants || []} />}
       {view === 'site' && <SitePanel db={db} user={user} />}

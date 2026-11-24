@@ -10,6 +10,8 @@ export const FEATURES = [
   { key: 'seatQuery', label: '餘額查詢', fallback: false },
   { key: 'notify', label: '有名額通知', fallback: false },
   { key: 'courseBot', label: '選課機器人', fallback: false },
+  // Email 通知改為權限開放（預設關閉）；站內通知與網頁推播所有登入的人都有。
+  { key: 'email', label: 'Email 通知', fallback: false },
 ];
 
 // 只有最高管理員能用的功能（目前沒有；選課機器人已改為可在權限頁分配）。

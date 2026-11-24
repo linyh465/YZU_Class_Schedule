@@ -1,0 +1,118 @@
+// src/new001/assistant.js
+// 選課助手的純邏輯（方便測試）：
+//  - autoGroups：依衝堂自動分組（不再手動選 1–10 組）。衝堂的課、或同一門課的不同班，分在同一組「擇一」，
+//    依清單順序優先；不衝堂的課各自一組，都會嘗試加選。
+//  - portalChangesFromBot：機器人選上（或換班退掉）的課，直接寫進 Portal 課表，不必再向學校查詢一次。
+import { courseKey, timeCodes } from './model.js';
+
+/** 「EEA232B」「EEA232 B」「311,EEA232B」都可以；只找目前學期的課程目錄。 */
+export function findCourseByCode(catalog, input) {
+  const text = String(input || '').toUpperCase().replace(/^\s*[0-9A-Z]{2,4}\s*,/, '').replace(/[\s_-]+/g, '');
+  if (!text) return null;
+  return (catalog || []).find((course) => `${course.cos_id}${course.cos_class}`.toUpperCase() === text) || null;
+}
+
+/** 伺服器的上限（cloud/botLogic.js）：最多 20 組、每組 8 門、總共 30 門。 */
+export const ASSISTANT_LIMITS = Object.freeze({ groups: 20, perGroup: 8, courses: 30 });
+
+const baseId = (key) => String(key || '').split('_')[0];
+
+/** 組的代碼：依組內的課號產生（調整順序不會改變代碼，伺服器才能保留「已完成」）。 */
+export function groupId(keys) {
+  const text = [...keys].sort().join('|');
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) hash = (hash * 31 + text.charCodeAt(index)) | 0;
+  return `g${(hash >>> 0).toString(36)}`;
+}
+
+/**
+ * rows：依優先順序排列、要加選的課 [{ key, deptNo, name, dropKey?, dropDeptNo? }]。
+ * lookup(key)：回傳課程目錄的資料（用來取上課時間）。
+ * 回傳 [{ id, courses, chained }]：chained 表示組內有些課彼此不衝堂、只是經由其他課串在一起。
+ */
+export function autoGroups(rows, lookup) {
+  const list = rows.filter(Boolean);
+  const slots = list.map((row) => new Set(timeCodes(lookup?.(row.key) || row)));
+  const parent = list.map((_, index) => index);
+  const find = (index) => (parent[index] === index ? index : (parent[index] = find(parent[index])));
+  const direct = new Set();
+  for (let a = 0; a < list.length; a += 1) {
+    for (let b = a + 1; b < list.length; b += 1) {
+      const sameCourse = baseId(list[a].key) === baseId(list[b].key);
+      const clash = [...slots[a]].some((code) => slots[b].has(code));
+      if (sameCourse || clash) {
+        parent[find(b)] = find(a);
+        direct.add(`${a}|${b}`);
+      }
+    }
+  }
+  const byRoot = new Map();
+  list.forEach((row, index) => {
+    const root = find(index);
+    if (!byRoot.has(root)) byRoot.set(root, []);
+    byRoot.get(root).push(index);
+  });
+  const used = new Set();
+  return [...byRoot.values()].map((indexes) => {
+    const courses = indexes.map((index) => {
+      const { key, deptNo, name, dropKey, dropDeptNo } = list[index];
+      return { key, deptNo, name, ...(dropKey ? { dropKey, dropDeptNo: dropDeptNo || deptNo } : {}) };
+    });
+    let chained = false;
+    for (let i = 0; i < indexes.length && !chained; i += 1) {
+      for (let j = i + 1; j < indexes.length; j += 1) {
+        if (!direct.has(`${indexes[i]}|${indexes[j]}`)) { chained = true; break; }
+      }
+    }
+    let id = groupId(courses.map((course) => course.key));
+    // 極少數情況兩組的代碼相同：加上序號，避免伺服器把兩組當成同一組。
+    while (used.has(id)) id = `${id.slice(0, 16)}${used.size}`;
+    used.add(id);
+    return { id, courses, chained };
+  });
+}
+
+/** 超過伺服器上限時回傳原因（給畫面顯示），沒問題回傳 ''。 */
+export function limitProblem(groups, t) {
+  const total = groups.reduce((sum, group) => sum + group.courses.length, 0);
+  if (total > ASSISTANT_LIMITS.courses) return t('assistantTooManyCourses', ASSISTANT_LIMITS.courses);
+  if (groups.length > ASSISTANT_LIMITS.groups) return t('assistantTooManyGroups', ASSISTANT_LIMITS.groups);
+  if (groups.some((group) => group.courses.length > ASSISTANT_LIMITS.perGroup)) return t('assistantGroupTooBig', ASSISTANT_LIMITS.perGroup);
+  return '';
+}
+
+/** 機器人設定的組 → 畫面上的清單（依組的順序、組內順序攤平）。 */
+export function rowsFromBot(bot) {
+  return (bot?.groups || []).flatMap((group) => group.courses.map((course) => ({
+    key: course.key, deptNo: course.deptNo, name: course.name, dropKey: course.dropKey || '', dropDeptNo: course.dropDeptNo || '',
+  })));
+}
+
+/**
+ * 機器人狀態裡、在 since（ISO 字串）之後選上的課：要加入 Portal 課表的課號，以及換班退掉的課號。
+ * 回傳 { add: [課號], drop: [課號], latest: 最新的時間 }。
+ */
+export function portalChangesFromBot(bot, since = '') {
+  const sinceMs = Date.parse(since || '') || 0;
+  const targets = new Map((bot?.groups || []).flatMap((group) => group.courses).map((course) => [course.key, course]));
+  const add = [];
+  const drop = [];
+  let latest = sinceMs;
+  for (const [key, state] of Object.entries(bot?.status || {})) {
+    const at = Date.parse(state?.at || '') || 0;
+    if (state?.state !== 'selected' || at <= sinceMs) continue;
+    add.push(key);
+    const swap = targets.get(key)?.dropKey;
+    if (swap) drop.push(swap);
+    latest = Math.max(latest, at);
+  }
+  return { add, drop: drop.filter((key) => !add.includes(key)), latest: latest ? new Date(latest).toISOString() : since || '' };
+}
+
+/** 目前工作表上、還不在清單裡的課（「加入目前課表的課」用）。 */
+export function sheetRows(ws, existing, nameOf) {
+  const seen = new Set(existing.map((row) => row.key));
+  return ws.courses
+    .filter((course) => !seen.has(courseKey(course)))
+    .map((course) => ({ key: courseKey(course), deptNo: String(course.deptNo || course.dept_no || ''), name: nameOf(course), dropKey: '', dropDeptNo: '' }));
+}

@@ -6,8 +6,10 @@ import { COURSE_KEY, DEPT_NO, TERM_KEY } from './seatLogic.js';
 /** 機器人每輪至少間隔 5 分鐘（排程本身也是每 5 分鐘一次）。 */
 export const BOT_MIN_INTERVAL_MIN = 1;
 export const BOT_DEFAULT_INTERVAL_MIN = 5;
-export const BOT_MAX_GROUPS = 10;
-export const BOT_MAX_PER_GROUP = 5;
+// 選課助手依衝堂自動分組（不再手動選 1–10 組）：最多 20 組、每組 8 門、總共 30 門。
+export const BOT_MAX_GROUPS = 20;
+export const BOT_MAX_PER_GROUP = 8;
+export const BOT_MAX_COURSES = 30;
 export const BOT_LOG_LIMIT = 30;
 /** 同一門課（同一系所查詢）的人數一分鐘最多同步一次。 */
 // 同一個系所 45 秒內不重複同步（熱門系所可設每 1 分鐘，排程的時間誤差不會讓它變成 2 分鐘一次）。
@@ -30,6 +32,9 @@ export function normalizeBotConfig(body) {
   }
   const rawGroups = Array.isArray(body?.groups) ? body.groups : null;
   if (!rawGroups || rawGroups.length > BOT_MAX_GROUPS) throw fail('bot/bad-request', `最多 ${BOT_MAX_GROUPS} 組。`);
+  if (rawGroups.reduce((sum, group) => sum + (Array.isArray(group?.courses) ? group.courses.length : 0), 0) > BOT_MAX_COURSES) {
+    throw fail('bot/bad-request', `最多 ${BOT_MAX_COURSES} 門課。`);
+  }
   const seen = new Set();
   const groups = rawGroups.map((group, index) => {
     const courses = Array.isArray(group?.courses) ? group.courses : [];

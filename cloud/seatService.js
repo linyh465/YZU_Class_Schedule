@@ -14,7 +14,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
-import { OAuth2Client } from 'google-auth-library';
+import { GoogleAuth, OAuth2Client } from 'google-auth-library';
 import { ALL_USERS_KEY, SUPER_ADMIN_EMAIL, normalizeEmail, resolvePermissions } from '../shared/permissionRules.js';
 import { createPortalClient, PortalError } from './seatPortal.js';
 import { loadKey, openJson, sealJson } from './seatCrypto.js';
@@ -34,6 +34,10 @@ import {
   auditRecord, extendUntil, isEmergencyStopped, isExpired, isIntervalDue, nextRunAt, normalizeEmergency, normalizePollerAction,
 } from './pollerControl.js';
 import { normalizeSiteConfig } from '../shared/siteConfig.js';
+import {
+  CATALOG_JOBS, CATALOG_JOB_KINDS, CLOSED_HOUR_CHOICES, OPEN_HOUR_CHOICES, OVERRIDE_MODES, SYLLABUS_DAY_CHOICES,
+  isBusy, nextCatalogJob, nextCatalogRuns, normalizeCatalogSettings, summarizeExecution, toMs as catalogMs, validateCatalogSettings,
+} from './catalogSchedule.js';
 import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
@@ -59,6 +63,11 @@ const BOT_BUDGET_MS = 30_000;
 const DEPT_LIST_TTL_MS = 24 * 60 * 60_000;
 const SYNC_ALERT_EVERY_MS = 6 * 60 * 60_000;
 const SYNC_TERM = process.env.SEAT_SYNC_TERM || readCurrentTerm();
+const CATALOG_REGION = process.env.CATALOG_REGION || 'asia-east1';
+const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://yzu-class.piyou.me';
+// 站內通知保存 120 天（Firestore TTL 依 expireAt 刪除）。
+const INBOX_TTL_MS = 120 * 86_400_000;
+const STORED_LOGIN_COOLDOWN_MS = 30 * 60_000;
 
 function readCurrentTerm() {
   try {
@@ -347,39 +356,85 @@ async function adminAlertAllowed(level) {
   return allowAlert((await loadConfig()).alertPolicy, level, new Date());
 }
 
-/** 通知管理員（排程錯誤等）；同一種狀況一小時最多一次。 */
+/** 通知管理員（排程錯誤等）；同一種狀況一小時最多一次。管理員 Telegram 與站內通知都收得到。 */
 async function alertAdmin(kind, text) {
   if (!(await adminAlertAllowed(alertLevelOf(kind)))) return;
   if (!alertGate(kind)) return;
   const chatId = await adminChatId();
   if (chatId) await telegramSend(chatId, `［YZU Classes 管理通知］\n${text}`);
+  const uid = await getAdminUid();
+  if (uid) await inboxAdd(uid, { kind: 'admin', title: '管理通知', body: text, level: 'warn', url: '/admin' });
+}
+
+/** 站內通知的連結只允許本站路徑或元智網域，避免變成釣魚連結。 */
+function safeInboxUrl(url) {
+  const value = String(url || '');
+  if (/^\/(?!\/)\S{0,200}$/.test(value)) return value;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && /(^|\.)yzu\.edu\.tw$/i.test(parsed.hostname) ? parsed.toString().slice(0, 300) : '';
+  } catch { return ''; }
 }
 
 /**
- * 通知使用者；需要「有名額通知」權限。失效的推播訂閱會順手刪除。
- * @returns {Promise<boolean>} 至少一個管道送達
+ * 站內通知（右上角鈴鐺）：inbox/{uid}/items。使用者可以標為已讀、刪除（移到「我的 → 通知記錄」）。
+ * @returns {Promise<boolean>} 是否寫入
  */
-async function notifyUser(uid, permissions, { text, title, body, url, kind = 'seatOpen', email = '' }) {
-  let delivered = email ? await emailUser(uid, email, kind, { subject: title, text }, permissions) : false;
-  if (!permissions?.notify) return delivered;
+async function inboxAdd(uid, { kind = 'info', title, body = '', url = '', level = 'info' }) {
+  if (!uid || !title) return false;
+  try {
+    const now = Date.now();
+    await db.collection(`inbox/${uid}/items`).add({
+      kind: String(kind).slice(0, 30),
+      title: String(title).slice(0, 120),
+      body: String(body || '').slice(0, 1200),
+      url: safeInboxUrl(url),
+      level: ['info', 'ok', 'warn'].includes(level) ? level : 'info',
+      read: false,
+      deleted: false,
+      createdAt: Timestamp.fromMillis(now),
+      expireAt: Timestamp.fromMillis(now + INBOX_TTL_MS),
+    });
+    return true;
+  } catch (error) {
+    log('WARNING', 'Inbox write failed', { code: error?.code ?? null });
+    return false;
+  }
+}
+
+/** 網頁推播：送到這個人所有訂閱的裝置；失效的訂閱順手刪除。 */
+async function pushUser(uid, { title, body, url }) {
+  if (!pusher.enabled) return false;
   const ref = db.doc(`seatNotify/${uid}`);
   const data = (await ref.get()).data() || {};
-  if (data.telegramChatId) delivered = (await telegramSend(data.telegramChatId, text)).ok || delivered;
   const subscriptions = Array.isArray(data.push) ? data.push : [];
-  if (subscriptions.length && pusher.enabled) {
-    const results = await Promise.all(subscriptions.map((subscription) => pusher.send(subscription, { title, body, url })));
-    delivered = results.includes('ok') || delivered;
-    const kept = subscriptions.filter((_, index) => results[index] !== 'gone');
-    if (kept.length !== subscriptions.length) {
-      await ref.set({ push: kept }, { merge: true });
-      await db.doc(`seatWatches/${uid}`).set({ pushCount: kept.length }, { merge: true });
-    }
+  if (!subscriptions.length) return false;
+  const results = await Promise.all(subscriptions.map((subscription) => pusher.send(subscription, { title, body, url })));
+  const kept = subscriptions.filter((_, index) => results[index] !== 'gone');
+  if (kept.length !== subscriptions.length) {
+    await ref.set({ push: kept }, { merge: true });
+    await db.doc(`seatWatches/${uid}`).set({ pushCount: kept.length }, { merge: true });
+  }
+  return results.includes('ok');
+}
+
+/**
+ * 通知使用者：一律寫站內通知；另外送網頁推播（有訂閱的裝置）與 email（有 Email 權限且開啟該種類）。
+ * 「有名額」通知需要「有名額通知」權限。
+ * @returns {Promise<boolean>} 至少一個管道送達
+ */
+async function notifyUser(uid, permissions, { text, title, body, url, kind = 'seatOpen', email = '', level = 'info' }) {
+  if (kind === 'seatOpen' && !permissions?.notify) return false;
+  let delivered = await inboxAdd(uid, { kind, title, body: text || body, url, level });
+  if (email) delivered = (await emailUser(uid, email, kind, { subject: title, text }, permissions)) || delivered;
+  try { delivered = (await pushUser(uid, { title, body: body || text, url })) || delivered; } catch (error) {
+    log('WARNING', 'Push notify failed', { code: error?.code ?? null });
   }
   return delivered;
 }
 
 /**
- * 依使用者的 email 通知設定寄信。沒設定 SMTP、沒有該種類的權限或使用者關掉時不寄；失敗不影響主要流程。
+ * 依使用者的 email 通知設定寄信。需要「Email 通知」權限（最高管理員一律可以）；沒設定 SMTP、沒有該種類的權限或使用者關掉時不寄。
  * @returns {Promise<boolean>} 是否寄出
  */
 async function emailUser(uid, email, kind, { subject, text }, permissions = null) {
@@ -387,7 +442,9 @@ async function emailUser(uid, email, kind, { subject, text }, permissions = null
   // 寄給管理員的機器人與同步通知也依分級規則（R17）。
   if (email === SUPER_ADMIN_EMAIL && /^(bot|sync)/.test(kind) && !(await adminAlertAllowed(alertLevelOf(kind)))) return false;
   try {
-    const allowed = allowedNotifyKinds(permissions || await permissionsFor(email), email === SUPER_ADMIN_EMAIL);
+    const resolved = permissions && 'email' in permissions ? permissions : await permissionsFor(email);
+    if (email !== SUPER_ADMIN_EMAIL && !resolved.email) return false;
+    const allowed = allowedNotifyKinds(resolved, email === SUPER_ADMIN_EMAIL);
     const prefs = (await db.doc(`seatNotify/${uid}`).get()).data()?.email;
     if (!wantsEmail(prefs, kind, allowed)) return false;
     return await mailer.send({ to: email, subject, text });
@@ -397,17 +454,13 @@ async function emailUser(uid, email, kind, { subject, text }, permissions = null
   }
 }
 
-/**
- * 登入結果的 Telegram 通知：管理員送到管理員 Telegram（依分級規則），其他人送到自己連結的 Telegram。
- * 沒有連結 Telegram 時不送；失敗不影響主要流程。
- */
-async function telegramToUser(uid, email, text, level = 'info') {
+/** 登入結果等個人通知：寫站內通知；最高管理員另外依分級規則送管理員 Telegram。失敗不影響主要流程。 */
+async function userNotice(uid, email, { title, text, level = 'info', kind = 'info' }) {
   try {
-    if (email === SUPER_ADMIN_EMAIL) { await notifyAdmin(text, level); return; }
-    const chatId = (await db.doc(`seatNotify/${uid}`).get()).data()?.telegramChatId;
-    if (chatId) await telegramSend(chatId, text);
+    if (email === SUPER_ADMIN_EMAIL) await notifyAdmin(text, level === 'ok' ? 'info' : level);
+    await inboxAdd(uid, { kind, title, body: text, level, url: '/' });
   } catch (error) {
-    log('WARNING', 'Telegram login notice failed', { code: error?.code ?? null });
+    log('WARNING', 'User notice failed', { code: error?.code ?? null });
   }
 }
 
@@ -423,13 +476,16 @@ async function addWatchHistory(uid, entries) {
 }
 
 async function expireSession(uid, permissions, email = '') {
+  // 有儲存選課助手帳密的人：先自動重新登入（30 分鐘最多一次），成功就不打擾使用者。
+  if (await storedRelogin(uid, email, 'auto')) return;
   await markSessionExpired(uid);
   const address = email || (await db.doc(`seatWatches/${uid}`).get()).data()?.email || '';
   await addWatchHistory(uid, { type: 'error', text: '學校登入已失效，追蹤暫停。' });
   await notifyUser(uid, permissions, {
-    text: '學校登入已失效，餘額追蹤暫停。請回到 YZU Classes 重新登入。',
+    text: '學校登入已失效，餘額追蹤暫停。請到 YZU Classes「工具 → 選課助手」重新連線。',
     title: '追蹤錯誤：學校登入已失效',
-    body: '餘額追蹤暫停，請回到 YZU Classes 重新登入。',
+    body: '餘額追蹤暫停，請到「工具 → 選課助手」重新連線。',
+    level: 'warn',
     url: '/',
     kind: 'watchError',
     email: address,
@@ -482,7 +538,7 @@ async function finishLogin(user, body) {
       subject: '學校登入失敗',
       text: `你剛才登入「全校課程查詢系統」失敗：${reason}\n如果不是你本人操作，請盡快更改學校密碼。`,
     });
-    await telegramToUser(user.uid, user.email, `【學校登入】失敗：${reason}`, 'warn');
+    await userNotice(user.uid, user.email, { kind: 'loginFail', title: '學校登入失敗', text: `【學校登入】失敗：${reason}`, level: 'warn' });
     throw error;
   }
   await audit({ kind: 'portal-login', system: 'portalfun', uid: user.uid, email: user.email, trigger: 'user' });
@@ -501,12 +557,84 @@ async function finishLogin(user, body) {
   }, { merge: true });
   log('INFO', 'Seat session created', { uid: user.uid });
   await addWatchHistory(user.uid, { type: 'loginOk', text: `已登入 ${account.slice(0, 3)}***` });
-  await telegramToUser(user.uid, user.email, `【學校登入】成功（${account.slice(0, 3)}***），登入狀態保存到 ${expiresAt.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}。`, 'info');
+  await userNotice(user.uid, user.email, { kind: 'loginOk', title: '學校登入成功', text: `【學校登入】成功（${account.slice(0, 3)}***），登入狀態保存到 ${expiresAt.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}。`, level: 'ok' });
   await emailUser(user.uid, user.email, 'loginOk', {
     subject: '學校登入成功',
-    text: `已登入「全校課程查詢系統」（${account.slice(0, 3)}***）。登入狀態加密保存到 ${expiresAt.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}，之後自動刪除。\n如果不是你本人操作，請到「我的 → 學校登入」登出並更改學校密碼。`,
+    text: `已登入「全校課程查詢系統」（${account.slice(0, 3)}***）。登入狀態加密保存到 ${expiresAt.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}，之後自動刪除。\n如果不是你本人操作，請到「工具 → 選課助手」登出並更改學校密碼。`,
   });
   return { ok: true, expiresAt: expiresAt.toISOString() };
+}
+
+/** 學校登入成功後：加密保存 cookie，並更新追蹤清單上的登入狀態。 */
+async function saveSeatSession(uid, email, account, jar, expiresAt) {
+  await db.doc(`seatSessions/${uid}`).set({
+    sealed: sealJson(jar, key, uid),
+    status: 'ok',
+    email,
+    accountHint: `${account.slice(0, 3)}***`,
+    createdAt: FieldValue.serverTimestamp(),
+    lastOkAt: FieldValue.serverTimestamp(),
+    expiresAt: Timestamp.fromDate(expiresAt),
+  });
+  await db.doc(`seatWatches/${uid}`).set({
+    email, sessionValid: true, accountHint: `${account.slice(0, 3)}***`,
+    sessionExpiresAt: Timestamp.fromDate(expiresAt), updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+}
+
+/**
+ * 選課助手：用伺服器加密保存的那一組帳密（自動選課用的）登入「全校課程查詢系統」，不必再輸入帳密與驗證碼。
+ * trigger：'user'（使用者按「連線」，失敗時丟出錯誤）或 'auto'（排程發現登入失效時自動重新登入，30 分鐘最多一次）。
+ * @returns {Promise<boolean>} 是否成功
+ */
+async function storedRelogin(uid, email, trigger = 'auto') {
+  let attempted = false;
+  try {
+    const bot = (await botRef(uid).get()).data() || {};
+    if (!bot.sealedCredentials) return false;
+    const watchRef = db.doc(`seatWatches/${uid}`);
+    const last = (await watchRef.get()).data()?.storedLoginAt?.toMillis?.() || 0;
+    if (trigger === 'auto' && Date.now() - last < STORED_LOGIN_COOLDOWN_MS) return false;
+    const expiresAt = await currentPurgeAt();
+    if (expiresAt <= new Date()) return false;
+    attempted = true;
+    await watchRef.set({ storedLoginAt: Timestamp.now() }, { merge: true });
+    const credentials = openJson(bot.sealedCredentials, key, credentialContext(uid));
+    const { state } = await portal.startLogin();
+    if (!state.autoCode) throw new PortalError('portal/login-captcha', '驗證碼無法自動辨識，請再試一次。');
+    const jar = await portal.finishLogin(state, { account: credentials.account, password: credentials.password, code: state.autoCode });
+    await saveSeatSession(uid, email, credentials.account, jar, expiresAt);
+    await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, detail: '使用選課助手儲存的帳密' });
+    if (trigger === 'auto') await addWatchHistory(uid, { type: 'loginOk', text: '學校登入逾時，已用儲存的帳密自動重新登入。' });
+    return true;
+  } catch (error) {
+    if (attempted) await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, ok: false, code: error?.code || 'error', detail: '使用選課助手儲存的帳密' });
+    if (trigger === 'user') throw error;
+    log('WARNING', 'Stored relogin failed', { uid, code: error?.code ?? null });
+    return false;
+  }
+}
+
+/** POST /api/seats/login/stored：選課助手的「連線」按鈕（需要已儲存帳密）。 */
+async function storedLogin(user) {
+  await requireSeatQuery(user);
+  await requireRunning();
+  const now = Date.now();
+  const recent = (loginAttempts.get(user.uid) || []).filter((time) => now - time < 10 * 60_000);
+  if (recent.length >= 6) throw new HttpError(429, 'seats/too-many-attempts', '嘗試太多次，請 10 分鐘後再試，以免學校帳號被鎖。');
+  loginAttempts.set(user.uid, [...recent, now]);
+  const bot = (await botRef(user.uid).get()).data() || {};
+  if (!bot.sealedCredentials) throw new HttpError(409, 'seats/no-stored', '還沒有儲存學校帳密。');
+  try {
+    await storedRelogin(user.uid, user.email, 'user');
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    const mapped = portalStatus(error);
+    if (mapped) throw mapped;
+    throw new HttpError(502, 'seats/portal-unavailable', '學校系統暫時無法使用。');
+  }
+  await addWatchHistory(user.uid, { type: 'loginOk', text: '已用儲存的帳密連線。' });
+  return { ok: true, expiresAt: (await currentPurgeAt()).toISOString() };
 }
 
 async function refresh(user, body) {
@@ -590,12 +718,15 @@ async function telegramLink(user) {
 async function notifySettings(user) {
   const permissions = await permissionsFor(user.email);
   const data = (await db.doc(`seatNotify/${user.uid}`).get()).data() || {};
+  const admin = user.email === SUPER_ADMIN_EMAIL;
   return {
     emailAvailable: mailer.enabled,
+    // Email 通知需要權限（預設關閉）；站內通知與網頁推播所有登入的人都有。
+    emailAllowed: admin || permissions.email === true,
     email: user.email,
-    allowed: allowedNotifyKinds(permissions, user.email === SUPER_ADMIN_EMAIL),
+    allowed: allowedNotifyKinds(permissions, admin),
     prefs: normalizeNotifyPrefs(data.email),
-    telegramLinked: Boolean(data.telegramChatId),
+    pushAvailable: pusher.enabled,
     pushCount: Array.isArray(data.push) ? data.push.length : 0,
   };
 }
@@ -612,6 +743,7 @@ async function putNotifySettings(user, body) {
 
 async function testEmail(user) {
   if (!mailer.enabled) throw new HttpError(503, 'seats/email-unavailable', 'Email 通知尚未設定。');
+  if (user.email !== SUPER_ADMIN_EMAIL && !(await permissionsFor(user.email)).email) throw new HttpError(403, 'seats/email-forbidden', '管理員尚未開放你的 Email 通知。');
   const last = lastEmailTest.get(user.uid) || 0;
   if (Date.now() - last < PUSH_TEST_COOLDOWN_MS) throw new HttpError(429, 'seats/cooldown', '每分鐘最多寄一次測試信。');
   lastEmailTest.set(user.uid, Date.now());
@@ -628,7 +760,6 @@ function pushKey() {
 }
 
 async function pushSubscribe(user, body) {
-  await requireNotify(user);
   if (!pusher.enabled) throw new HttpError(503, 'seats/push-unavailable', '網頁推播尚未設定。');
   let subscription;
   try { subscription = validateSubscription(body.subscription); } catch (error) {
@@ -651,17 +782,11 @@ async function pushUnsubscribe(user, body) {
 }
 
 async function pushTest(user) {
-  const permissions = await requireNotify(user);
   const last = lastPushTest.get(user.uid) || 0;
   if (Date.now() - last < PUSH_TEST_COOLDOWN_MS) throw new HttpError(429, 'seats/cooldown', '每分鐘最多測試一次。');
   lastPushTest.set(user.uid, Date.now());
-  const delivered = await notifyUser(user.uid, permissions, {
-    text: '這是 YZU Classes 的測試通知。追蹤的課程有名額時會像這樣通知你。',
-    title: 'YZU Classes 測試通知',
-    body: '追蹤的課程有名額時會像這樣通知你。',
-    url: '/',
-  });
-  if (!delivered) throw new HttpError(409, 'seats/no-channel', '沒有可用的通知管道，請先開啟推播或連結 Telegram。');
+  const delivered = await pushUser(user.uid, { title: 'YZU Classes 測試通知', body: '收到這則通知，表示這台裝置的網頁通知設定正常。', url: '/' });
+  if (!delivered) throw new HttpError(409, 'seats/no-channel', '這個帳號還沒有開啟網頁通知的裝置。');
   return { ok: true };
 }
 
@@ -912,7 +1037,6 @@ async function testBotLogin(user) {
     kind: 'bot-test', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user',
     ok: !code, code, detail: '只登入、不加選', durationMs: Date.now() - started,
   });
-  await telegramToUser(user.uid, user.email, `【選課機器人】${text}`, code ? 'warn' : 'info');
   return { ...(await botStatus(user)), test: { ok: !code, message: text } };
 }
 
@@ -1042,14 +1166,10 @@ async function notifyAdmin(text, level = 'warn') {
   if (chatId) await telegramSend(chatId, text);
 }
 
-/** 通知機器人的主人：最高管理員用管理員 Telegram，其他人用自己連結的 Telegram；另依設定寄 email。 */
+/** 通知機器人的主人：站內通知＋網頁推播＋（有權限時）email；最高管理員另外送管理員 Telegram。 */
 async function notifyBotOwner(uid, bot, kind, subject, text) {
   if (bot.email === SUPER_ADMIN_EMAIL) await notifyAdmin(text, alertLevelOf(kind));
-  else {
-    const chatId = (await db.doc(`seatNotify/${uid}`).get()).data()?.telegramChatId;
-    if (chatId) await telegramSend(chatId, text);
-  }
-  await emailUser(uid, bot.email, kind, { subject, text });
+  await notifyUser(uid, null, { text, title: subject, body: text.split('\n')[0], url: '/', kind, email: bot.email || '', level: kind === 'botSelected' ? 'ok' : 'warn' });
 }
 
 /**
@@ -1265,15 +1385,16 @@ async function remindDeadlines(now, control) {
   await controlRef().set({ reminders: { [SYNC_TERM]: { [due]: Timestamp.fromDate(now) } } }, { merge: true });
   const when = new Date(deadline).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const subject = `提醒：選課清單確認截止（${when}）`;
-  const text = `【選課提醒】${SYNC_TERM} 選課清單確認將於 ${when} 截止（剩不到 ${due === '1h' ? '1 小時' : '24 小時'}）。\n請到 Portal → 教學務 → 選課系統 → 選課清單確認；有疑問請在截止前洽課務組。\n不想收到這類提醒，可到 YZU Classes「我的 → 通知設定」關閉「選課截止提醒」。`;
-  const snaps = await db.collection('seatNotify').limit(300).get();
+  const text = `【選課提醒】${SYNC_TERM} 選課清單確認將於 ${when} 截止（剩不到 ${due === '1h' ? '1 小時' : '24 小時'}）。\n請到 Portal → 教學務 → 選課系統 → 選課清單確認；有疑問請在截止前洽課務組。\nEmail 提醒可到 YZU Classes「我的 → 通知設定」關閉。`;
+  // 站內通知給最近 120 天用過本站的人（每輪最多 500 位）；email 只寄給有權限且開啟提醒的人。
+  const since = Timestamp.fromMillis(now.getTime() - INBOX_TTL_MS);
+  const snaps = await db.collection('users').where('lastSeenAt', '>=', since).limit(500).get();
+  const grantCache = new Map();
   let sent = 0;
   for (const doc of snaps.docs) {
-    if (sent >= 80) break;
-    const data = doc.data();
-    const email = data.emailAddress || (await db.doc(`users/${doc.id}`).get()).data()?.email || '';
-    const permissions = email ? await permissionsFor(email) : {};
-    if (await notifyUser(doc.id, { ...permissions, notify: true }, { text, title: subject, body: text.split('\n')[0], url: SELECTION_URL, kind: 'deadline', email })) sent += 1;
+    const email = normalizeEmail(doc.data().email || '');
+    const permissions = email ? await permissionsFor(email, grantCache) : {};
+    if (await notifyUser(doc.id, permissions, { text, title: subject, body: text.split('\n')[0], url: SELECTION_URL, kind: 'deadline', email, level: 'warn' })) sent += 1;
   }
   await audit({ kind: 'deadline-reminder', system: 'yzu', term: SYNC_TERM, trigger: 'tick', count: sent, detail: due });
   return sent;
@@ -1287,7 +1408,7 @@ async function remindRelogin() {
     if (!(data.courses || []).length) continue;
     const permissions = await permissionsFor(data.email);
     await notifyUser(doc.id, permissions, {
-      text: '【YZU Classes】系統暫停已結束。暫停期間學校登入可能已逾時，請回到「我的 → 學校登入」確認，追蹤才會繼續。',
+      text: '【YZU Classes】系統暫停已結束。暫停期間學校登入可能已逾時，請到「工具 → 選課助手」確認，追蹤才會繼續。',
       title: '系統已恢復：請確認學校登入', body: '暫停期間學校登入可能已逾時，請確認後追蹤才會繼續。', url: '/', kind: 'watchError', email: data.email || '',
     });
     await addWatchHistory(doc.id, { type: 'error', text: '系統暫停已結束，請確認學校登入。' });
@@ -1561,6 +1682,8 @@ async function tickLocked() {
   const grantCache = new Map();
   // F3：選課清單確認截止提醒。
   await remindDeadlines(now, control).catch((error) => log('WARNING', 'Deadline reminder failed', { code: error?.code ?? null }));
+  // 全校課程與課綱的定期抓取（管理員在 /admin「資料排程」設定）。
+  await catalogTick(now, control).catch((error) => log('WARNING', 'Catalog schedule failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) }));
   // 選課機器人：有權限、到了間隔才執行，最多用 BOT_BUDGET_MS。管理員全站關閉時不執行。
   const botsRan = site.flags.courseBot ? await runDueBots(now, started + BOT_BUDGET_MS, grantCache) : 0;
 
@@ -1938,11 +2061,205 @@ async function publicStats() {
   return value;
 }
 
+// ---------- 全校課程與課綱的定期抓取（Cloud Run Job，管理員在 /admin「資料排程」設定） ----------
+
+let googleAuth = null;
+/** 呼叫 Cloud Run Admin API（v2）；身分是這個服務的服務帳戶（需要兩個 Job 的 run.invoker 與 run.viewer）。 */
+async function runApi(method, path, data) {
+  googleAuth ??= new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+  const [client, project] = await Promise.all([googleAuth.getClient(), googleAuth.getProjectId()]);
+  const response = await client.request({
+    url: `https://run.googleapis.com/v2/projects/${project}/locations/${CATALOG_REGION}/${path}`,
+    method, data, timeout: 15_000,
+  });
+  return response.data;
+}
+
+const apiReason = (error) => String(error?.response?.data?.error?.message || error?.message || error?.code || 'error').slice(0, 200);
+
+async function latestExecution(kind) {
+  const data = await runApi('GET', `jobs/${CATALOG_JOBS[kind]}/executions?pageSize=1`);
+  return summarizeExecution(data?.executions?.[0]);
+}
+
+const CATALOG_VERSION = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+
+/** 目前發布的課程資料：版本、發布時間、課程清單與課綱的抓取時間（讀公開的 head.json 與 metadata）。 */
+async function publishedCatalog() {
+  const response = await fetch(`${SITE_ORIGIN}/catalog/v1/head.json`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return null;
+  const head = await response.json();
+  if (!CATALOG_VERSION.test(String(head?.version || ''))) return null;
+  const term = /^\d{3}-[1-3]$/.test(String(head.term || '')) ? head.term : SYNC_TERM;
+  let meta = null;
+  try {
+    const metaResponse = await fetch(`${SITE_ORIGIN}/catalog/v1/versions/${head.version}/course_metadata_${term.replace('-', '_')}.json`, { signal: AbortSignal.timeout(8000) });
+    meta = metaResponse.ok ? await metaResponse.json() : null;
+  } catch { meta = null; }
+  return {
+    version: head.version,
+    term,
+    mode: head.mode === 'syllabi' ? 'syllabi' : 'courses',
+    publishedAt: typeof head.publishedAt === 'string' ? head.publishedAt : null,
+    courseCount: Number(head.courseCount) || null,
+    generatedAt: meta?.generatedAt || null,
+    listFetchedAt: meta?.source?.courseListFetchedAt || null,
+    syllabusFetchedAt: meta?.source?.syllabusFetchedAt || null,
+    syllabusCount: meta?.statistics?.syllabusCount ?? null,
+    syllabusIncomplete: meta?.statistics?.syllabusContentIncompleteCount ?? null,
+  };
+}
+
+function catalogWindowOpen(now) {
+  const [academicYear, semester] = String(SYNC_TERM || '').split('-');
+  return windowState(selectionWindows(getRegistrationInfo({ academicYear, semester })), now) !== 'closed';
+}
+
+/** 觸發一個工作；回傳要併回 catalogState 的內容。失敗時 30 分鐘內不再自動重試。 */
+async function triggerCatalogJob(kind, state, trigger, now) {
+  const job = state?.[kind] || {};
+  try {
+    await runApi('POST', `jobs/${CATALOG_JOBS[kind]}:run`, {});
+    await audit({ kind: 'catalog-run', system: 'portalfun', trigger, target: kind, detail: kind === 'courses' ? '全校課程清單、選課訊息與新課的課綱' : '重抓還沒有每週進度的課綱' });
+    return { [kind]: { ...job, triggeredAt: Timestamp.fromDate(now), trigger, requested: false, running: null, checkedAt: null, error: null }, blockedUntil: null };
+  } catch (error) {
+    const reason = apiReason(error);
+    log('WARNING', 'Catalog job trigger failed', { kind, reason });
+    await alertAdmin(`catalog-trigger:${kind}`, `無法觸發課程資料排程（${kind === 'courses' ? '全校課程' : '課綱'}）：${reason}`);
+    return { [kind]: { ...job, requested: false, error: reason, errorAt: Timestamp.fromDate(now) }, blockedUntil: Timestamp.fromMillis(now.getTime() + 30 * 60_000) };
+  }
+}
+
+/** 更新執行狀態與發布資料（不觸發新的工作）。回傳 { state, changed }。 */
+async function refreshCatalogState(now, control, { force = false } = {}) {
+  const state = { ...(control.catalogState || {}) };
+  const nowMs = now.getTime();
+  let changed = false;
+  for (const kind of CATALOG_JOB_KINDS) {
+    const job = state[kind] || {};
+    const since = catalogMs(job.triggeredAt);
+    if (!since || nowMs - since > 4 * 3_600_000 || (job.running === false && !force)) continue;
+    try {
+      const execution = await latestExecution(kind);
+      // 剛觸發時 Cloud Run 可能還沒建立新的執行：最新一筆早於觸發時間時，10 分鐘內仍視為執行中（依預估時間判斷）。
+      const fresh = execution && (Date.parse(execution.createdAt || '') || 0) >= since - 120_000;
+      const running = fresh ? execution.state === 'running' || execution.state === 'pending' : nowMs - since < 10 * 60_000 ? null : false;
+      if (fresh && running === false && execution.state === 'failed' && job.running !== false) {
+        await alertAdmin(`catalog:${kind}`, `課程資料排程（${kind === 'courses' ? '全校課程' : '課綱'}）執行失敗，請到 Cloud Run 的 ${CATALOG_JOBS[kind]} 查看紀錄。`);
+      }
+      if (running === false && job.running !== false) state.headCheckedAt = null;
+      state[kind] = { ...job, running, checkedAt: Timestamp.fromDate(now), lastExecution: fresh ? execution : job.lastExecution || null, statusError: null };
+    } catch (error) {
+      state[kind] = { ...job, statusError: apiReason(error).slice(0, 80) };
+    }
+    changed = true;
+  }
+  if (force || nowMs - catalogMs(state.headCheckedAt) > 30 * 60_000) {
+    try {
+      const published = await publishedCatalog();
+      if (published) {
+        state.published = published;
+        state.publishedAt = published.listFetchedAt || published.publishedAt || null;
+        state.syllabusFetchedAt = published.syllabusFetchedAt || null;
+      }
+    } catch (error) {
+      log('WARNING', 'Catalog head read failed', { reason: apiReason(error) });
+    }
+    state.headCheckedAt = Timestamp.fromDate(now);
+    changed = true;
+  }
+  return { state, changed };
+}
+
+/** 排程每輪：更新狀態，必要時觸發一個工作（同時最多一個）。緊急停止時整輪都不會跑到這裡。 */
+async function catalogTick(now, control) {
+  const settings = normalizeCatalogSettings(control.catalogSettings);
+  const { state, changed } = await refreshCatalogState(now, control);
+  const kind = nextCatalogJob(settings, state, { now: now.getTime(), windowOpen: catalogWindowOpen(now) });
+  if (kind) Object.assign(state, await triggerCatalogJob(kind, state, state[kind]?.requested ? 'admin' : 'schedule', now));
+  if (changed || kind) await controlRef().set({ catalogState: state }, { merge: true });
+  return kind;
+}
+
+async function adminCatalog(user) {
+  requireAdmin(user);
+  const control = await loadControl();
+  const settings = normalizeCatalogSettings(control.catalogSettings);
+  const state = control.catalogState || {};
+  const now = Date.now();
+  const windowOpen = catalogWindowOpen(new Date(now));
+  const next = nextCatalogRuns(settings, state, { now, windowOpen });
+  const job = (kind) => {
+    const item = state[kind] || {};
+    return {
+      name: CATALOG_JOBS[kind],
+      triggeredAt: iso(item.triggeredAt),
+      trigger: item.trigger || null,
+      requested: Boolean(item.requested),
+      busy: isBusy(state, kind, now),
+      running: item.running ?? null,
+      lastExecution: item.lastExecution || null,
+      error: item.error || null,
+      errorAt: iso(item.errorAt),
+      statusError: item.statusError || null,
+      next: next[kind] ? new Date(next[kind]).toISOString() : null,
+    };
+  };
+  return {
+    term: SYNC_TERM,
+    settings: { ...settings, overrideUntil: settings.overrideUntil ? new Date(settings.overrideUntil).toISOString() : null },
+    choices: { openHours: OPEN_HOUR_CHOICES, closedHours: CLOSED_HOUR_CHOICES, syllabusDays: SYLLABUS_DAY_CHOICES, override: OVERRIDE_MODES },
+    windowOpen,
+    mode: next.mode || null,
+    emergency: isEmergencyStopped(control),
+    jobs: { courses: job('courses'), syllabi: job('syllabi') },
+    published: state.published || null,
+    headCheckedAt: iso(state.headCheckedAt),
+    blockedUntil: iso(state.blockedUntil),
+  };
+}
+
+async function adminCatalogAction(user, body) {
+  requireAdmin(user);
+  const action = String(body?.action || '');
+  const now = new Date();
+  if (action === 'save') {
+    let settings;
+    try { settings = validateCatalogSettings(body, now); } catch (error) { throw new HttpError(400, error.code, error.message); }
+    await controlRef().set({ catalogSettings: {
+      ...settings, overrideUntil: settings.overrideUntil ? Timestamp.fromDate(settings.overrideUntil) : null, updatedAt: Timestamp.fromDate(now), updatedBy: user.email,
+    } }, { merge: true });
+    await audit({
+      kind: 'admin-change', system: 'yzu', uid: user.uid, email: user.email, target: 'catalog', action: 'save', trigger: 'user',
+      detail: `${settings.paused ? '全部暫停' : '啟用'}、選課期間每 ${settings.openHours} 小時、非選課期間每 ${settings.closedHours} 小時、課綱每 ${settings.syllabusDays} 天${settings.syllabusInClosed ? '（非選課期間也抓）' : ''}、模式 ${settings.override}${settings.overrideUntil ? ` 到 ${settings.overrideUntil.toISOString()}` : ''}`,
+    });
+  } else if (action === 'run') {
+    const kind = String(body?.job || '');
+    if (!CATALOG_JOB_KINDS.includes(kind)) throw new HttpError(400, 'admin/bad-request', '不支援的工作。');
+    await requireRunning();
+    const control = await loadControl();
+    const state = control.catalogState || {};
+    if (CATALOG_JOB_KINDS.some((item) => isBusy(state, item, now.getTime()))) {
+      throw new HttpError(409, 'admin/busy', '有一個抓取工作正在執行（或剛觸發），請等它結束再試。');
+    }
+    const result = await triggerCatalogJob(kind, state, 'admin', now);
+    await controlRef().set({ catalogState: result }, { merge: true });
+    if (result[kind]?.error) throw new HttpError(502, 'admin/trigger-failed', `無法觸發：${result[kind].error}`);
+  } else if (action === 'refresh') {
+    const { state } = await refreshCatalogState(now, await loadControl(), { force: true });
+    await controlRef().set({ catalogState: state }, { merge: true });
+  } else {
+    throw new HttpError(400, 'admin/bad-request', '不支援的操作。');
+  }
+  return adminCatalog(user);
+}
+
 // ---------- 路由 ----------
 
 const routes = {
   'POST /api/seats/login/start': async (request) => startLogin(await authenticate(request)),
   'POST /api/seats/login/finish': async (request) => finishLogin(await authenticate(request), await readJson(request)),
+  'POST /api/seats/login/stored': async (request) => storedLogin(await authenticate(request)),
   'POST /api/seats/refresh': async (request) => refresh(await authenticate(request), await readJson(request)),
   'PUT /api/seats/watches': async (request) => putWatches(await authenticate(request), await readJson(request)),
   'DELETE /api/seats/session': async (request) => endSession(await authenticate(request)),
@@ -1970,6 +2287,8 @@ const routes = {
   'GET /api/seats/admin/audit': async (request) => adminAudit(await authenticate(request), request),
   'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request), await readJson(request)),
   'POST /api/seats/admin/emergency': async (request) => adminEmergency(await authenticate(request), await readJson(request)),
+  'GET /api/seats/admin/catalog': async (request) => adminCatalog(await authenticate(request)),
+  'POST /api/seats/admin/catalog': async (request) => adminCatalogAction(await authenticate(request), await readJson(request)),
   'POST /api/seats/tick': async (request) => { await verifyScheduler(request); return tick(); },
 };
 

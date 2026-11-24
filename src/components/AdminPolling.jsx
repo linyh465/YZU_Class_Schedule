@@ -22,9 +22,10 @@ export const KIND_LABEL = {
   'bot-prelogin': '選課開放前先登入',
   'deadline-reminder': '選課截止提醒',
   'admin-change': '管理員調整輪詢',
+  'catalog-run': '課程資料抓取',
 };
-const TARGET_LABEL = { sync: '全校人數同步', bot: '選課機器人', watch: '使用者追蹤', emergency: '緊急停止' };
-const ACTION_LABEL = { stop: '停止', pause: '暫停', resume: '繼續', interval: '改間隔', extend: '延長', until: '設定結束時間', saved: '更新', deleted: '刪除' };
+const TARGET_LABEL = { sync: '全校人數同步', bot: '選課機器人', watch: '使用者追蹤', emergency: '緊急停止', catalog: '課程資料排程', courses: '全校課程', syllabi: '課綱', manual: '使用說明書' };
+const ACTION_LABEL = { save: '儲存設定', stop: '停止', pause: '暫停', resume: '繼續', interval: '改間隔', extend: '延長', until: '設定結束時間', saved: '更新', deleted: '刪除' };
 
 export function formatTime(value, withDate = true) {
   if (!value) return '—';
@@ -187,7 +188,7 @@ export function PollingPanel({ user }) {
       {!watches.length && <p className="note">目前沒有使用者登入學校或追蹤課程。</p>}
       {watches.map((watch) => (
         <PollerCard key={watch.uid} icon={Users} title={watch.email || watch.uid}
-          subtitle={`${SYSTEM_LABEL.portalfun}・${watch.term || ''}・學校登入${watch.sessionValid ? `到 ${formatTime(watch.sessionExpiresAt)}` : '已失效'}${watch.telegramLinked ? '・Telegram 已連結' : ''}`}
+          subtitle={`${SYSTEM_LABEL.portalfun}・${watch.term || ''}・學校登入${watch.sessionValid ? `到 ${formatTime(watch.sessionExpiresAt)}` : '已失效'}`}
           state={watchState(watch)} paused={watch.adminPaused} intervalMin={watch.courses[0]?.intervalMin || 10} until={watch.pollUntil}
           busy={busy} onAction={act('watch', watch.uid)}
           rows={[['上次輪詢', formatTime(watch.lastTickAt)], ['權限期間到', watch.grantUntil ? formatTime(watch.grantUntil) : '不限']]}>

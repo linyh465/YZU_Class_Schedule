@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Minus, Pencil, Plus, QrCode, RefreshCw, ScrollText, Send, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, Bot, CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Minus, Pencil, Plus, QrCode, RefreshCw, ScrollText, Send, Trash2, Upload, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { buildIcs, shareUrl } from './model.js';
@@ -414,13 +414,19 @@ export function ScheduleDialog({ ws, onClose }) {
  * 所有工具的定義（手機清單與電腦版果凍選單共用）。
  * 回傳 { groups: [{ id, title, items: [{ id, icon, label, onClick, danger, end }] }], input }。
  */
-export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null }) {
+export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null, onAssistant = null, assistantEnd = '', onManual = null }) {
   const toast = useToast();
   const { t } = useI18n();
   const exports = useExports(ws);
   const updated = ws.catalog.meta?.generatedAt ? new Date(ws.catalog.meta.generatedAt) : null;
   const sheetName = ws.activeSheet.name;
   const groups = [
+    // 選課助手：有「餘額查詢」或「選課機器人」權限才會出現。
+    ...(onAssistant ? [{
+      id: 'assistant',
+      title: t('groupAssistant'),
+      items: [{ id: 'assistant', icon: Bot, label: t('assistantName'), end: assistantEnd, onClick: onAssistant }],
+    }] : []),
     {
       id: 'export',
       title: t('groupExport'),
@@ -462,6 +468,7 @@ export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, 
         { id: 'registration', icon: Clock, label: t('registration'), onClick: onSchedule },
         { id: 'data', icon: RefreshCw, label: t('dataUpdate'), end: updated ? `${updated.getMonth() + 1}/${updated.getDate()}` : '', onClick: onDataLog },
         { id: 'guide', icon: ScrollText, label: t('guidePrivacy'), onClick: onGuide },
+        ...(onManual ? [{ id: 'manual', icon: BookOpen, label: t('manualItem'), onClick: onManual }] : []),
         ...(onFeedback ? [{ id: 'feedback', icon: Send, label: t('feedbackItem'), onClick: onFeedback }] : []),
         ...(onStats ? [{ id: 'stats', icon: RefreshCw, label: t('statsItem'), onClick: onStats }] : []),
         ...(onShortcuts ? [{ id: 'shortcuts', icon: Clock, label: t('shortcutsItem'), onClick: onShortcuts }] : []),

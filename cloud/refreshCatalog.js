@@ -14,17 +14,33 @@ import {
 
 const baselineDirectory = fileURLToPath(new URL('../public/data/', import.meta.url));
 const portalCrawler = fileURLToPath(new URL('../scripts/crawl_course_messages.js', import.meta.url));
+const syllabusCrawler = fileURLToPath(new URL('../scripts/crawl_syllabi.js', import.meta.url));
+// 兩種工作（同一個映像檔、兩個 Cloud Run Job）：
+//   預設：全校課程清單與選課訊息，接著只補「新出現的課」的課綱。
+//   --syllabi：重抓還沒有每週進度的課綱（每次最多 SYLLABUS_MAX_REFRESH 門）。
+// 由 yzu-seats 依管理員在 /admin「課程資料排程」的設定觸發；每個請求之間至少間隔 1.5 秒。
+export const SYLLABUS_MODE = process.argv.includes('--syllabi');
 
-function runOfficialCrawler(directory, year, semester) {
+function runNode(script, args, label) {
   return new Promise((fulfill, reject) => {
-    const child = spawn(process.execPath, [portalCrawler, '--year', year, '--semester', semester,
-      '--delay', '1500', '--source-dir', directory, '--output-dir', directory], { stdio: 'inherit' });
+    const child = spawn(process.execPath, [script, ...args], { stdio: 'inherit' });
     child.once('error', reject);
     child.once('close', (code) => {
       if (code === 0) fulfill();
-      else reject(new Error(`Official crawler exited with status ${code}`));
+      else reject(new Error(`${label} exited with status ${code}`));
     });
   });
+}
+
+function runOfficialCrawler(directory, year, semester) {
+  return runNode(portalCrawler, ['--year', year, '--semester', semester,
+    '--delay', '1500', '--source-dir', directory, '--output-dir', directory], 'Official crawler');
+}
+
+function runSyllabusCrawler(directory, year, semester, refresh) {
+  const max = String(Math.min(2000, Math.max(0, Number.parseInt(process.env.SYLLABUS_MAX_REFRESH || '500', 10) || 0)));
+  return runNode(syllabusCrawler, ['--year', year, '--semester', semester, '--delay', '1500', '--data-dir', directory,
+    ...(refresh ? ['--refresh-incomplete', '--max-refresh', max] : [])], 'Syllabus crawler');
 }
 
 export async function inspectCatalog(directory, year, semester) {
@@ -73,7 +89,13 @@ async function main() {
     }
   }
 
-  await runOfficialCrawler(directory, year, semester);
+  if (SYLLABUS_MODE) {
+    await runSyllabusCrawler(directory, year, semester, true);
+  } else {
+    await runOfficialCrawler(directory, year, semester);
+    // 新出現的課補上課綱（已有的課綱不重抓）。
+    await runSyllabusCrawler(directory, year, semester, false);
+  }
   const { files, courseCount } = await inspectCatalog(directory, year, semester);
   const version = randomUUID();
   for (const name of files) {
@@ -91,9 +113,10 @@ async function main() {
     files,
     term: `${year}-${semester}`,
     courseCount,
+    mode: SYLLABUS_MODE ? 'syllabi' : 'courses',
     publishedAt: new Date().toISOString(),
   }, generation);
-  console.log(JSON.stringify({ severity: 'INFO', message: 'Official catalog published', version, courseCount, term: `${year}-${semester}` }));
+  console.log(JSON.stringify({ severity: 'INFO', message: 'Official catalog published', version, courseCount, mode: SYLLABUS_MODE ? 'syllabi' : 'courses', term: `${year}-${semester}` }));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -41,14 +41,17 @@ function BlockButton({ block, onOpen, style }) {
   const name = courseName(course, lang);
   const category = block.clash ? 'clash' : courseCategory(course);
   const tall = block.end - block.start >= 1;
+  const room = roomOf(block, lang);
+  const sep = lang === 'en' ? ' · ' : '・';
+  // 地點放在教師前面：格子太小被截斷時，先被截掉的是教師而不是地點。
   return (
-    <button type="button" className={`block ${category}`} style={style} onClick={() => onOpen(course)}
-      aria-label={t('blockAria', name, dayLabel(block.day, lang, 'long'), block.start, block.end, block.clash)}>
+    <button type="button" className={`block ${category} ${tall ? '' : 'short'}`} style={style} onClick={() => onOpen(course)}
+      aria-label={`${t('blockAria', name, dayLabel(block.day, lang, 'long'), block.start, block.end, block.clash)}${sep}${room}`} title={`${name}${sep}${room}`}>
       <span className="name">{name}</span>
-      {block.clash ? <span className="flag">{t('clash')}</span> : (
+      {block.clash ? <span className="flag">{t('clash')}{sep}{room}</span> : (
         <>
-          {tall && <span className="sub">{teacherName(course, lang)}{lang === 'en' ? ' · ' : '・'}{roomOf(block, lang)}</span>}
-          <span className="code">{courseKey(course).replace('_', '')} · {courseTypeLabel(course, lang)} · {credits(course)}</span>
+          <span className="sub"><span className="room">{room}</span>{tall && <>{sep}{teacherName(course, lang)}</>}</span>
+          {tall && <span className="code">{courseKey(course).replace('_', '')} · {courseTypeLabel(course, lang)} · {credits(course)}</span>}
         </>
       )}
     </button>
@@ -106,7 +109,7 @@ export function DayView({ courses, conflicts, day, setDay, onOpen }) {
         <div className="agenda-time">{PERIOD_TIMES[block.start][0]}<small>{PERIOD_TIMES[block.end][1]}</small></div>
         <button type="button" className={`block ${block.clash ? 'clash' : courseCategory(block.course)}`} onClick={() => onOpen(block.course)}>
           <span className="name" style={{ fontSize: 17 }}>{courseName(block.course, lang)}</span>
-          <span className="sub">{[t('periodsLabel', block.start, block.end), teacherName(block.course, lang), roomOf(block, lang)].join(lang === 'en' ? ' · ' : '・')}</span>
+          <span className="sub">{[t('periodsLabel', block.start, block.end), roomOf(block, lang), teacherName(block.course, lang)].join(lang === 'en' ? ' · ' : '・')}</span>
           <span className="code">{courseKey(block.course).replace('_', '')} · {courseTypeLabel(block.course, lang)} · {credits(block.course)}{block.clash ? ` · ${t('clash')}` : ''}</span>
         </button>
       </div>,

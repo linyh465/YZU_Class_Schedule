@@ -40,6 +40,8 @@ gcp services enable run.googleapis.com cloudbuild.googleapis.com cloudscheduler.
 gcp firestore fields ttls update expireAt --collection-group=seatAudit --disable-ttl --async >/dev/null 2>&1 || true
 # 短網址（R12）7 天後由 Firestore TTL 自動刪除。
 gcp firestore fields ttls update expireAt --collection-group=shortLinks --enable-ttl --async >/dev/null 2>&1 || true
+# 站內通知（inbox/{uid}/items）120 天後由 Firestore TTL 自動刪除。
+gcp firestore fields ttls update expireAt --collection-group=items --enable-ttl --async >/dev/null 2>&1 || true
 
 ensure_account yzu-seats-run 'YZU seat query service'
 ensure_account yzu-seats-timer 'YZU seat query scheduler'
@@ -92,6 +94,17 @@ gcp run deploy "$service" --region="$region" --image="$image" --service-account=
   --cpu=1 --memory=512Mi --concurrency=20 --min-instances=0 --max-instances=1 --timeout=120s \
   --no-invoker-iam-check
 url="$(gcp run services describe "$service" --region="$region" --format='value(status.url)')"
+# 課程資料排程（/admin「資料排程」）：yzu-seats 依管理員的設定觸發兩個抓取工作，需要它們的 invoker 與 viewer 權限。
+for job in yzu-catalog-refresh yzu-syllabus-refresh; do
+  if gcp run jobs describe "$job" --region="$region" >/dev/null 2>&1; then
+    for role in roles/run.invoker roles/run.viewer; do
+      gcp run jobs add-iam-policy-binding "$job" --region="$region" --member="serviceAccount:$(identity yzu-seats-run)" --role="$role" >/dev/null
+    done
+  else
+    printf 'Cloud Run job %s not found; run cloud/deploy.sh first so the admin catalog schedule can trigger it.
+' "$job"
+  fi
+done
 gcp run services update "$service" --region="$region" --update-env-vars="SEAT_TICK_AUDIENCE=${url}" >/dev/null
 
 # 每分鐘觸發；沒有人設 5 分鐘以下的間隔時，每分鐘的排程只讀一次控制文件就結束（完整的一輪仍是每 5 分鐘）。

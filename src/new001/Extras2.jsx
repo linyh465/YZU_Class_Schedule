@@ -2,7 +2,7 @@
 // 第二批新功能的對話框：
 //   F10 課表配色　F11 寫入 Google 日曆　F15 回報問題與建議　F16 鍵盤快捷鍵　F20 使用統計（公開、匿名）
 import React, { useEffect, useState } from 'react';
-import { BarChart3, CalendarPlus, Keyboard, MessageSquare, Palette } from 'lucide-react';
+import { Activity, BarChart3, BellRing, Bot, CalendarPlus, Cloud, Eye, Gauge, Keyboard, MessageSquare, Palette, RefreshCw, Users } from 'lucide-react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { COLOR_CATS, COLOR_PRESETS } from './colors.js';
@@ -121,35 +121,72 @@ export function FeedbackDialog({ user, onClose }) {
   );
 }
 
-export function StatsDialog({ onClose }) {
+const STAT_GROUPS = [
+  { id: 'community', tiles: [['users', Users], ['active7d', Activity], ['cloudSchedules', Cloud]] },
+  { id: 'service', tiles: [['watchers', BellRing], ['watchedCourses', Eye], ['bots', Bot], ['seatCourses', Gauge]] },
+];
+
+/** F20：公開的匿名使用統計（分成「社群」與「選課服務」兩組，附活躍度與人數涵蓋率）。 */
+export function StatsDialog({ courseCount = 0, onClose }) {
   const { t, lang } = useI18n();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState(false);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let alive = true;
+    setError(false);
     fetch('/api/seats/public-stats', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('stats'))))
       .then((value) => { if (alive) setStats(value); })
       .catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
-  }, []);
-  const tiles = stats ? [
-    ['users', stats.users], ['active7d', stats.active7d], ['cloudSchedules', stats.cloudSchedules],
-    ['watchers', stats.watchers], ['watchedCourses', stats.watchedCourses], ['bots', stats.bots], ['seatCourses', stats.seatCourses],
-  ] : [];
+  }, [round]);
+  const locale = lang === 'en' ? 'en-US' : 'zh-TW';
+  const number = (value) => (value == null ? '—' : Number(value).toLocaleString(locale));
+  const labels = t('statsLabels');
+  const ratio = (part, whole) => (part == null || !whole ? null : Math.max(0, Math.min(100, Math.round((part / whole) * 100))));
+  const meters = stats ? [
+    ['statsActiveRate', ratio(stats.active7d, stats.users), t('statsActiveRateNote', number(stats.active7d), number(stats.users))],
+    ['statsCoverage', ratio(stats.seatCourses, courseCount), t('statsCoverageNote', number(stats.seatCourses), number(courseCount))],
+  ].filter(([, value]) => value != null) : [];
   return (
     <Dialog label={t('statsItem')} onClose={onClose}>
       <DialogHead kicker={t('statsKicker')} title={t('statsItem')} sub={t('statsSub')} onClose={onClose}
-        lead={<span className="avatar" style={{ width: 48, height: 48 }} aria-hidden="true"><BarChart3 size={22} /></span>} />
-      {error && <p className="warn">{t('statsFailed')}</p>}
-      {!stats && !error && <div className="skeleton" style={{ height: 120 }} />}
+        lead={<span className="avatar stats-lead" aria-hidden="true"><BarChart3 size={22} /></span>} />
+      {error && <p className="warn" role="alert">{t('statsFailed')}</p>}
+      {!stats && !error && <div className="skeleton" style={{ height: 180 }} />}
       {stats && (
-        <>
-          <div className="admin-stats">
-            {tiles.map(([key, value]) => <div key={key} className="admin-stat"><b>{value == null ? '—' : Number(value).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW')}</b><span>{t('statsLabels')[key]}</span></div>)}
+        <div className="stats-board">
+          {STAT_GROUPS.map((group) => (
+            <section key={group.id} className="stats-group" aria-label={t('statsGroups')[group.id]}>
+              <div className="kicker">{t('statsGroups')[group.id]}</div>
+              <div className="stats-tiles">
+                {group.tiles.map(([key, Icon]) => (
+                  <div key={key} className={`stats-tile ${stats[key] ? '' : 'zero'}`}>
+                    <span className="stats-icon" aria-hidden="true"><Icon size={17} /></span>
+                    <b className="stats-num">{number(stats[key])}</b>
+                    <span className="stats-label">{labels[key]}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+          {meters.length > 0 && (
+            <section className="stats-group">
+              {meters.map(([key, value, note]) => (
+                <div key={key} className="stats-meter">
+                  <div className="stats-meter-head"><span>{t(key)}</span><b className="mono">{value}%</b></div>
+                  <div className="stats-bar" role="progressbar" aria-label={t(key)} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></div>
+                  <small className="note">{note}</small>
+                </div>
+              ))}
+            </section>
+          )}
+          <div className="stats-foot">
+            <span className="note">{t('statsAt', new Date(stats.generatedAt).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}{stats.term ? `・${stats.term}` : ''}</span>
+            <button type="button" className="btn ghost sm" onClick={() => setRound((n) => n + 1)}><RefreshCw size={13} />{t('statsReload')}</button>
           </div>
-          <p className="note">{t('statsAt', new Date(stats.generatedAt).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</p>
-        </>
+        </div>
       )}
     </Dialog>
   );

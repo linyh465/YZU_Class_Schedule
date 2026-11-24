@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BellRing, BookOpenCheck, Bot, GraduationCap, History, LogIn, Palette, Users, LogOut, RefreshCw, School, Shield, User } from 'lucide-react';
+import { Bell, BellRing, BookOpenCheck, GraduationCap, History, LogIn, Palette, Users, LogOut, RefreshCw, Shield, User } from 'lucide-react';
 import { Dialog, DialogHead, initialOf, useToast } from './ui.jsx';
-import { hasVault, openVault } from './vault.js';
 import { deptLabel } from './model.js';
-import { LANG_NAMES, LANGS, errorMessage, useI18n } from './i18n.js';
+import { LANG_NAMES, LANGS, useI18n } from './i18n.js';
 import { HTML_LANG } from './i18nMore.js';
 
 const PROFILE_KEY = 'yzu_new001_profile';
@@ -52,7 +51,7 @@ export function ThemeSwitch({ theme }) {
   );
 }
 
-export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, courseBot = false, onClose, onProfile, onBot, onPortal = null, onCredits = null, onFriends = null, onReview = null, onColors = null, onSchool, onTrack, onNotify, onSignIn, onSignOut }) {
+export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, onClose, onProfile, onPortal = null, onCredits = null, onFriends = null, onReview = null, onColors = null, onHistory = null, onTrack, onNotify, onSignIn, onSignOut }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
   const [position, setPosition] = useState({ top: 0, right: 12, maxHeight: 400 });
@@ -99,8 +98,7 @@ export function AvatarMenu({ anchor, user, profile, departments, sync, theme, is
     onColors && [Palette, t('colorsItem'), onColors],
     seats.enabled && onTrack && [BellRing, t('trackItem'), onTrack],
     onNotify && [Bell, t('notifyItem'), onNotify],
-    courseBot && user && onBot && [Bot, t('botItem'), onBot],
-    seats.enabled && [School, `${t('schoolItem')}${seats.signedInSchool ? t('schoolSignedIn') : ''}`, onSchool],
+    onHistory && [History, t('inboxHistory'), onHistory],
     sync.retry && [RefreshCw, t('syncNow'), sync.retry],
   ].filter(Boolean);
   return (
@@ -160,128 +158,6 @@ export function ProfileDialog({ user, profile, setProfile, departments, onClose 
       <p className="note">{t('profileNote')}</p>
       <div className="actions"><button type="button" className="btn primary" onClick={() => { setProfile(form); toast(t('saved')); onClose(); }}>{t('save')}</button></div>
     </Dialog>
-  );
-}
-
-export function SchoolLoginDialog({ seats, onClose }) {
-  const toast = useToast();
-  const { t, lang } = useI18n();
-  const [challenge, setChallenge] = useState(null);
-  const [form, setForm] = useState({ account: '', password: '', code: '' });
-  const [passphrase, setPassphrase] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  // 驗證碼自動辨識（伺服器取得）；失敗或使用者選擇時改成手動輸入。
-  const [manual, setManual] = useState(false);
-  const autoCode = Boolean(challenge?.autoCaptcha) && !manual;
-
-  const loadCaptcha = async () => {
-    setBusy(true); setError('');
-    try { setChallenge(await seats.startLogin()); setForm((f) => ({ ...f, code: '' })); } catch (e) { setError(errorMessage(e, lang)); } finally { setBusy(false); }
-  };
-  useEffect(() => { if (!seats.signedInSchool) loadCaptcha(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const submit = async (event) => {
-    event.preventDefault();
-    setBusy(true); setError('');
-    try {
-      await seats.finishLogin({ loginId: challenge.loginId, ...form, code: autoCode ? '' : form.code });
-      setForm({ account: '', password: '', code: '' });
-      toast(t('schoolSignedInToast'));
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e, lang));
-      // 自動驗證碼沒過時改成手動輸入。
-      if (e.code === 'seats/login-captcha' && autoCode) setManual(true);
-      if (['seats/login-expired', 'seats/login-captcha', 'seats/login-failed', 'seats/login-credentials'].includes(e.code)) loadCaptcha();
-    } finally { setBusy(false); }
-  };
-
-  return (
-    <Dialog label={t('schoolLabel')} onClose={onClose}>
-      <DialogHead kicker={t('schoolKicker')} title={t('schoolTitle')} onClose={onClose} />
-      {seats.signedInSchool ? (
-        <>
-          <p>{t('schoolSignedInText', seats.accountHint, seats.expiresAt?.toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW'))}</p>
-          <WatchList seats={seats} />
-          <TelegramRow seats={seats} />
-          <div className="actions"><button type="button" className="btn danger" disabled={busy} onClick={async () => {
-            setBusy(true);
-            try { await seats.logout(); toast(t('schoolLoggedOut')); onClose(); } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
-          }}>{t('schoolLogout')}</button></div>
-        </>
-      ) : (
-        <form onSubmit={submit}>
-          <p className="note" style={{ marginTop: 0 }}>{t('schoolNote')}</p>
-          <div className="grid2">
-            <div><label className="label" htmlFor="s-acc">{t('account')}</label><input id="s-acc" className="field" autoComplete="username" placeholder={t('accountHint')} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value.trim() })} required /></div>
-            <div><label className="label" htmlFor="s-pwd">{t('password')}</label><input id="s-pwd" className="field" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
-          </div>
-          {hasVault() && (
-            <div className="row">
-              <input className="field" style={{ flex: 1 }} type="password" aria-label={t('passphrase')} placeholder={t('vaultUse')} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-              <button type="button" className="btn" onClick={async () => {
-                try { const v = await openVault(passphrase); setForm((f) => ({ ...f, account: v.account, password: v.password })); setPassphrase(''); } catch (e) { toast(errorMessage(e, lang), 'error'); }
-              }}>{t('fillIn')}</button>
-            </div>
-          )}
-          {autoCode ? (
-            <p className="note ok" style={{ marginTop: 14 }}>
-              {t('captchaAuto')}{' '}
-              <button type="button" className="btn ghost sm" onClick={() => setManual(true)}>{t('captchaManual')}</button>
-            </p>
-          ) : (
-            <>
-              <label className="label" htmlFor="s-code" style={{ marginTop: 14 }}>{t('captcha')}</label>
-              <div className="captcha">
-                {challenge ? <img src={challenge.captcha} alt={t('captchaAlt')} /> : <span className="note">{busy ? t('captchaLoading') : t('captchaNone')}</span>}
-                <input id="s-code" className="field" style={{ width: 140 }} autoComplete="off" inputMode="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} required />
-                <button type="button" className="btn" onClick={loadCaptcha} disabled={busy}>{t('captchaNew')}</button>
-              </div>
-            </>
-          )}
-          {error && <div className="alert" role="alert" style={{ marginTop: 14 }}>{error}</div>}
-          <div className="actions"><button type="submit" className="btn primary" disabled={busy || !challenge}>{busy ? t('working') : t('signInAction')}</button></div>
-        </form>
-      )}
-    </Dialog>
-  );
-}
-
-function WatchList({ seats }) {
-  const toast = useToast();
-  const { t, lang } = useI18n();
-  if (!seats.watches.length) {
-    return <p className="note">{t('watchNone', !seats.permissions.seatWatch.activeNow)}</p>;
-  }
-  return (
-    <div className="list" style={{ margin: '8px 0' }}>
-      {seats.watches.map((item) => {
-        const last = item.lastSeat;
-        return (
-          <div key={item.key} className="row">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{item.name}</div>
-              <div className="note">{t('watchMeta', item.key.replace('_', ' '), item.intervalMin, last ? `${last.e}/${last.l}` : '')}</div>
-            </div>
-            <button type="button" className="btn" onClick={async () => { try { await seats.unwatch(item.key); } catch (e) { toast(errorMessage(e, lang), 'error'); } }}>{t('stop')}</button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function TelegramRow({ seats }) {
-  const toast = useToast();
-  const { t, lang } = useI18n();
-  return (
-    <div className="row">
-      <span style={{ flex: 1 }}>{seats.telegramLinked ? t('telegramLinked') : t('telegramOffer')}</span>
-      {!seats.telegramLinked && <button type="button" className="btn" onClick={async () => {
-        try { const { url } = await seats.telegramLink(); window.open(url, '_blank', 'noopener'); } catch (e) { toast(errorMessage(e, lang), 'error'); }
-      }}>{t('telegramLink')}</button>}
-    </div>
   );
 }
 
