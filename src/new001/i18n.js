@@ -135,7 +135,6 @@ const zh = {
   schoolItem: '學校登入（餘額）',
   schoolSignedIn: '・已登入',
   adminItem: '權限管理',
-  backToClassic: '回到舊版介面',
   accountMenu: '帳號選單',
 
   // 找課
@@ -553,7 +552,6 @@ const en = {
   schoolItem: 'School sign-in (seats)',
   schoolSignedIn: ' · signed in',
   adminItem: 'Permissions',
-  backToClassic: 'Back to the classic version',
   accountMenu: 'Account menu',
 
   search: 'Search',

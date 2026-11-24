@@ -197,7 +197,8 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
       {ws.catalog.status === 'ready' && (
         <>
           <div className="kicker">{active ? t('resultCount', results.length) : t('courseCount', ws.catalog.courses.length)}</div>
-          {active ? (
+          {/* 沒有任何篩選時也列出全部課程（分頁顯示）。 */}
+          {(
             <div className="results">
               {results.slice(0, limit).map((course) => {
                 const added = ws.hasCourse(course);
@@ -230,7 +231,7 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
               {results.length > limit && <button type="button" className="btn ghost" onClick={() => setLimit((n) => n + PAGE)}>{t('showMore', results.length - limit)}</button>}
               {!results.length && <p className="muted">{t('noResults')}</p>}
             </div>
-          ) : <p className="note">{t('searchHint')}</p>}
+          )}
         </>
       )}
       {timeOpen && (

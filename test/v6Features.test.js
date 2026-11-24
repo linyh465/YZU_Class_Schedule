@@ -199,3 +199,33 @@ describe('使用說明書星圖', async () => {
     assert.equal(publishedSet({ enabled: false, notes: ['home'] }, ['home']).size, 0);
   });
 });
+
+describe('登入同步：本機與雲端課表', async () => {
+  const { loginSyncPlan, mergeLocalIntoCloud, workspaceFingerprint, workspaceSummary } = await import('../src/lib/loginSync.js');
+  const sheet = (id, name, ids, extra = {}) => ({ id, name, courses: ids.map((courseId) => ({ id: courseId })), ...extra });
+  const state = (sheets) => ({ workspaces: { '115-2': { activeSheetId: sheets[0]?.id, sheets } } });
+  const empty = state([sheet('s1', '主要課表', [])]);
+  const local = state([sheet('s1', '主要課表', ['EEA305_A'])]);
+  const cloud = state([sheet('s1', '主要課表', ['MT110_A']), sheet('sheet-portal', 'Portal', ['MT110_A'], { source: 'portal' })]);
+
+  it('四種情況', () => {
+    assert.equal(loginSyncPlan(empty, empty), 'none');
+    assert.equal(loginSyncPlan(empty, local), 'upload');
+    assert.equal(loginSyncPlan(cloud, empty), 'cloud');
+    assert.equal(loginSyncPlan(cloud, local), 'ask');
+  });
+
+  it('處理過、本機沒有再改動就不再詢問；本機改了會再問', () => {
+    const handled = workspaceFingerprint(local);
+    assert.equal(loginSyncPlan(cloud, local, handled), 'cloud');
+    assert.equal(loginSyncPlan(cloud, state([sheet('s1', '主要課表', ['EEA305_A', 'EL235_D'])]), handled), 'ask');
+  });
+
+  it('本機合併成新的工作表，不重複併入 Portal 課表；計數不含 Portal 課表', () => {
+    const localWithPortal = state([sheet('s1', '主要課表', ['EEA305_A']), sheet('sheet-portal', 'Portal', ['X_A'], { source: 'portal' })]);
+    const merged = mergeLocalIntoCloud(cloud, localWithPortal).workspaces['115-2'].sheets;
+    assert.equal(merged.filter((item) => item.source === 'portal').length, 1);
+    assert.equal(merged.length, 3);
+    assert.deepEqual(workspaceSummary(cloud), { sheets: 1, courses: 1 });
+  });
+});

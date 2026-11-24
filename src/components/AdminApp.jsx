@@ -24,6 +24,7 @@ import { useTheme } from '../new001/ui.jsx';
 import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
 import { CatalogPanel } from './AdminCatalog.jsx';
 import { ManualAdmin } from './AdminManual.jsx';
+import { ReviewsPanel } from './AdminReviews.jsx';
 import { FeedbackPanel, OverviewPanel, SitePanel, SystemPanel } from './AdminSite.jsx';
 import { GrantTable } from './AdminGrants.jsx';
 import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
@@ -404,7 +405,7 @@ function SeatSettings({ db, user }) {
   );
 }
 
-const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['catalog', '資料排程'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['system', '系統運行'], ['manual', '使用說明書']];
+const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['catalog', '資料排程'], ['audit', '系統紀錄'], ['reviews', '評論審核'], ['feedback', '回饋'], ['system', '系統運行'], ['manual', '使用說明書']];
 const TAB_IDS = TABS.map(([id]) => id);
 
 function AdminConsole({ auth, db, user, theme }) {
@@ -480,6 +481,7 @@ function AdminConsole({ auth, db, user, theme }) {
       {view === 'site' && <SitePanel db={db} user={user} />}
       {view === 'system' && <SystemPanel user={user} users={users} />}
       {view === 'feedback' && <FeedbackPanel db={db} />}
+      {view === 'reviews' && <ReviewsPanel db={db} users={users} />}
       {view === 'grants' && (<>
       {ADMIN_ONLY_FEATURES.length > 0 && <AdminOnlyPanel />}
 

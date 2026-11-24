@@ -157,6 +157,11 @@ service cloud.firestore {
       allow delete: if (signedInGoogle() && request.auth.uid == uid) || isSuperAdmin();
     }
 
+    // 管理員「評論審核」：跨課程列出所有評價（collection group 查詢）。
+    match /{path=**}/votes/{voteId} {
+      allow list: if isSuperAdmin();
+    }
+
     // 短網址（R12）：shortLinks/{代碼}，內容只有分享連結裡原本就有的課號；7 天後由 TTL 刪除。
     match /shortLinks/{code} {
       allow get: if code.matches('^[A-Za-z0-9]{8}$');

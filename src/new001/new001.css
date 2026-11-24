@@ -747,3 +747,8 @@
 .n1 .syllabus-text { margin: 0; white-space: pre-line; line-height: 1.75; font-size: 13.5px; }
 .n1 .syllabus-grading { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; }
 .n1 .syllabus-grading li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line-soft); padding: 3px 0; font-size: 13.5px; }
+
+/* 登入同步：本機與雲端比較 */
+.n1 .sync-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.n1 .sync-compare > div { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--raised); }
+.n1 .sync-compare small { display: block; color: var(--muted); font-size: 12px; }

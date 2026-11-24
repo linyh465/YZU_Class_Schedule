@@ -73,7 +73,7 @@ function GoogleMark() {
 }
 
 function Inner({ account }) {
-  const { user, db, permissions, controller, sync, onSignIn, onSignOut, isAdmin } = account;
+  const { user, db, permissions, controller, sync, syncChoice = null, onSignIn, onSignOut, isAdmin } = account;
   // 全站設定：公告、維護模式、管理員關閉的功能。
   const site = useSiteConfig(db).config;
   const courseBot = Boolean(permissions?.courseBot) && siteFlag(site, 'courseBot');
@@ -135,7 +135,6 @@ function Inner({ account }) {
   const [renaming, setRenaming] = useState(null);
   const [incoming, setIncoming] = useState(null);
   const toolsButtonRef = useRef(null);
-  const sep = lang === 'en' ? ' · ' : '・';
 
   // 書籤小工具送來的 Portal 課表（#portal=...）：目錄載入後先預覽，使用者確認才寫入。
   useEffect(() => {
@@ -490,7 +489,7 @@ function Inner({ account }) {
       {user
         ? <button type="button" className="btn danger" onClick={onSignOut}>{t('signOut')}</button>
         : <button type="button" className="btn primary" style={{ height: 48 }} onClick={onSignIn} disabled={!onSignIn}>{t('signInGoogleLong')}</button>}
-      <p className="note" style={{ textAlign: 'center' }}>{termKey(ws.term)}{sep}<a href="/classic">{t('backToClassic')}</a></p>
+      <p className="note" style={{ textAlign: 'center' }}>{termKey(ws.term)}</p>
     </>
   );
 
@@ -592,6 +591,23 @@ function Inner({ account }) {
           onSettings={user && db && notifyOn ? () => setDialog('notify') : null} onClose={() => setDialog(null)} />
       )}
       {dialog === 'inboxHistory' && user && db && <InboxHistoryDialog inbox={inbox} onClose={() => setDialog(null)} />}
+      {syncChoice && (
+        <Dialog label={t('syncChoiceTitle')} onClose={() => syncChoice.choose('cloud')}>
+          <DialogHead kicker={t('syncChoiceKicker')} title={t('syncChoiceTitle')} sub={t('syncChoiceSub')} onClose={() => syncChoice.choose('cloud')} />
+          <div className="sync-compare">
+            <div><small>{t('syncChoiceLocal')}</small><b>{t('syncChoiceCount', syncChoice.local.sheets, syncChoice.local.courses)}</b></div>
+            <div><small>{t('syncChoiceCloud')}</small><b>{t('syncChoiceCount', syncChoice.cloud.sheets, syncChoice.cloud.courses)}</b></div>
+          </div>
+          <div className="choice-list">
+            {['merge', 'cloud', 'local'].map((value) => (
+              <button key={value} type="button" className={`choice ${value === 'merge' ? 'on' : ''}`} style={{ textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => { if (value === 'local' && !window.confirm(t('syncChoiceLocalConfirm'))) return; syncChoice.choose(value); toast(t('syncChoiceDone')[value]); }}>
+                <span><b>{t('syncChoiceOptions')[value][0]}</b><small>{t('syncChoiceOptions')[value][1]}</small></span>
+              </button>
+            ))}
+          </div>
+        </Dialog>
+      )}
       {dialog === 'manual' && manual.enabled && <Suspense fallback={null}><ManualDialog published={manual.notes} onClose={() => setDialog(null)} /></Suspense>}
       {dialog === 'credits' && <CreditsDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'friends' && <FriendsDialog ws={ws} onClose={() => setDialog(null)} />}
