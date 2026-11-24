@@ -83,4 +83,6 @@ export const botApi = {
   runNow: (user) => seatApi(user, 'POST', 'bot/run'),
   testLogin: (user) => seatApi(user, 'POST', 'bot/test-login'),
   schedule: (user) => seatApi(user, 'POST', 'bot/schedule'),
+  check: (user, courses) => seatApi(user, 'POST', 'bot/check', { courses }),
+  drop: (user, key) => seatApi(user, 'POST', 'bot/drop', { key, confirm: true }),
 };

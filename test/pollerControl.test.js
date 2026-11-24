@@ -19,10 +19,14 @@ describe('管理員輪詢操作驗證', () => {
     assert.throws(() => normalizePollerAction({ target: 'x', action: 'pause' }, now), { code: 'admin/bad-request' });
   });
 
-  it('間隔至少 5 分鐘、以 5 分鐘為單位', () => {
+  it('機器人與追蹤最短 1 分鐘；全校同步的其他系所至少 5 分鐘；熱門系所 1–5 分鐘', () => {
     assert.equal(normalizePollerAction({ target: 'bot', uid: UID, action: 'interval', intervalMin: 15 }, now).intervalMin, 15);
-    assert.throws(() => normalizePollerAction({ target: 'bot', uid: UID, action: 'interval', intervalMin: 3 }, now), { code: 'admin/bad-interval' });
+    assert.equal(normalizePollerAction({ target: 'bot', uid: UID, action: 'interval', intervalMin: 1 }, now).intervalMin, 1);
     assert.throws(() => normalizePollerAction({ target: 'bot', uid: UID, action: 'interval', intervalMin: 12 }, now), { code: 'admin/bad-interval' });
+    assert.throws(() => normalizePollerAction({ target: 'sync', action: 'interval', intervalMin: 3 }, now), { code: 'admin/bad-interval' });
+    assert.equal(normalizePollerAction({ target: 'sync', action: 'priority', priorityMin: 1 }, now).priorityMin, 1);
+    assert.throws(() => normalizePollerAction({ target: 'sync', action: 'priority', priorityMin: 10 }, now), { code: 'admin/bad-interval' });
+    assert.throws(() => normalizePollerAction({ target: 'bot', uid: UID, action: 'priority', priorityMin: 1 }, now), { code: 'admin/bad-interval' });
   });
 
   it('延長只接受 1 小時、1 天、7 天', () => {

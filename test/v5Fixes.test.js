@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import { createCaptchaReader, decodeImage, trimImage } from '../cloud/captchaOcr.js';
 import { listPayload } from '../cloud/botPortal.js';
+import { captchaFromCookies } from '../cloud/seatPortal.js';
 import {
   OFF_PERIOD_SYNC_MIN, applyBotResults, boardUnchanged, formatBotFailure, planCatalogSync, seatSignature, shouldKeepAlive, syncIntervals, tickMetric,
 } from '../cloud/botLogic.js';
@@ -106,5 +107,14 @@ describe('匯入：新增為新的工作表（R43）', () => {
     assert.deepEqual(result.map((sheet) => sheet.name), ['主修', '主修 (2)', '主修 (3)', '通識']);
     assert.deepEqual(result.slice(1).map((sheet) => sheet.id), ['sheet-import-42-0', 'sheet-import-42-1', 'sheet-import-42-2']);
     assert.equal(result[0], list[0]);
+  });
+});
+
+describe('餘額查詢登入：驗證碼自動帶入', () => {
+  it('讀 CheckCode cookie（大小寫不拘），格式不對或沒有時回傳空字串', () => {
+    assert.equal(captchaFromCookies({ 'ASP.NET_SessionId': 'x', CheckCode: 'A1B2' }), 'A1B2');
+    assert.equal(captchaFromCookies({ checkcode: ' 7Q9Z ' }), '7Q9Z');
+    assert.equal(captchaFromCookies({ CheckCode: 'bad code!' }), '');
+    assert.equal(captchaFromCookies({}), '');
   });
 });

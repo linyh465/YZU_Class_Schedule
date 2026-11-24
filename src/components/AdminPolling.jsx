@@ -1,10 +1,12 @@
 // src/components/AdminPolling.jsx
 // 權限頁的「輪詢狀態」與「系統紀錄」：透過 /api/seats/admin/*（只有最高管理員可用）讀取與控制。
 import React, { useCallback, useEffect, useState } from 'react';
+import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { Bot, Pause, Play, RefreshCw, School, Timer, Users } from 'lucide-react';
 import { seatApi } from '../new001/seats.js';
 
-const INTERVALS = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
+// 最短 1 分鐘（全校同步的「其他系所」至少 5 分鐘）。
+const INTERVALS = INTERVAL_CHOICES;
 const EXTENDS = [[60, '+1 小時'], [1440, '+1 天'], [10080, '+7 天']];
 const SYSTEM_LABEL = { portalfun: '全校課程查詢系統', isdna1: '選課系統', yzu: '本站' };
 export const KIND_LABEL = {
@@ -42,7 +44,7 @@ function toLocalInput(value) {
 const expired = (value) => Boolean(value) && new Date(value) <= new Date();
 
 /** 一個輪詢項目：狀態、間隔、結束時間與控制按鈕。 */
-function PollerCard({ icon: Icon, title, subtitle, state, rows, paused, intervalMin, until, busy, onAction, children, canControl = true }) {
+function PollerCard({ icon: Icon, title, subtitle, state, rows, paused, intervalMin, until, busy, onAction, children, canControl = true, minInterval = 1 }) {
   const [draft, setDraft] = useState(toLocalInput(until));
   useEffect(() => { setDraft(toLocalInput(until)); }, [until]);
   return (
@@ -67,7 +69,7 @@ function PollerCard({ icon: Icon, title, subtitle, state, rows, paused, interval
           <label className="admin-inline">
             <span>每</span>
             <select className="field sm" value={intervalMin} disabled={busy} onChange={(e) => onAction({ action: 'interval', intervalMin: Number(e.target.value) })}>
-              {INTERVALS.map((n) => <option key={n} value={n}>{n} 分鐘</option>)}
+              {INTERVALS.filter((n) => n >= minInterval).map((n) => <option key={n} value={n}>{n} 分鐘</option>)}
             </select>
           </label>
           <span className="poll-until">
@@ -143,7 +145,7 @@ export function PollingPanel({ user }) {
         <div className="admin-card-head">
           <span className="avatar" aria-hidden="true"><Timer size={17} /></span>
           <div className="admin-who">
-            <div className="admin-name">排程：每 5 分鐘一輪</div>
+            <div className="admin-name">排程：{data.load?.fastTick ? '每分鐘一輪（有人用 5 分鐘以下的間隔）' : '每 5 分鐘一輪（有人設 5 分鐘以下時改成每分鐘）'}</div>
             <div className="note">
               {tick ? `上一輪 ${formatTime(tick.at)}（${Math.round((tick.durationMs || 0) / 1000)} 秒）・同步 ${tick.catalogDepts || 0} 個系所・追蹤查詢 ${tick.watchDepts || 0} 個・${tick.watchers || 0} 位使用者追蹤中・機器人執行 ${tick.bots || 0} 次・通知 ${tick.notified || 0} 則・保持學校登入 ${tick.kept || 0} 個`
                 : '還沒有排程紀錄。'}
@@ -155,14 +157,22 @@ export function PollingPanel({ user }) {
       </div>
 
       <PollerCard icon={School} title="全校選課人數同步" subtitle={`${SYSTEM_LABEL.portalfun}・${sync.term || '未設定學期'}・用管理員的學校登入`}
-        state={syncState(sync)} paused={sync.paused} intervalMin={sync.intervalMin} until={sync.until} busy={busy} onAction={act('sync')}
+        state={syncState(sync)} paused={sync.paused} intervalMin={sync.intervalMin} until={sync.until} busy={busy} onAction={act('sync')} minInterval={5}
         rows={[
           ['上次同步', formatTime(sync.lastRunAt)],
           ['下次約', sync.paused ? '—' : formatTime(sync.nextAt)],
           ['已同步系所', `${sync.syncedDepts}/${sync.totalDepts || '?'}`],
           ['最新／最舊', `${formatTime(sync.newestAt)}／${formatTime(sync.oldestAt)}`],
           ['錯誤', sync.lastError || '無'],
-        ]} />
+        ]}>
+        <label className="admin-inline" style={{ marginTop: 6 }}>
+          <span>熱門系所（有人追蹤或機器人目標）每</span>
+          <select className="field sm" value={sync.priorityMin || 5} disabled={busy} onChange={(e) => act('sync')({ action: 'priority', priorityMin: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} 分鐘</option>)}
+          </select>
+          <span className="note">選課期間才生效；低於 5 分鐘時排程改成每分鐘跑，學校的請求會跟著增加，請到「系統運行」看負擔。</span>
+        </label>
+      </PollerCard>
 
       <PollerCard icon={Bot} title="選課機器人" subtitle={`${SYSTEM_LABEL.isdna1}・${bot.accountHint || '未設定帳號'}・${bot.term || ''}`}
         state={botState(bot)} paused={!bot.active} intervalMin={bot.intervalMin} until={bot.until} busy={busy} onAction={act('bot', bot.uid)}

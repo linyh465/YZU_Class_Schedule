@@ -171,6 +171,9 @@ export function SchoolLoginDialog({ seats, onClose }) {
   const [passphrase, setPassphrase] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // 驗證碼自動辨識（伺服器取得）；失敗或使用者選擇時改成手動輸入。
+  const [manual, setManual] = useState(false);
+  const autoCode = Boolean(challenge?.autoCaptcha) && !manual;
 
   const loadCaptcha = async () => {
     setBusy(true); setError('');
@@ -182,12 +185,14 @@ export function SchoolLoginDialog({ seats, onClose }) {
     event.preventDefault();
     setBusy(true); setError('');
     try {
-      await seats.finishLogin({ loginId: challenge.loginId, ...form });
+      await seats.finishLogin({ loginId: challenge.loginId, ...form, code: autoCode ? '' : form.code });
       setForm({ account: '', password: '', code: '' });
       toast(t('schoolSignedInToast'));
       onClose();
     } catch (e) {
       setError(errorMessage(e, lang));
+      // 自動驗證碼沒過時改成手動輸入。
+      if (e.code === 'seats/login-captcha' && autoCode) setManual(true);
       if (['seats/login-expired', 'seats/login-captcha', 'seats/login-failed', 'seats/login-credentials'].includes(e.code)) loadCaptcha();
     } finally { setBusy(false); }
   };
@@ -220,12 +225,21 @@ export function SchoolLoginDialog({ seats, onClose }) {
               }}>{t('fillIn')}</button>
             </div>
           )}
-          <label className="label" htmlFor="s-code" style={{ marginTop: 14 }}>{t('captcha')}</label>
-          <div className="captcha">
-            {challenge ? <img src={challenge.captcha} alt={t('captchaAlt')} /> : <span className="note">{busy ? t('captchaLoading') : t('captchaNone')}</span>}
-            <input id="s-code" className="field" style={{ width: 140 }} autoComplete="off" inputMode="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} required />
-            <button type="button" className="btn" onClick={loadCaptcha} disabled={busy}>{t('captchaNew')}</button>
-          </div>
+          {autoCode ? (
+            <p className="note ok" style={{ marginTop: 14 }}>
+              {t('captchaAuto')}{' '}
+              <button type="button" className="btn ghost sm" onClick={() => setManual(true)}>{t('captchaManual')}</button>
+            </p>
+          ) : (
+            <>
+              <label className="label" htmlFor="s-code" style={{ marginTop: 14 }}>{t('captcha')}</label>
+              <div className="captcha">
+                {challenge ? <img src={challenge.captcha} alt={t('captchaAlt')} /> : <span className="note">{busy ? t('captchaLoading') : t('captchaNone')}</span>}
+                <input id="s-code" className="field" style={{ width: 140 }} autoComplete="off" inputMode="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} required />
+                <button type="button" className="btn" onClick={loadCaptcha} disabled={busy}>{t('captchaNew')}</button>
+              </div>
+            </>
+          )}
           {error && <div className="alert" role="alert" style={{ marginTop: 14 }}>{error}</div>}
           <div className="actions"><button type="submit" className="btn primary" disabled={busy || !challenge}>{busy ? t('working') : t('signInAction')}</button></div>
         </form>

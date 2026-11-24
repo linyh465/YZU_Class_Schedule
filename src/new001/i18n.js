@@ -4,6 +4,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 import { enExtra, zhExtra } from './i18nExtra.js';
 import { enV3, zhV3 } from './i18nV3.js';
 import { enV4, zhV4 } from './i18nV4.js';
+import { enV5, zhV5 } from './i18nV5.js';
 import { HTML_LANG, MORE_LANG_NAMES, MORE_STRINGS } from './i18nMore.js';
 
 const LANG_KEY = 'yzu_new001_lang';
@@ -362,7 +363,7 @@ const zh = {
   botSync: '全校選課人數同步',
   botSyncStatus: (synced, total, newest, oldest) => `已同步 ${synced}/${total} 個系所・最新 ${newest}・最舊 ${oldest}`,
   botSyncNone: '尚未同步。',
-  botSyncOk: '用你的學校登入（餘額）每 5 分鐘輪替同步全校各系所，每個系所一分鐘最多一次。',
+  botSyncOk: '用你的學校登入（餘額）輪替同步全校各系所：熱門系所預設每 5 分鐘（管理員可調成 1–5 分鐘），其他系所至少 15 分鐘。',
   botSyncNoSession: '需要你在「學校登入（餘額）」登入後才會同步全校人數。',
   botLog: '紀錄',
   botLogEmpty: '還沒有紀錄。',
@@ -441,9 +442,9 @@ const zh = {
     'invite/duplicate': '這張工作表已經分享給對方，等待對方接受。',
     'permission-denied': '沒有權限執行這個動作。',
     'bot/forbidden': '選課機器人僅限管理員使用。',
-    'bot/bad-interval': '輪詢間隔必須是 5–60 分鐘、以 5 分鐘為單位。',
+    'bot/bad-interval': '輪詢間隔必須是 1–60 分鐘（1–4 分鐘，或 5 的倍數）。',
     'bot/no-credentials': '請先設定選課系統帳密。',
-    'bot/too-soon': '距離上次執行不到 5 分鐘。',
+    'bot/too-soon': '剛剛才執行過，請稍候再試（至少間隔 1 分鐘）。',
   },
   errorFallback: '發生錯誤，請稍後再試。',
 };
@@ -771,7 +772,7 @@ const en = {
   botSync: 'Campus-wide enrollment sync',
   botSyncStatus: (synced, total, newest, oldest) => `${synced}/${total} departments synced · newest ${newest} · oldest ${oldest}`,
   botSyncNone: 'Not synced yet.',
-  botSyncOk: 'Uses your school sign-in to rotate through every department every 5 minutes, at most once a minute per department.',
+  botSyncOk: 'Uses your school sign-in to rotate through every department: popular ones every 5 minutes by default (admin can set 1–5), others at least every 15.',
   botSyncNoSession: 'Sign in under "School sign-in (seats)" to sync campus-wide enrollment.',
   botLog: 'Log',
   botLogEmpty: 'No entries yet.',
@@ -846,9 +847,9 @@ const en = {
     'invite/duplicate': 'Already shared with them; waiting for them to accept.',
     'permission-denied': "You don't have permission to do that.",
     'bot/forbidden': 'The course bot is for the admin only.',
-    'bot/bad-interval': 'The interval must be 5–60 minutes in steps of 5.',
+    'bot/bad-interval': 'The interval must be 1–60 minutes (1–4, or a multiple of 5).',
     'bot/no-credentials': 'Save the registration system credentials first.',
-    'bot/too-soon': 'Less than 5 minutes since the last run.',
+    'bot/too-soon': 'It just ran. Please wait at least a minute.',
     'bot/bad-request': 'Some course data is invalid or duplicated.',
     'seats/bad-interval': 'That check interval is not allowed.',
     'seats/bad-json': 'The request was malformed.',
@@ -876,7 +877,7 @@ const en = {
 };
 
 // 新功能的文字（i18nExtra.js）覆蓋或補上同名的項目；錯誤代碼逐筆合併。
-for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4]]) {
+for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4], [zh, zhV5], [en, enV5]]) {
   const { errors, ...rest } = extra;
   Object.assign(table, rest);
   Object.assign(table.errors, errors);

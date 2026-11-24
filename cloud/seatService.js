@@ -26,7 +26,7 @@ import { NOTIFY_KIND_KEYS, allowedNotifyKinds, normalizeNotifyPrefs, wantsEmail 
 import {
   BOT_MIN_INTERVAL_MIN, CAPTCHA_FAIL_LIMIT, appendLog, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
   nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
-  boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric,
+  boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
 } from './botLogic.js';
 import { getRegistrationInfo } from '../shared/registrationInfo.js';
 import { alertLevelOf, allowAlert } from '../shared/alertPolicy.js';
@@ -35,7 +35,7 @@ import {
 } from './pollerControl.js';
 import { normalizeSiteConfig } from '../shared/siteConfig.js';
 import {
-  DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
+  COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
   normalizeWatchList, planTick, seatOpened, sessionExpiry,
 } from './seatLogic.js';
@@ -450,7 +450,8 @@ async function startLogin(user) {
   const { state, captcha, captchaType } = await portal.startLogin();
   const loginId = randomUUID();
   pendingLogins.set(loginId, { uid: user.uid, state, expires: now + LOGIN_TTL_MS });
-  return { loginId, captcha: `data:${captchaType};base64,${captcha.toString('base64')}`, expiresInSec: LOGIN_TTL_MS / 1000 };
+  // autoCaptcha：伺服器已取得驗證碼，使用者不用輸入（驗證碼本身不回傳給前端）。
+  return { loginId, captcha: `data:${captchaType};base64,${captcha.toString('base64')}`, autoCaptcha: Boolean(state.autoCode), expiresInSec: LOGIN_TTL_MS / 1000 };
 }
 
 async function finishLogin(user, body) {
@@ -463,7 +464,8 @@ async function finishLogin(user, body) {
   pendingLogins.delete(String(body.loginId));
   const account = String(body.account || '').trim();
   const password = String(body.password || '');
-  const code = String(body.code || '').trim();
+  // 使用者沒輸入驗證碼時，用伺服器自動取得的驗證碼。
+  const code = String(body.code || '').trim() || pending.state.autoCode || '';
   if (!/^[A-Za-z0-9._-]{3,40}$/.test(account) || !password || password.length > 128 || !/^[A-Za-z0-9]{3,8}$/.test(code)) {
     throw new HttpError(400, 'seats/bad-request', '請完整填寫帳號、密碼與驗證碼。');
   }
@@ -560,6 +562,7 @@ async function putWatches(user, body) {
     return { ...course, lastCheckedAt: old?.lastCheckedAt || null, lastSeat: old?.lastSeat || null, notifiedAt: old?.notifiedAt || null };
   });
   await ref.set({ email: user.email, term, courses: merged, active: merged.length > 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (merged.some((course) => course.intervalMin < 5)) await controlRef().set({ fastTick: true }, { merge: true });
   const changes = watchListChanges(previous, merged);
   if (changes.length) await addWatchHistory(user.uid, changes);
   return { term, courses: merged.map(({ key: k, deptNo, name, intervalMin }) => ({ key: k, deptNo, name, intervalMin })) };
@@ -712,7 +715,7 @@ async function botStatus(user) {
     accountHint: bot.accountHint || '',
     active: Boolean(bot.active),
     term: bot.term || term,
-    intervalMin: bot.intervalMin || BOT_MIN_INTERVAL_MIN,
+    intervalMin: bot.intervalMin || 5,
     groups: bot.groups || [],
     doneGroups: bot.doneGroups || [],
     status: bot.status || {},
@@ -727,6 +730,7 @@ async function botStatus(user) {
       return { state: windowState(windows, new Date()), start: next ? new Date(next.start).toISOString() : null, end: next?.end ? new Date(next.end).toISOString() : null };
     })(),
     captchaFails: Number(bot.captchaFails) || 0,
+    check: bot.check || null,
     // 全校人數同步用的是最高管理員的學校登入，只顯示給最高管理員。
     sync: !admin ? null : {
       term,
@@ -797,6 +801,7 @@ async function putBotConfig(user, body) {
     log: appendLog(previous.log, active ? `已啟動：每 ${config.intervalMin} 分鐘、${config.groups.length} 組。` : '已儲存設定（暫停中）。', now),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
+  if (active && config.intervalMin < 5) await controlRef().set({ fastTick: true }, { merge: true });
   return botStatus(user);
 }
 
@@ -911,6 +916,125 @@ async function testBotLogin(user) {
   return { ...(await botStatus(user)), test: { ok: !code, message: text } };
 }
 
+/**
+ * 檢查課程（不加選）：登入選課系統，確認每門要加選的課在課程清單裡找得到（含同系其他組）。
+ * 只讀取課程清單、不會按加選；每分鐘最多一次，最多 10 門課。
+ */
+async function checkBotCourses(user, body) {
+  await requireCourseBot(user);
+  await requireRunning();
+  const snap = await botRef(user.uid).get();
+  const bot = snap.data() || {};
+  if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
+  const list = Array.isArray(body?.courses) ? body.courses.slice(0, 10) : [];
+  if (!list.length) throw new HttpError(409, 'bot/no-targets', '還沒有要檢查的課：請先勾選課程。');
+  let courses;
+  try {
+    courses = normalizeBotConfig({ term: bot.term || SYNC_TERM, intervalMin: 5, groups: list.map((course, index) => ({ id: `c${index}`, courses: [course] })) })
+      .groups.map((group) => group.courses[0]);
+  } catch (error) { throw new HttpError(400, error.code, error.message); }
+  const now = new Date();
+  if (now.getTime() - (bot.lastCheckAt?.toMillis?.() || 0) < 60_000) throw new HttpError(429, 'bot/too-soon', '一分鐘內只能檢查一次。');
+  const release = await acquireBotLock(user.uid);
+  if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
+  const started = Date.now();
+  try {
+    let credentials;
+    try { credentials = openJson(bot.sealedCredentials, key, credentialContext(user.uid)); } catch {
+      throw new HttpError(409, 'bot/no-credentials', '帳密無法解密，請重新設定帳密。');
+    }
+    let jar = null;
+    try { jar = bot.sealedJar ? openJson(bot.sealedJar, key, jarContext(user.uid)) : null; } catch { jar = null; }
+    const client = getBotClient();
+    const deadline = Date.now() + BOT_BUDGET_MS;
+    let results;
+    try {
+      if (!jar) jar = await client.login(credentials);
+      results = await client.checkCourses(jar, courses, { deadline });
+    } catch (error) {
+      if (error?.code !== 'bot/session-expired') throw error;
+      jar = await client.login(credentials);
+      results = await client.checkCourses(jar, courses, { deadline });
+    }
+    const summary = results.map((item) => `${item.key.replace('_', ' ')} ${item.status === 'found' ? '找得到' : '找不到'}`).join('、');
+    const check = { at: now.toISOString(), results };
+    await botRef(user.uid).set({
+      lastCheckAt: Timestamp.fromDate(now), sealedJar: sealJson(jar, key, jarContext(user.uid)), check,
+      log: appendLog(bot.log, `檢查課程（未加選）：${summary || '沒有結果'}。`, now),
+    }, { merge: true });
+    await audit({ kind: 'bot-check', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user', count: results.length, detail: '只讀課程清單、不加選', durationMs: Date.now() - started });
+    return { ...(await botStatus(user)), check };
+  } catch (error) {
+    await botRef(user.uid).set({ lastCheckAt: Timestamp.fromDate(now) }, { merge: true });
+    await audit({ kind: 'bot-check', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user', ok: false, code: error?.code || 'error' });
+    if (error instanceof BotError) {
+      const status = ['bot/credentials', 'bot/closed', 'bot/out-of-period'].includes(error.code) ? 409 : 502;
+      throw new HttpError(status, error.code, error.message);
+    }
+    if (error instanceof HttpError) throw error;
+    log('ERROR', 'Bot check failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) });
+    throw new HttpError(502, 'bot/error', `檢查課程失敗：${String(error?.message || '未知錯誤').slice(0, 120)}`);
+  } finally {
+    await release();
+  }
+}
+
+/**
+ * 立即退選一門課（使用者在網站上確認後才會呼叫）：從選課清單頁按下該課的退選按鈕，再讀一次清單確認。
+ * 30 秒內最多一次，和機器人共用鎖。
+ */
+async function dropBotCourse(user, body) {
+  await requireCourseBot(user);
+  await requireRunning();
+  const target = String(body?.key || '');
+  if (!COURSE_KEY.test(target)) throw new HttpError(400, 'bot/bad-request', '課號格式錯誤。');
+  if (body?.confirm !== true) throw new HttpError(400, 'bot/bad-request', '請先確認要退選。');
+  const snap = await botRef(user.uid).get();
+  const bot = snap.data() || {};
+  if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
+  const now = new Date();
+  if (now.getTime() - (bot.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
+  const release = await acquireBotLock(user.uid);
+  if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
+  const name = target.replace('_', ' ');
+  try {
+    let credentials;
+    try { credentials = openJson(bot.sealedCredentials, key, credentialContext(user.uid)); } catch {
+      throw new HttpError(409, 'bot/no-credentials', '帳密無法解密，請重新設定帳密。');
+    }
+    let jar = null;
+    try { jar = bot.sealedJar ? openJson(bot.sealedJar, key, jarContext(user.uid)) : null; } catch { jar = null; }
+    const client = getBotClient();
+    let result;
+    try {
+      if (!jar) jar = await client.login(credentials);
+      result = await client.dropCourse(jar, target);
+    } catch (error) {
+      if (error?.code !== 'bot/session-expired') throw error;
+      jar = await client.login(credentials);
+      result = await client.dropCourse(jar, target);
+    }
+    const text = result.status === 'dropped' ? `已退選 ${name}（${result.message}）。`
+      : result.status === 'not-enrolled' ? `${name} 不在選課清單裡（可能已經退選）。`
+        : `退選 ${name} 沒有成功：${result.message}`;
+    await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now), sealedJar: sealJson(jar, key, jarContext(user.uid)), log: appendLog(bot.log, text, now) }, { merge: true });
+    await audit({ kind: 'bot-drop', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user', ok: result.status === 'dropped', code: result.status, detail: name });
+    await notifyBotOwner(user.uid, { ...bot, email: user.email }, result.status === 'dropped' ? 'botSelected' : 'botFailed', `退選：${name}`, `【選課機器人】${text}`);
+    return { ...(await botStatus(user)), drop: { key: target, status: result.status, message: text } };
+  } catch (error) {
+    await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now) }, { merge: true });
+    if (error instanceof BotError) {
+      const status = ['bot/credentials', 'bot/closed', 'bot/out-of-period'].includes(error.code) ? 409 : 502;
+      throw new HttpError(status, error.code, error.message);
+    }
+    if (error instanceof HttpError) throw error;
+    log('ERROR', 'Bot drop failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) });
+    throw new HttpError(502, 'bot/error', `退選失敗：${String(error?.message || '未知錯誤').slice(0, 120)}`);
+  } finally {
+    await release();
+  }
+}
+
 /** 通知管理員本人（選課機器人、全校同步）：用 /admin 設定的管理員 Telegram chat ID，不節流。 */
 async function notifyAdmin(text, level = 'warn') {
   if (!(await adminAlertAllowed(level))) return;
@@ -1010,21 +1134,23 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
       // 下一輪從這輪沒試到（或試到一半）的組開始。
       update.resumeGroupId = nextResumeGroup(groups, results) || FieldValue.delete();
       for (const result of results) if (result.key) note(`${result.key.replace('_', ' ')}：${result.message || result.status}`);
-      // R22：選上後讀一次課程清單確認真的在清單裡。
-      let listed = null;
-      if (applied.selected.length) {
-        try { listed = (await client.courseTable(jar)).text.toUpperCase().replace(/[\s_]/g, ''); } catch { listed = null; }
-      }
+      // R22：每門課加選後都重讀了課程清單，result.verified 是「真的在清單裡」的結果。
       for (const result of applied.selected) {
         const course = groups.flatMap((group) => group.courses).find((item) => item.key === result.key);
-        const verified = listed == null ? null : listed.includes(result.key.replace('_', '').toUpperCase());
+        const verified = typeof result.verified === 'boolean' ? result.verified : null;
         if (verified === false) note(`${result.key.replace('_', ' ')}：系統回報選上，但課程清單裡還找不到，請自行到選課系統確認。`);
         const suffix = verified === true ? '\n（已在選課清單中確認）' : verified === false ? '\n⚠ 課程清單裡還找不到，請自行到選課系統確認。' : '';
         await notifyBotOwner(uid, bot, 'botSelected', `選課成功：${course?.name || result.key}`, `${formatBotMessage(result, course, bot.term)}${suffix}`);
       }
       for (const result of applied.failedChanged) {
         const course = groups.flatMap((group) => group.courses).find((item) => item.key === result.key);
-        await notifyBotOwner(uid, bot, 'botFailed', `未選上：${course?.name || result.key}`, formatBotFailure(result, course, bot.term));
+        const subject = result.restore === 'lost' ? `⚠ 換班失敗且原本的課沒加回：${course?.name || result.key}` : `未選上：${course?.name || result.key}`;
+        await notifyBotOwner(uid, bot, 'botFailed', subject, formatBotFailure(result, course, bot.term));
+      }
+      // 換班時舊的班已退掉、新的班沒選上也沒加回：停止機器人，等使用者處理。
+      if (results.some((result) => result.restore === 'lost')) {
+        update.active = false;
+        note('換班時原本的課沒能加回，機器人已停止，請立刻到選課系統確認。');
       }
       if (applied.doneGroups.length >= (bot.groups || []).length) {
         update.active = false;
@@ -1186,7 +1312,7 @@ async function syncCatalog(priority, deadline, control = {}) {
   if (settings.paused || isExpired(settings.until, now)) return result;
   // S1／S2：熱門系所（追蹤中或機器人目標）選課期間每 5 分鐘，其他依設定（至少 15 分鐘）；非選課期間全部 60 分鐘。
   const [syncYear, syncSemester] = String(SYNC_TERM).split('-');
-  const intervals = syncIntervals(windowState(selectionWindows(getRegistrationInfo({ academicYear: syncYear, semester: syncSemester })), now), settings.intervalMin);
+  const intervals = syncIntervals(windowState(selectionWindows(getRegistrationInfo({ academicYear: syncYear, semester: syncSemester })), now), settings.intervalMin, settings.priorityMin);
   if ((state.depts || []).length) {
     const preview = planCatalogSync({
       depts: state.depts,
@@ -1397,13 +1523,16 @@ async function keepSessionsAlive(now, touched, deadline, grantCache) {
 async function tick() {
   const ref = controlRef();
   const token = randomUUID();
-  const ok = await db.runTransaction(async (tx) => {
-    const until = (await tx.get(ref)).data()?.tickLock?.until?.toMillis?.() || 0;
-    if (until > Date.now()) return false;
+  const outcome = await db.runTransaction(async (tx) => {
+    const data = (await tx.get(ref)).data() || {};
+    // 排程每分鐘觸發：沒有人用 5 分鐘以下的間隔時，未滿 4.5 分鐘就不跑（不連學校、不寫資料庫）。
+    if (!tickDue({ fastTick: data.fastTick, lastTickMs: data.lastTick?.at?.toMillis?.() || 0 })) return 'idle';
+    const until = data.tickLock?.until?.toMillis?.() || 0;
+    if (until > Date.now()) return 'locked';
     tx.set(ref, { tickLock: { token, until: Timestamp.fromMillis(Date.now() + TICK_BUDGET_MS + 30_000) } }, { merge: true });
-    return true;
+    return 'ok';
   });
-  if (!ok) return { skipped: 'locked' };
+  if (outcome !== 'ok') return { skipped: outcome };
   try {
     return await tickLocked();
   } finally {
@@ -1423,7 +1552,8 @@ async function tickLocked() {
   // 緊急停止：本輪完全不連學校系統（機器人、同步、追蹤、保持登入都暫停）。
   if (isEmergencyStopped(control)) {
     const summary = { emergency: true, checked: 0, notified: 0, bots: 0, catalogDepts: 0, watchDepts: 0, watchers: 0, kept: 0, expired: 0, removed: 0 };
-    await controlRef().set({ lastTick: { ...summary, at: Timestamp.fromDate(now), durationMs: Date.now() - started } }, { merge: true });
+    // 緊急停止時不需要每分鐘跑。
+    await controlRef().set({ lastTick: { ...summary, at: Timestamp.fromDate(now), durationMs: Date.now() - started }, fastTick: false }, { merge: true });
     await recordTickMetric({ ...summary, durationMs: Date.now() - started }, now).catch(() => {});
     return summary;
   }
@@ -1456,7 +1586,8 @@ async function tickLocked() {
   const fetchDeadline = started + (TICK_BUDGET_MS * 2) / 3;
   const plan = planTick(entries, now);
   // 追蹤中的系所與機器人目標優先同步；其餘系所依最久沒同步的順序輪替。
-  const botTargets = (site.flags.courseBot ? (await db.collection('courseBots').where('active', '==', true).limit(30).get()).docs : [])
+  const activeBotDocs = site.flags.courseBot ? (await db.collection('courseBots').where('active', '==', true).limit(30).get()).docs : [];
+  const botTargets = activeBotDocs
     .flatMap((doc) => (doc.data().term === SYNC_TERM ? (doc.data().groups || []).flatMap((group) => group.courses.map((course) => course.deptNo)) : []));
   const priority = [...new Set([...plan.filter((job) => job.term === SYNC_TERM).map((job) => job.deptNo), ...botTargets])];
   const touched = new Set();
@@ -1541,20 +1672,28 @@ async function tickLocked() {
     : { kept: 0, expired: 0, removed: 0 };
   const summary = { checked: fetched.size, notified, bots: botsRan, catalogDepts, watchDepts: watchQueried.length, watchers: entries.length, ...keepalive };
   const durationMs = Date.now() - started;
-  await controlRef().set({ lastTick: { ...summary, at: Timestamp.fromDate(now), durationMs } }, { merge: true });
+  const [tickYear, tickSemester] = String(SYNC_TERM || '').split('-');
+  const fastTick = needsFastTick({
+    bots: activeBotDocs.map((doc) => doc.data()),
+    watches: entries,
+    priorityMin: control.sync?.priorityMin,
+    windowOpen: windowState(selectionWindows(getRegistrationInfo({ academicYear: tickYear, semester: tickSemester })), now) !== 'closed',
+  });
+  await controlRef().set({ lastTick: { ...summary, at: Timestamp.fromDate(now), durationMs }, fastTick }, { merge: true });
   await recordTickMetric({ ...summary, durationMs }, now).catch((error) => log('WARNING', 'Tick metric failed', { code: error?.code ?? null }));
   return summary;
 }
 
 /**
- * 系統運行紀錄：最近 288 輪（約 24 小時）的排程摘要，以及每天的累計（請求數、通知、機器人、排程次數與耗時）。
+ * 系統運行紀錄：最近 24 小時（每 5 分鐘一輪時 288 筆，每分鐘一輪時最多 1440 筆）的排程摘要，以及每天的累計（請求數、通知、機器人、排程次數與耗時）。
  * 每輪多 1 讀 2 寫，換取管理員頁的即時運行資料。
  */
 async function recordTickMetric(summary, now) {
   const metric = tickMetric(summary, now.getTime());
   const ticksRef = db.doc('seatMetrics/ticks');
   const previous = (await ticksRef.get()).data()?.ticks || [];
-  await ticksRef.set({ ticks: [...previous, metric].slice(-288), updatedAt: Timestamp.fromDate(now) });
+  const dayAgo = now.getTime() - 24 * 3_600_000;
+  await ticksRef.set({ ticks: [...previous.filter((item) => Number(item.t) >= dayAgo), metric].slice(-1440), updatedAt: Timestamp.fromDate(now) });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(now);
   await db.doc('seatMetrics/daily').set({ days: { [day]: {
     ticks: FieldValue.increment(1), requests: FieldValue.increment(metric.r), durationMs: FieldValue.increment(metric.d),
@@ -1635,7 +1774,8 @@ async function adminOverview(user) {
     load: {
       window: windowNow,
       nextWindow: next ? { start: new Date(next.start).toISOString(), end: next.end ? new Date(next.end).toISOString() : null } : null,
-      ...syncIntervals(windowNow, settings.intervalMin),
+      ...syncIntervals(windowNow, settings.intervalMin, settings.priorityMin),
+      fastTick: Boolean(control.fastTick),
     },
     emergency: control.emergency ? { ...control.emergency, at: iso(control.emergency.at) } : { stopped: false },
     counts: { sessions: sessionCount, activeBots, totalBots, watchers: watches.filter((w) => w.active).length, watchedCourses: watches.reduce((sum, w) => sum + w.courses.length, 0) },
@@ -1644,6 +1784,7 @@ async function adminOverview(user) {
       term: SYNC_TERM,
       paused: Boolean(settings.paused),
       intervalMin: settings.intervalMin || 5,
+      priorityMin: clampPriorityMin(settings.priorityMin),
       until: iso(settings.until),
       lastRunAt: iso(sync.lastRunAt),
       nextAt: new Date(nextRunAt(sync.lastRunAt, settings.intervalMin || 5, now)).toISOString(),
@@ -1709,8 +1850,10 @@ async function adminPoller(user, body) {
     if (op.action === 'pause') patch.paused = true;
     if (op.action === 'resume') patch.paused = false;
     if (op.action === 'interval') patch.intervalMin = op.intervalMin;
+    if (op.action === 'priority') patch.priorityMin = op.priorityMin;
     if (op.action === 'extend' || op.action === 'until') patch.until = until(settings.until);
-    await controlRef().set({ sync: { ...settings, ...patch } }, { merge: true });
+    // 改成 5 分鐘以下時，下一分鐘的排程就開始跑（不用等下一輪完整排程）。
+    await controlRef().set({ sync: { ...settings, ...patch }, ...(op.priorityMin < 5 ? { fastTick: true } : {}) }, { merge: true });
   } else if (op.target === 'bot') {
     if (op.uid !== user.uid) throw new HttpError(403, 'admin/forbidden', '只能控制自己的選課機器人。');
     const snap = await botRef(op.uid).get();
@@ -1724,6 +1867,7 @@ async function adminPoller(user, body) {
     }
     if (op.action === 'interval') patch.intervalMin = op.intervalMin;
     if (op.action === 'extend' || op.action === 'until') patch.until = until(bot.until);
+    if (op.intervalMin < 5) await controlRef().set({ fastTick: true }, { merge: true });
     patch.log = appendLog(bot.log, `管理員調整：${op.action}`, now);
     await botRef(op.uid).set(patch, { merge: true });
   } else {
@@ -1735,12 +1879,13 @@ async function adminPoller(user, body) {
     if (op.action === 'pause') patch.adminPaused = true;
     if (op.action === 'resume') patch.adminPaused = false;
     if (op.action === 'interval') patch.courses = (data.courses || []).map((course) => ({ ...course, intervalMin: op.intervalMin }));
+    if (op.intervalMin < 5) await controlRef().set({ fastTick: true }, { merge: true });
     if (op.action === 'extend' || op.action === 'until') patch.pollUntil = until(data.pollUntil);
     await ref.set(patch, { merge: true });
   }
   await audit({
     kind: 'admin-change', system: 'yzu', uid: user.uid, email: user.email, target: op.target, action: op.action, trigger: 'user',
-    detail: [op.uid && `對象 ${op.uid}`, op.intervalMin && `每 ${op.intervalMin} 分鐘`, op.extendMin && `延長 ${op.extendMin} 分鐘`,
+    detail: [op.uid && `對象 ${op.uid}`, op.intervalMin && `每 ${op.intervalMin} 分鐘`, op.priorityMin && `熱門系所每 ${op.priorityMin} 分鐘`, op.extendMin && `延長 ${op.extendMin} 分鐘`,
       op.action === 'until' && (op.until ? `結束於 ${op.until.toISOString()}` : '不限時間')].filter(Boolean).join('、'),
   });
   return adminOverview(user);
@@ -1819,6 +1964,8 @@ const routes = {
   'POST /api/seats/bot/run': async (request) => runBotNow(await authenticate(request)),
   'POST /api/seats/bot/test-login': async (request) => testBotLogin(await authenticate(request)),
   'POST /api/seats/bot/schedule': async (request) => botSchedule(await authenticate(request)),
+  'POST /api/seats/bot/check': async (request) => checkBotCourses(await authenticate(request), await readJson(request)),
+  'POST /api/seats/bot/drop': async (request) => dropBotCourse(await authenticate(request), await readJson(request)),
   'GET /api/seats/admin/overview': async (request) => adminOverview(await authenticate(request)),
   'GET /api/seats/admin/audit': async (request) => adminAudit(await authenticate(request), request),
   'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request), await readJson(request)),

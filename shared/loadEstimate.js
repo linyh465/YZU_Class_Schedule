@@ -10,9 +10,9 @@ export const REQUESTS = {
   botCourse: 2, // 系所課程頁、按下加選
 };
 
-export const TICKS_PER_HOUR = 12; // Cloud Scheduler 每 5 分鐘一次
+export const TICKS_PER_HOUR = 12; // 完整排程平常每 5 分鐘一次（排程每分鐘觸發，但沒有快速需求時只讀一次控制文件就結束）
 
-const perHour = (intervalMin) => 60 / Math.max(5, Number(intervalMin) || 5);
+const perHour = (intervalMin) => 60 / Math.max(1, Number(intervalMin) || 5);
 
 /**
  * 依目前設定估算每小時的請求數。

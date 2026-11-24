@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellRing, Bot, CalendarRange, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench, X, Palette, BookOpenCheck, GraduationCap, History, Lock, Users as UsersIcon } from 'lucide-react';
+import { Bell, BellRing, Bot, CalendarRange, ChevronDown, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench, X, Palette, BookOpenCheck, GraduationCap, History, Lock, Users as UsersIcon } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
@@ -81,6 +81,14 @@ function Inner({ account }) {
   const seats = useMemo(() => (seatsAllowed ? seatsRaw : { ...seatsRaw, enabled: false }), [seatsAllowed, seatsRaw]);
   const [hiddenNotices, setHiddenNotices] = useState(() => { try { return JSON.parse(localStorage.getItem(NOTICE_KEY) || '[]'); } catch { return []; } });
   const portal = usePortal({ ws, user, canQuery: courseBot && Boolean(user) });
+  // 公告：按 × 收進右上角的鈴鐺，鈴鐺裡可以再看或放回頂端。
+  const liveNotices = liveAnnouncements(site);
+  const bellCount = liveNotices.filter((item) => hiddenNotices.includes(announcementId(item))).length;
+  const saveHiddenNotices = useCallback((list) => {
+    const next = [...new Set(list)].slice(-30);
+    setHiddenNotices(next);
+    try { localStorage.setItem(NOTICE_KEY, JSON.stringify(next)); } catch { /* 只影響本機 */ }
+  }, []);
   const [portalPayload, setPortalPayload] = useState(null);
   const update = useAppUpdate();
   const courseColors = useCourseColors();
@@ -158,9 +166,10 @@ function Inner({ account }) {
   }, [lang, t, toast, ws]);
 
   const startRename = useCallback(() => {
+    if (ws.readOnly) { toast(t('portalCannotRename'), 'error'); return; }
     setTab('schedule');
     setRenaming({ id: ws.activeSheet.id, name: ws.activeSheet.name });
-  }, [ws.activeSheet.id, ws.activeSheet.name]);
+  }, [t, toast, ws.activeSheet.id, ws.activeSheet.name, ws.readOnly]);
   const finishRename = () => {
     if (!renaming) return;
     const changed = renaming.name.trim() && renaming.name.trim() !== ws.sheets.find((sheet) => sheet.id === renaming.id)?.name;
@@ -171,7 +180,8 @@ function Inner({ account }) {
   const addSheet = () => { try { ws.addSheet(t('newSheetName', ws.sheets.length + 1)); toast(t('sheetAdded')); } catch (error) { toast(error.message, 'error'); } };
   const duplicateSheet = () => { try { ws.duplicateSheet(); toast(t('sheetDuplicated')); } catch (error) { toast(error.message, 'error'); } };
   const deleteSheet = () => {
-    if (window.confirm(t('deleteSheetConfirm', ws.activeSheet.name))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
+    if (ws.readOnly) { toast(t('portalCannotDelete'), 'error'); return; }
+    if (window.confirm(t('deleteSheetConfirm', ws.activeSheet.name)) && ws.deleteSheet(ws.activeSheet.id)) toast(t('sheetDeleted'));
   };
 
   const toolProps = {
@@ -258,16 +268,26 @@ function Inner({ account }) {
 
   const themeIcon = theme.theme === 'night' ? <Moon size={14} style={{ color: 'var(--accent)' }} /> : <Sun size={14} style={{ color: 'var(--accent)' }} />;
 
+  const changeTerm = (event) => {
+    const next = ws.terms.find((item) => termKey(item) === event.target.value);
+    if (next) ws.setTerm(next);
+  };
   const termPicker = (
     <div className="section" style={{ borderTop: 'none' }}>
       <label htmlFor="n1-term" className="kicker">{t('semester')}</label>
-      <select id="n1-term" className="field" value={termKey(ws.term)} onChange={(event) => {
-        const next = ws.terms.find((item) => termKey(item) === event.target.value);
-        if (next) ws.setTerm(next);
-      }}>
+      <select id="n1-term" className="field" value={termKey(ws.term)} onChange={changeTerm}>
         {ws.terms.map((item) => <option key={termKey(item)} value={termKey(item)}>{termLabel(item, lang)} ({termKey(item)})</option>)}
       </select>
     </div>
+  );
+  // 手機版沒有側欄：學期改成標題上方的小選單（每個學期有自己的工作表與 Portal 課表）。
+  const termMini = (
+    <span className="term-mini">
+      <select aria-label={t('semester')} value={termKey(ws.term)} onChange={changeTerm}>
+        {ws.terms.map((item) => <option key={termKey(item)} value={termKey(item)} title={termLabel(item, lang)}>{termKey(item)}</option>)}
+      </select>
+      <ChevronDown size={12} aria-hidden="true" />
+    </span>
   );
 
   const searchSection = (
@@ -303,7 +323,7 @@ function Inner({ account }) {
   const header = (
     <div className="head">
       <div style={{ minWidth: 0 }}>
-        <div className="kicker gold">{termKey(ws.term)} · {user ? t('worksheetNo', sheetIndex) : t('guestKicker')}</div>
+        <div className="kicker gold">{phone ? termMini : termKey(ws.term)} · {user ? t('worksheetNo', sheetIndex) : t('guestKicker')}</div>
         {renaming ? (
           <form className="rename" onSubmit={(event) => { event.preventDefault(); finishRename(); }}>
             <input className="field" autoFocus maxLength={40} aria-label={t('sheetName')} value={renaming.name}
@@ -312,7 +332,7 @@ function Inner({ account }) {
           </form>
         ) : (
           <div className="title-row">
-            <button type="button" className="title" onClick={startRename} title={t('renameHint')}>{ws.activeSheet.name}</button>
+            <button type="button" className="title" onClick={startRename} title={ws.readOnly ? t('portalChipTitle') : t('renameHint')}>{ws.activeSheet.name}</button>
             <button type="button" className={`more-btn ${sheetMenu ? 'open' : ''}`} aria-label={t('sheetActions')} title={t('sheetActions')} aria-haspopup="menu" aria-expanded={Boolean(sheetMenu)}
               onClick={(event) => setSheetMenu(sheetMenu ? null : event.currentTarget)}><MoreHorizontal size={18} /></button>
           </div>
@@ -327,6 +347,11 @@ function Inner({ account }) {
         {!user && (
           <button type="button" className="pill" style={{ height: phone ? 36 : 42, padding: phone ? '0 12px' : '0 16px', fontSize: phone ? 13 : 14, borderColor: 'var(--accent)' }} onClick={onSignIn} disabled={!onSignIn}>
             <GoogleMark /> {phone ? t('signIn') : t('signInGoogle')}
+          </button>
+        )}
+        {liveNotices.length > 0 && (
+          <button type="button" className={`pill icon-pill bell-btn ${bellCount ? 'has' : ''}`} aria-label={t('noticeBell', bellCount)} title={t('noticeBell', bellCount)} onClick={() => setDialog('notices')}>
+            <Bell size={16} aria-hidden="true" />{bellCount > 0 && <span key={bellCount} className="bell-badge">{bellCount}</span>}
           </button>
         )}
         {(user || !phone) && <Avatar user={user} profile={profile} onClick={(event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)} />}
@@ -344,17 +369,16 @@ function Inner({ account }) {
         </div>
       )}
       {maintenanceActive(site) && isAdmin && <div className="banner" role="status">{t('maintenanceAdmin')}</div>}
-      {liveAnnouncements(site).filter((item) => !hiddenNotices.includes(announcementId(item))).map((item) => (
+      {liveNotices.filter((item) => !hiddenNotices.includes(announcementId(item))).map((item) => (
         <div key={item.id} className={`banner announce ${item.level === 'warn' ? '' : 'info'}`} role="status">
           <span style={{ whiteSpace: 'pre-line', flex: 1 }}>
             {linkifyAnnouncement(item.text).map((part, index) => (part.href
               ? <a key={index} href={part.href} target="_blank" rel="noreferrer noopener">{part.text}</a>
               : <React.Fragment key={index}>{part.text}</React.Fragment>))}
           </span>
-          <button type="button" className="btn ghost sm" aria-label={t('close')} onClick={() => {
-            const next = [...hiddenNotices, announcementId(item)].slice(-30);
-            setHiddenNotices(next);
-            try { localStorage.setItem(NOTICE_KEY, JSON.stringify(next)); } catch { /* 只影響本機 */ }
+          <button type="button" className="btn ghost sm" aria-label={t('noticeToBell')} title={t('noticeToBell')} onClick={() => {
+            saveHiddenNotices([...hiddenNotices, announcementId(item)]);
+            toast(t('noticeMoved'));
           }}><X size={13} /></button>
         </div>
       ))}
@@ -449,7 +473,7 @@ function Inner({ account }) {
   if (phone && tab === 'search') {
     main = (
       <>
-        <div className="kicker gold">{termKey(ws.term)}</div>
+        <div className="kicker gold">{termMini}</div>
         <h1 className="title" style={{ cursor: 'default' }}>{t('search')}</h1>
         <SearchPanel ws={ws} filters={filters} setFilters={setFilters} seats={seats.board} onOpen={setOpenCourse} onToggle={toggleCourse} myGrade={profile.grade} />
       </>
@@ -529,7 +553,7 @@ function Inner({ account }) {
       {dialog === 'share' && <ShareDialog ws={ws} user={user} onClose={() => setDialog(null)} />}
       {dialog === 'shareSheet' && <ShareSheetDialog ws={ws} sheet={ws.activeSheet} user={user} invites={invites} onSignIn={onSignIn} emailAllowed={siteFlag(site, 'shareInvite')} onClose={() => setDialog(null)} />}
       {sheetMenu && (
-        <SheetMenu anchor={sheetMenu} canDelete={ws.sheets.length > 1} onClose={() => setSheetMenu(null)}
+        <SheetMenu anchor={sheetMenu} canDelete={ws.sheets.length > 1} readOnly={ws.readOnly} onClose={() => setSheetMenu(null)}
           onRename={startRename} onDuplicate={duplicateSheet} onDelete={deleteSheet} onShare={() => setDialog('shareSheet')} />
       )}
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
@@ -537,6 +561,34 @@ function Inner({ account }) {
       {dialog === 'data' && <DataUpdateDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'portal' && <PortalDialog portal={portal} onClose={() => setDialog(null)} />}
+      {dialog === 'notices' && (
+        <Dialog label={t('noticeTitle')} onClose={() => setDialog(null)}>
+          <DialogHead kicker={t('noticeKicker')} title={t('noticeTitle')} sub={t('noticeSub')} onClose={() => setDialog(null)} />
+          <div className="list">
+            {liveNotices.map((item) => {
+              const id = announcementId(item);
+              const tucked = hiddenNotices.includes(id);
+              return (
+                <div key={id} className={`banner announce ${item.level === 'warn' ? '' : 'info'}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <span style={{ whiteSpace: 'pre-line', flex: 1 }}>
+                    {linkifyAnnouncement(item.text).map((part, index) => (part.href
+                      ? <a key={index} href={part.href} target="_blank" rel="noreferrer noopener">{part.text}</a>
+                      : <React.Fragment key={index}>{part.text}</React.Fragment>))}
+                  </span>
+                  {tucked
+                    ? <button type="button" className="btn sm" onClick={() => saveHiddenNotices(hiddenNotices.filter((value) => value !== id))}>{t('noticePin')}</button>
+                    : <span className="note">{t('noticeShown')}</span>}
+                </div>
+              );
+            })}
+          </div>
+          {bellCount > 0 && (
+            <div className="actions">
+              <button type="button" className="btn" onClick={() => saveHiddenNotices(hiddenNotices.filter((value) => !liveNotices.some((item) => announcementId(item) === value)))}>{t('noticePinAll')}</button>
+            </div>
+          )}
+        </Dialog>
+      )}
       {dialog === 'credits' && <CreditsDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'friends' && <FriendsDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'review' && <ReviewDialog ws={ws} onClose={() => setDialog(null)} />}

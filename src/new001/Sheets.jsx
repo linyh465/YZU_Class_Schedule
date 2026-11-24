@@ -10,7 +10,7 @@ import { errorMessage, useI18n } from './i18n.js';
  * 工作表標題旁的「⋯」選單：重新命名、複製、刪除、分享給他人。
  * 以果凍動畫從按鈕彈出；Esc、點外面或選完項目都會關閉。
  */
-export function SheetMenu({ anchor, canDelete, onRename, onDuplicate, onDelete, onShare, onClose }) {
+export function SheetMenu({ anchor, canDelete, readOnly = false, onRename, onDuplicate, onDelete, onShare, onClose }) {
   const { t } = useI18n();
   const ref = useRef(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -30,9 +30,10 @@ export function SheetMenu({ anchor, canDelete, onRename, onDuplicate, onDelete, 
   }, [anchor, onClose]);
   const pick = (fn) => () => { onClose(); fn(); };
   const items = [
-    { id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename },
+    // Portal 課表（唯讀）不能重新命名或刪除。
+    ...(readOnly ? [] : [{ id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename }]),
     { id: 'duplicate', icon: Copy, label: t('duplicateSheet'), onClick: onDuplicate },
-    ...(canDelete ? [{ id: 'delete', icon: Trash2, label: t('deleteSheet'), onClick: onDelete, danger: true }] : []),
+    ...(canDelete && !readOnly ? [{ id: 'delete', icon: Trash2, label: t('deleteSheet'), onClick: onDelete, danger: true }] : []),
     { id: 'share', icon: UserPlus, label: t('shareToOthers'), onClick: onShare },
   ];
   return (

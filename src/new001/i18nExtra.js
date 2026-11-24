@@ -14,7 +14,7 @@ export const zhExtra = {
   botItem: '選課機器人',
   botKicker: '自動加選',
   botTestLogin: '登入測試',
-  botTestLoginHint: '只登入選課系統確認帳密與驗證碼辨識正常，不會加選任何課（與立即執行共用 5 分鐘間隔）。',
+  botTestLoginHint: '只登入選課系統確認帳密與驗證碼辨識正常，不會加選任何課（與立即執行共用 1 分鐘間隔）。',
   botKeepLocal: '同時用保管密語加密，保存在這台裝置（之後可一鍵帶入）',
   botLocalSaved: '這台裝置已保存一組加密帳密。',
 
@@ -196,7 +196,7 @@ export const enExtra = {
   botItem: 'Course bot',
   botKicker: 'Auto-enroll',
   botTestLogin: 'Test sign-in',
-  botTestLoginHint: 'Only signs in to check the credentials and captcha reading; enrols in nothing (shares the 5-minute gap with Run now).',
+  botTestLoginHint: 'Only signs in to check the credentials and captcha reading; enrols in nothing (shares the 1-minute gap with Run now).',
   botKeepLocal: 'Also encrypt with a passphrase and keep on this device (fill in later with one tap)',
   botLocalSaved: 'This device keeps an encrypted copy.',
 

@@ -359,7 +359,7 @@ export function SitePanel({ db, user }) {
 
 const WINDOW_LABEL = { open: '選課開放中', soon: '即將開放', closed: '非選課期間', unknown: '沒有選課時程資料' };
 const POLICIES = [
-  ['S1', '分層同步', '有人追蹤或機器人目標的系所每 5 分鐘，其他依設定（至少 15 分鐘）'],
+  ['S1', '分層同步', '有人追蹤或機器人目標的系所每 5 分鐘（可在「輪詢」調成 1–5 分鐘），其他依設定（至少 15 分鐘）'],
   ['S2', '非選課期間降頻', '不在任何選課時段時全校同步每 60 分鐘；機器人只在開放時段執行'],
   ['S4', '只替活躍的人保持登入', '沒追蹤課且 24 小時沒用網站的學校登入不再保持（管理員除外）'],
   ['S5', '機器人錯峰', '多個機器人之間隨機間隔 1–5 秒'],
@@ -413,7 +413,7 @@ export function SystemPanel({ user, users }) {
   return (
     <>
       <div className="admin-toolbar">
-        <span className="note" style={{ flex: 1 }}>每輪排程（每 5 分鐘）都會記錄實際的同步、追蹤、保持登入與機器人次數；請求數依每個動作送出的請求估計。頁面開著時每分鐘更新。</span>
+        <span className="note" style={{ flex: 1 }}>每輪完整排程（平常每 5 分鐘；有人設 5 分鐘以下的間隔時每分鐘）都會記錄實際的同步、追蹤、保持登入與機器人次數；請求數依每個動作送出的請求估計。頁面開著時每分鐘更新。</span>
         <button type="button" className="btn" disabled={loading} onClick={reload}><RefreshCw size={14} />重新整理</button>
       </div>
       {error && <div className="alert" role="alert">{error}</div>}

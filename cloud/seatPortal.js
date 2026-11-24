@@ -135,6 +135,13 @@ async function readLimited(response, limit) {
 /**
  * 每個實例共用一個節流器：對學校的請求間隔至少 minGapMs，避免造成負擔。
  */
+/** 驗證碼 cookie（CheckCode）的值；沒有或格式不對時回傳 ''。 */
+export function captchaFromCookies(jar) {
+  const name = Object.keys(jar || {}).find((key) => key.toLowerCase() === 'checkcode');
+  const value = name ? String(jar[name] || '').trim() : '';
+  return /^[A-Za-z0-9]{3,8}$/.test(value) ? value : '';
+}
+
 export function createThrottle(minGapMs = 1000, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
   let next = 0;
   return async () => {
@@ -178,7 +185,8 @@ export function createPortalClient({ fetchImpl = fetch, throttle = createThrottl
     const captcha = await send(CAPTCHA_URL, jar, { binary: true, referer: LOGIN_URL });
     if (!captcha.body.length) throw new PortalError('portal/no-captcha', '無法取得驗證碼圖片。');
     return {
-      state: { jar, fields, submit: submitValue($, 'Button1', '進入查詢系統') },
+      // 驗證碼圖片同時以 CheckCode cookie 回傳給瀏覽器（Coursio 也是讀這個值）；有的話登入時自動帶入，使用者不必再輸入。
+      state: { jar, fields, submit: submitValue($, 'Button1', '進入查詢系統'), autoCode: captchaFromCookies(jar) },
       captcha: captcha.body,
       captchaType: /^image\/(gif|png|jpeg|bmp)$/.test(captcha.contentType) ? captcha.contentType : 'image/gif',
     };

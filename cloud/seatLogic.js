@@ -87,7 +87,7 @@ export function normalizeWatchList(permissions, courses) {
       throw Object.assign(new Error('課程資料錯誤'), { code: 'seats/bad-request' });
     }
     if (!INTERVAL_CHOICES.includes(intervalMin) || intervalMin < watch.minIntervalMin) {
-      throw Object.assign(new Error(`間隔必須是 ${watch.minIntervalMin}–60 分鐘、以 5 分鐘為單位`), { code: 'seats/bad-interval' });
+      throw Object.assign(new Error(`間隔必須是 ${watch.minIntervalMin}–60 分鐘`), { code: 'seats/bad-interval' });
     }
     seen.add(key);
     return { key, deptNo, name: String(course?.name || key).slice(0, 80), intervalMin };

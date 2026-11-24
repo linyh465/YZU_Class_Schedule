@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { BellRing, ExternalLink, Star } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { categoryLabel, conflictsWith, courseCategory, courseKey, courseName, courseTypeLabel, credits, deptLabel, formatTimes, selectionMessage, syllabusUrl, teacherName } from './model.js';
@@ -86,7 +87,7 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, onClos
               <span style={{ flex: 1 }} />
               {!watching && (
                 <select className="field" style={{ width: 130, height: 36 }} aria-label={t('watchInterval')} value={interval} onChange={(event) => setIntervalMin(Number(event.target.value))}>
-                  {Array.from({ length: 12 }, (_, i) => (i + 1) * 5).filter((n) => n >= minInterval).map((n) => <option key={n} value={n}>{t('everyMinutes', n)}</option>)}
+                  {INTERVAL_CHOICES.filter((n) => n >= minInterval).map((n) => <option key={n} value={n}>{t('everyMinutes', n)}</option>)}
                 </select>
               )}
               <button type="button" className="btn" disabled={busy} onClick={toggleWatch}>{watching ? t('stopWatch') : t('startWatch')}</button>

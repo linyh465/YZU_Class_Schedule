@@ -441,13 +441,17 @@ export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, 
       id: 'sheet',
       title: t('groupSheet'),
       items: [
-        { id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename },
-        { id: 'duplicate', icon: Copy, label: t('duplicateSheet'), onClick: () => { ws.duplicateSheet(); toast(t('sheetDuplicated')); } },
-        { id: 'clear', icon: Eraser, label: t('clearSheet'), danger: true, onClick: () => {
-          if (window.confirm(t('clearSheetConfirm', sheetName))) { ws.clearSheet(); toast(t('sheetCleared')); }
+        ...(ws.readOnly ? [] : [{ id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename }]),
+        { id: 'duplicate', icon: Copy, label: t('duplicateSheet'), onClick: () => {
+          try { ws.duplicateSheet(); toast(t('sheetDuplicated')); } catch (error) { toast(error.message, 'error'); }
         } },
-        ...(ws.sheets.length > 1 ? [{ id: 'delete', icon: Trash2, label: t('deleteSheet'), danger: true, onClick: () => {
-          if (window.confirm(t('deleteSheetConfirm', sheetName))) { ws.deleteSheet(ws.activeSheet.id); toast(t('sheetDeleted')); }
+        { id: 'clear', icon: Eraser, label: t('clearSheet'), danger: true, onClick: () => {
+          // Portal 課表是唯讀的：直接說明無法清空，不假裝成功。
+          if (ws.readOnly) { toast(t('portalCannotClear'), 'error'); return; }
+          if (window.confirm(t('clearSheetConfirm', sheetName)) && ws.clearSheet()) toast(t('sheetCleared'));
+        } },
+        ...(ws.sheets.length > 1 && !ws.readOnly ? [{ id: 'delete', icon: Trash2, label: t('deleteSheet'), danger: true, onClick: () => {
+          if (window.confirm(t('deleteSheetConfirm', sheetName)) && ws.deleteSheet(ws.activeSheet.id)) toast(t('sheetDeleted'));
         } }] : []),
       ],
     },

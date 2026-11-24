@@ -45,15 +45,32 @@ export function termOfLabel(label) {
 
 /**
  * 書籤送來的資料 → 依學期分組（之後在前端用該學期的課程目錄比對課號）。
- * payload v1：{ label, rows }；v2：{ terms: [{ label, rows }] }（課表頁的學期下拉選單逐一取回）。
+ * payload v1：{ label, rows }；v2：{ terms: [{ label, rows }] }（課表頁的學期下拉選單逐一取回）；
+ * v3：每個學期再加上 courses: ['115-1 EEA224 A1', …]（課的連結裡的學期、課號、班別），有的話不送 rows。
  * fallbackTerm：課表頁看不出學期時使用。
- * 回傳 { kind: 'history'|'schedule', terms: { '115-2': { text, rows } } }；rows 只有課表格（schedule）才保留，用來依星期節次對班別。
+ * 回傳 { kind: 'history'|'schedule', terms: { '115-2': { text, rows, exact? } } }；rows 只有課表格（schedule）才保留，用來依星期節次對班別；
+ * exact 是 [{ id, c }]（v3 的精確課號班別）。
  */
+const EXACT_COURSE = /^(\d{2,3})-([123]) ([A-Z]{2,5}\d{3}[A-Z0-9]{0,3}) ([A-Z0-9]{1,3})$/;
+
 export function groupPortalPayload(payload, fallbackTerm) {
   const sources = Array.isArray(payload?.terms) ? payload.terms : [{ label: payload?.label, rows: payload?.rows }];
   const terms = {};
   let kind = 'schedule';
   for (const source of sources.slice(0, 40)) {
+    // v3：課的連結帶有學期、課號與班別，直接採用（最準）。
+    const exact = (Array.isArray(source?.courses) ? source.courses : []).slice(0, 200)
+      .map((item) => String(item ?? '').trim().toUpperCase().match(EXACT_COURSE)).filter(Boolean);
+    if (exact.length) {
+      for (const [, year, semester, id, cls] of exact) {
+        const entry = terms[`${year}-${semester}`] || (terms[`${year}-${semester}`] = { text: '', rows: null });
+        entry.exact = entry.exact || [];
+        if (!entry.exact.some((item) => item.id === id && item.c === cls)) entry.exact.push({ id, c: cls });
+        entry.text += `
+${id} ${cls}`;
+      }
+      continue;
+    }
     const rows = cleanRows(source?.rows);
     const withTerm = rows.map((cells) => ({ cells, term: termOfRow(cells) }));
     if (withTerm.filter((row) => row.term).length >= 2) {
@@ -106,14 +123,32 @@ export function parsePortalHash(hash) {
  */
 function portalBookmarklet(target, maxRows, maxCell) {
   const d = document;
+  const code = /[A-Z]{2,5}\d{3}/;
+  const say = (msg) => {
+    const box = d.createElement('div');
+    box.textContent = msg;
+    box.style.cssText = 'position:fixed;z-index:2147483647;top:16px;left:50%;transform:translateX(-50%);max-width:90vw;padding:12px 18px;border-radius:10px;background:#1b2333;color:#fff;font:15px/1.5 sans-serif;box-shadow:0 8px 30px #0006';
+    (d.body || d.documentElement).appendChild(box);
+    setTimeout(() => box.remove(), 7000);
+  };
   const cellText = (c) => String(c.innerHTML || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, maxCell);
+  // 課的連結帶有學期、課號與班別（…?y=115&s=1&id=EEA224&c=A1），有的話直接用，最準。
+  const links = (doc) => [...new Set([...doc.querySelectorAll('a[href]')].map((a) => {
+    try {
+      const q = new URL(a.getAttribute('href'), location.href).searchParams;
+      const id = q.get('id'), c = q.get('c'), y = q.get('y'), s = q.get('s');
+      return id && c && y && s && code.test(id) ? `${y}-${s} ${id} ${c}` : '';
+    } catch { return ''; }
+  }).filter(Boolean))].slice(0, 200);
+  // 課表或成績表：Table1，或至少兩列有課號的表格（不會選到包住整頁的排版表格）。
   const grab = (doc) => {
-    const code = /[A-Z]{2,5}\d{3}/;
+    const hits = (t) => [...t.rows].filter((r) => code.test(r.textContent || '')).length;
     const first = doc.getElementById('Table1');
-    const tables = [...doc.querySelectorAll('table')].filter((t) => code.test(t.textContent || ''));
-    const t = first && code.test(first.textContent || '') ? first : tables.sort((a, b) => b.rows.length - a.rows.length)[0];
-    return t ? [...t.rows].slice(0, maxRows).map((r) => [...r.cells].map(cellText)) : null;
+    const t = first && hits(first) ? first : [...doc.querySelectorAll('table')].filter((x) => hits(x) >= 2).sort((a, b) => hits(b) - hits(a))[0];
+    const courses = links(doc);
+    if (!t && !courses.length) return null;
+    return { courses, rows: courses.length || !t ? [] : [...t.rows].slice(0, maxRows).map((r) => [...r.cells].map(cellText)) };
   };
   let doc = d;
   if (!grab(doc)) {
@@ -122,33 +157,36 @@ function portalBookmarklet(target, maxRows, maxCell) {
     }
   }
   if (!grab(doc)) {
-    const src = [...d.querySelectorAll('iframe,frame')].map((x) => x.src).find((u) => /portalfun|FFB_Login|Score|Schedule|IFrame/i.test(u || ''));
-    if (src) { alert('即將開啟課表／成績頁，載入完成後請再點一次書籤。'); location.href = src; } else alert('找不到課表。請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');
+    // Portal 的課表在另一個網域（portalfun）的框架裡，書籤讀不到；改開框架本身的網址，載入後再點一次。
+    const f = [...d.querySelectorAll('iframe,frame')].filter((x) => x.src && !/^about:/.test(x.src)).sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+    if (f) { say('正在開啟課表頁，載入完成後請再點一次書籤。'); setTimeout(() => { location.href = f.src; }, 1200); } else say('找不到課表。請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');
     return;
   }
   const w = window.open('about:blank', '_blank');
   const send = (terms) => {
-    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 2, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 3, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     if (w) w.location.href = target + b; else location.href = target + b;
   };
   const label = ((doc.getElementById('Label1') || {}).textContent || '').slice(0, 200);
   const sel = [...doc.querySelectorAll('select')].find((s) => [...s.options].some((o) => /學年|Semester/i.test(o.text)));
-  if (!sel || !sel.form || sel.options.length < 2) { send([{ label, rows: grab(doc) }]); return; }
+  if (!sel || !sel.form || sel.options.length < 2) { send([{ label, ...grab(doc) }]); return; }
+  say('正在讀取每個學期的課表，請稍候…');
   if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">正在讀取 Portal 的每個學期課表，請稍候…</p>');
   (async () => {
     const terms = [];
-    for (const o of [...sel.options].slice(0, 20)) {
+    for (const o of [...sel.options].slice(0, 12)) {
       try {
+        if (o.selected) { terms.push({ label: o.text, ...grab(doc) }); continue; }
         const fd = new FormData(sel.form);
         fd.set(sel.name, o.value);
         fd.set('__EVENTTARGET', sel.name);
         fd.set('__EVENTARGUMENT', '');
         const res = await fetch(sel.form.action || location.href, { method: 'POST', body: new URLSearchParams(fd), credentials: 'include' });
-        const rows = grab(new DOMParser().parseFromString(await res.text(), 'text/html'));
-        if (rows) terms.push({ label: o.text, rows });
+        const got = grab(new DOMParser().parseFromString(await res.text(), 'text/html'));
+        if (got) terms.push({ label: o.text, ...got });
+        await new Promise((r) => setTimeout(r, 300));
       } catch { /* 這個學期讀不到就略過 */ }
     }
-    if (!terms.length) terms.push({ label: `${sel.options[sel.selectedIndex].text} ${label}`, rows: grab(doc) });
     send(terms);
   })();
 }

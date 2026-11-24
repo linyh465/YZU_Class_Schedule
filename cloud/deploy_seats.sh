@@ -94,7 +94,8 @@ gcp run deploy "$service" --region="$region" --image="$image" --service-account=
 url="$(gcp run services describe "$service" --region="$region" --format='value(status.url)')"
 gcp run services update "$service" --region="$region" --update-env-vars="SEAT_TICK_AUDIENCE=${url}" >/dev/null
 
-scheduler_options=(--location="$region" --schedule='*/5 * * * *' --time-zone='Asia/Taipei'
+# 每分鐘觸發；沒有人設 5 分鐘以下的間隔時，每分鐘的排程只讀一次控制文件就結束（完整的一輪仍是每 5 分鐘）。
+scheduler_options=(--location="$region" --schedule='* * * * *' --time-zone='Asia/Taipei'
   --uri="${url}/api/seats/tick" --http-method=POST --message-body='{}'
   --oidc-service-account-email="$(identity yzu-seats-timer)" --oidc-token-audience="$url"
   --attempt-deadline=110s --max-retry-attempts=0)

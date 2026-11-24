@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, CalendarCheck, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
-import { courseName, parsePortalCourses, parsePortalGrid } from './model.js';
+import { courseName, matchPortalExact, parsePortalCourses, parsePortalGrid } from './model.js';
 import { botApi } from './seats.js';
 import { bookmarkletSource, groupPortalPayload, parsePortalHash } from '../../shared/portalSchedule.js';
 import { termKey } from '../lib/termScheduleStore.js';
@@ -75,9 +75,10 @@ async function matchPayload(ws, payload) {
     if (!available.has(key)) { results.push({ term: key, courses: [], available: false }); continue; }
     try {
       const catalog = await ws.loadTermCatalog(key);
-      // 課表格用星期與節次對班別；其他（歷年成績、清單）用純文字比對。
-      const parsed = (entry.rows && parsePortalGrid(entry.rows, catalog)) || parsePortalCourses(entry.text, catalog);
-      results.push({ term: key, courses: parsed.found, available: true });
+      // 連結有精確的課號班別就直接用；課表格用星期與節次對班別；其他（歷年成績、清單）用純文字比對。
+      const parsed = (entry.exact?.length && matchPortalExact(entry.exact, catalog))
+        || (entry.rows && parsePortalGrid(entry.rows, catalog)) || parsePortalCourses(entry.text, catalog);
+      results.push({ term: key, courses: parsed.found, available: true, missing: parsed.missing || parsed.ambiguous || [] });
     } catch {
       results.push({ term: key, courses: [], available: false });
     }
@@ -116,6 +117,7 @@ export function PortalImportConfirm({ ws, portal, payload, onClose }) {
                   <b className="mono">{item.term}</b>
                   <span className="note">{item.available ? t('portalTermCount', item.courses.length) : t('portalTermMissing')}</span>
                 </summary>
+                {item.missing?.length > 0 && <p className="note">{t('portalMissing', item.missing.join('、'))}</p>}
                 {item.courses.length > 0 && (
                   <ul className="portal-courses">
                     {item.courses.map((course) => <li key={`${course.cos_id}${course.cos_class}`}><span className="mono">{course.cos_id} {course.cos_class}</span> {courseName(course, lang)}</li>)}

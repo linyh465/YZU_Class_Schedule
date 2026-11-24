@@ -34,7 +34,10 @@ export const SEAT_WATCH_DEFAULT = Object.freeze({
   maxWatches: 3,
 });
 
-export const INTERVAL_CHOICES = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
+// 最短 1 分鐘（預設值都還是 5 分鐘以上；1–4 分鐘只在有人選用時，排程才改成每分鐘跑）。
+export const INTERVAL_CHOICES = [1, 2, 3, 4, ...Array.from({ length: 12 }, (_, index) => (index + 1) * 5)];
+/** 低於這個間隔（分鐘）就需要每分鐘的排程。 */
+export const FAST_INTERVAL_MIN = 5;
 
 export function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';

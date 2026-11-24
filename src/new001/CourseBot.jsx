@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bot, KeyRound, Pause, Play, RefreshCw, Trash2 } from 'lucide-react';
+import { Bot, CalendarPlus, KeyRound, ListChecks, Pause, Play, RefreshCw, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseKey, courseName } from './model.js';
+import { isPortalSheet } from '../../shared/portalSchedule.js';
 import { botApi } from './seats.js';
 import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
+import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
 
 /** 「EEA232B」「EEA232 B」「311,EEA232B」都可以；只找目前學期的課程目錄。 */
@@ -14,7 +16,8 @@ export function findCourseByCode(catalog, input) {
   return (catalog || []).find((course) => `${course.cos_id}${course.cos_class}`.toUpperCase() === text) || null;
 }
 
-const INTERVALS = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
+// 最短 1 分鐘（1–4 分鐘，或 5 的倍數）。
+const INTERVALS = INTERVAL_CHOICES;
 const GROUPS = Array.from({ length: 10 }, (_, index) => index + 1);
 const STATUS_REFRESH_MS = 30_000;
 
@@ -28,7 +31,7 @@ function buildRows(ws, bot, lang) {
     const number = Number(String(group.id).replace(/^g/, '')) || index + 1;
     for (const course of group.courses) {
       seen.add(course.key);
-      rows.push({ key: course.key, deptNo: course.deptNo, name: course.name, group: number, on: true });
+      rows.push({ key: course.key, deptNo: course.deptNo, name: course.name, group: number, on: true, dropKey: course.dropKey || '', dropDeptNo: course.dropDeptNo || '' });
     }
   });
   let next = Math.max(0, ...rows.map((row) => row.group)) + 1;
@@ -46,10 +49,18 @@ function toGroups(rows) {
   const byGroup = new Map();
   for (const row of rows.filter((item) => item.on)) {
     const list = byGroup.get(row.group) || [];
-    list.push({ key: row.key, deptNo: row.deptNo, name: row.name });
+    list.push({ key: row.key, deptNo: row.deptNo, name: row.name, ...(row.dropKey ? { dropKey: row.dropKey, dropDeptNo: row.dropDeptNo || row.deptNo } : {}) });
     byGroup.set(row.group, list);
   }
   return [...byGroup.entries()].sort((a, b) => a[0] - b[0]).map(([group, courses]) => ({ id: `g${group}`, courses }));
+}
+
+/** 已選的課（換班、退選用）：這學期的 Portal 課表；沒有的話用目前的工作表。 */
+function enrolledCourses(ws, lang) {
+  const portal = ws.sheets.find(isPortalSheet);
+  return (portal ? portal.courses || [] : ws.courses).map((course) => ({
+    key: courseKey(course), id: String(course.cos_id || course.baseId || ''), name: courseName(course, lang), deptNo: String(course.deptNo || course.dept_no || ''),
+  }));
 }
 
 export default function CourseBotDialog({ user, ws, onClose }) {
@@ -68,6 +79,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
   const [keepLocal, setKeepLocal] = useState(false);
   const [localPass, setLocalPass] = useState('');
   const [localSaved, setLocalSaved] = useState(() => hasVault());
+  const [dropTarget, setDropTarget] = useState('');
 
   const load = useCallback(async ({ resetForm = false } = {}) => {
     try {
@@ -104,9 +116,39 @@ export default function CourseBotDialog({ user, ws, onClose }) {
   };
 
   const groups = useMemo(() => toGroups(rows || []), [rows]);
+  // 和伺服器上的設定比較：有沒有還沒儲存的變更（「立即執行」會先存再跑）。
+  const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
+  const dirty = Boolean(bot) && (JSON.stringify(groups.map((g) => [g.id, g.courses.map((c) => `${c.key}>${c.dropKey || ''}`)])) !== JSON.stringify((bot.groups || []).map((g) => [g.id, g.courses.map((c) => `${c.key}>${c.dropKey || ''}`)]))
+    || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false));
+  const checked = useMemo(() => new Map((bot?.check?.results || []).map((item) => [item.key, item])), [bot]);
   const saveConfig = (active) => {
     if (active && !groups.length) { toast(t('botNeedTargets'), 'error'); return; }
     run(() => botApi.saveConfig(user, { term: termKey(ws.term), intervalMin, groups, active, windowOnly }), active ? t('botStarted') : t('botSaved'));
+  };
+  const runNow = () => run(async () => {
+    if (!groups.length) throw Object.assign(new Error(t('botNeedTargets')), { code: 'bot/no-targets' });
+    if (dirty) await botApi.saveConfig(user, { term: termKey(ws.term), intervalMin, groups, active: Boolean(bot?.active), windowOnly });
+    return botApi.runNow(user);
+  }, t('botRan'));
+  const checkCourses = () => {
+    const courses = (rows || []).filter((row) => row.on).map(({ key, deptNo, name, dropKey, dropDeptNo }) => ({ key, deptNo, name, ...(dropKey ? { dropKey, dropDeptNo: dropDeptNo || deptNo } : {}) }));
+    if (!courses.length) { toast(t('botNeedTargets'), 'error'); return; }
+    run(() => botApi.check(user, courses.slice(0, 10)), t('botChecked'));
+  };
+  const dropNow = () => {
+    const course = enrolled.find((item) => item.key === dropTarget);
+    if (!course) return;
+    if (!window.confirm(t('botDropConfirm', `${course.name}（${course.key.replace('_', ' ')}）`))) return;
+    run(async () => {
+      const status = await botApi.drop(user, course.key);
+      toast(status.drop?.message || t('botRan'), status.drop?.status === 'dropped' ? 'info' : 'error');
+      setDropTarget('');
+      return status;
+    });
+  };
+  const addSheetCourses = () => {
+    setRows((list) => (list || []).map((row) => (ws.courses.some((course) => courseKey(course) === row.key) ? { ...row, on: true } : row)));
+    toast(t('botSheetAdded', ws.courses.length));
   };
   const saveCredentials = async (event) => {
     event.preventDefault();
@@ -192,25 +234,52 @@ export default function CourseBotDialog({ user, ws, onClose }) {
                 const current = list || [];
                 if (current.some((row) => row.key === key)) return current.map((row) => (row.key === key ? { ...row, on: true } : row));
                 const next = Math.min(10, Math.max(0, ...current.map((row) => row.group)) + 1);
-                return [...current, { key, deptNo: String(course.dept_no || ''), name: courseName(course, lang), group: next, on: true }];
+                return [...current, { key, deptNo: String(course.dept_no || course.deptNo || ''), name: courseName(course, lang), group: next, on: true }];
               });
               setQuick('');
               toast(t('botQuickAdded', courseName(course, lang)));
             }}>
               <input className="field sm" style={{ flex: '1 1 200px' }} aria-label={t('botQuickLabel')} placeholder={t('botQuickPlaceholder')} value={quick} onChange={(e) => setQuick(e.target.value)} />
               <button type="submit" className="btn sm" disabled={!quick.trim()}>{t('botQuickAdd')}</button>
+              {ws.courses.length > 0 && <button type="button" className="btn sm" onClick={addSheetCourses}><CalendarPlus size={14} />{t('botAddSheet')}</button>}
+              {rows?.some((row) => row.on) && <button type="button" className="btn ghost sm" onClick={() => setRows(rows.map((row) => ({ ...row, on: false })))}>{t('botClearAll')}</button>}
             </form>
             {rows && rows.length ? (
               <div className="bot-rows">
                 {rows.map((row, index) => {
                   const state = bot.status?.[row.key];
+                  const check = checked.get(row.key);
+                  // 之後有較新的檢查結果時，不再顯示上一輪的舊訊息。
+                  const stale = Boolean(check && state && bot.check?.at && new Date(bot.check.at) > new Date(state.at));
+                  const onSheet = ws.courses.some((course) => courseKey(course) === row.key);
                   return (
                     <div key={row.key} className={`bot-row ${row.on ? 'on' : ''}`}>
                       <label className="bot-check">
                         <input type="checkbox" checked={row.on} onChange={(e) => setRows(rows.map((item, i) => (i === index ? { ...item, on: e.target.checked } : item)))} />
-                        <span className="bot-name">{row.name}<small className="mono">{row.key.replace('_', '')}</small></span>
+                        <span className="bot-name">{row.name}<small className="mono">{row.key.replace('_', ' ')}{row.deptNo ? ` · ${row.deptNo}` : ''}</small>
+                          {state?.message && !stale && <small className={`bot-msg ${state.state}`}>{when(state.at, lang)} {state.message}</small>}
+                          {check && <small className={`bot-msg ${check.status === 'found' ? 'selected' : 'missing'}`}>{t('botCheckLine', when(bot.check.at, lang), check.message)}</small>}
+                        </span>
                       </label>
-                      {state && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || state.state}</span>}
+                      {state && !stale && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || state.state}</span>}
+                      {!onSheet && (
+                        <button type="button" className="btn ghost sm icon" aria-label={t('botRemove', row.name)} title={t('botRemove', row.name)}
+                          onClick={() => setRows(rows.filter((_, i) => i !== index))}><X size={14} /></button>
+                      )}
+                      {row.on && enrolled.some((item) => item.key !== row.key) && (
+                        <label className="bot-group bot-swap" title={t('botSwapHint')}>
+                          <span>{t('botSwap')}</span>
+                          <select className="field sm" value={row.dropKey || ''} onChange={(e) => {
+                            const picked = enrolled.find((item) => item.key === e.target.value);
+                            setRows(rows.map((item, i) => (i === index ? { ...item, dropKey: picked?.key || '', dropDeptNo: picked?.deptNo || '' } : item)));
+                          }}>
+                            <option value="">{t('botSwapNone')}</option>
+                            {[...enrolled].filter((item) => item.key !== row.key)
+                              .sort((a, b) => Number(b.id === row.key.split('_')[0]) - Number(a.id === row.key.split('_')[0]))
+                              .map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
+                          </select>
+                        </label>
+                      )}
                       <label className="bot-group">
                         <span>{t('botGroup')}</span>
                         <select className="field sm" value={row.group} disabled={!row.on}
@@ -239,6 +308,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
             {bot.captchaFails > 0 && <p className="note warn" style={{ margin: 0 }}>{t('botCaptchaFails', bot.captchaFails)}</p>}
           </section>
 
+          {dirty && <p className="note warn" role="status" style={{ margin: 0 }}>{t('botDirty')}</p>}
           <section className="bot-section bot-controls">
             <label className="bot-group">
               <span>{t('botInterval')}</span>
@@ -247,6 +317,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
               </select>
             </label>
             <span className="spacer" />
+            <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botCheckHint')} onClick={checkCourses}><ListChecks size={14} />{t('botCheck')}</button>
             <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botTestLoginHint')} onClick={async () => {
               setBusy(true);
               try {
@@ -255,12 +326,26 @@ export default function CourseBotDialog({ user, ws, onClose }) {
                 toast(status.test?.message || t('botRan'), status.test?.ok ? 'info' : 'error');
               } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
             }}><KeyRound size={14} />{t('botTestLogin')}</button>
-            <button type="button" className="btn" disabled={busy || !bot.credentialsSet} onClick={() => run(() => botApi.runNow(user), t('botRan'))}><RefreshCw size={14} />{t('botRunNow')}</button>
+            <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botRunNowHint')} onClick={runNow}><RefreshCw size={14} />{t('botRunNow')}</button>
             {bot.active
               ? <button type="button" className="btn" disabled={busy} onClick={() => saveConfig(false)}><Pause size={14} />{t('botPause')}</button>
               : <button type="button" className="btn" disabled={busy} onClick={() => saveConfig(false)}>{t('botSave')}</button>}
             <button type="button" className="btn primary" disabled={busy || !bot.credentialsSet} onClick={() => saveConfig(true)}><Play size={14} />{bot.active ? t('botUpdate') : t('botStart')}</button>
           </section>
+
+          {enrolled.length > 0 && (
+            <section className="bot-section">
+              <div className="label">{t('botDropTitle')}</div>
+              <p className="note" style={{ margin: 0 }}>{t('botDropNote')}</p>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <select className="field sm" style={{ flex: '1 1 220px' }} aria-label={t('botDropTitle')} value={dropTarget} onChange={(e) => setDropTarget(e.target.value)}>
+                  <option value="">{t('botDropPick')}</option>
+                  {enrolled.map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
+                </select>
+                <button type="button" className="btn sm danger" disabled={busy || !dropTarget || !bot.credentialsSet} onClick={dropNow}><Trash2 size={14} />{t('botDropAction')}</button>
+              </div>
+            </section>
+          )}
 
           {sync && <section className="bot-section">
             <div className="label">{t('botSync')}</div>

@@ -4,12 +4,14 @@ import { INTERVAL_CHOICES } from '../shared/permissionRules.js';
 import { COURSE_KEY, DEPT_NO, TERM_KEY } from './seatLogic.js';
 
 /** 機器人每輪至少間隔 5 分鐘（排程本身也是每 5 分鐘一次）。 */
-export const BOT_MIN_INTERVAL_MIN = 5;
+export const BOT_MIN_INTERVAL_MIN = 1;
+export const BOT_DEFAULT_INTERVAL_MIN = 5;
 export const BOT_MAX_GROUPS = 10;
 export const BOT_MAX_PER_GROUP = 5;
 export const BOT_LOG_LIMIT = 30;
 /** 同一門課（同一系所查詢）的人數一分鐘最多同步一次。 */
-export const SEAT_SYNC_COOLDOWN_MS = 60_000;
+// 同一個系所 45 秒內不重複同步（熱門系所可設每 1 分鐘，排程的時間誤差不會讓它變成 2 分鐘一次）。
+export const SEAT_SYNC_COOLDOWN_MS = 45_000;
 /** 每次排程最多查幾個系所（約 3–4 秒一個；全校 52 個系所約 15 分鐘輪完）。 */
 export const SYNC_DEPTS_PER_TICK = 20;
 
@@ -24,7 +26,7 @@ export function normalizeBotConfig(body) {
   if (!TERM_KEY.test(term)) throw fail('bot/bad-request', '學期格式錯誤。');
   const intervalMin = Number(body?.intervalMin);
   if (!INTERVAL_CHOICES.includes(intervalMin) || intervalMin < BOT_MIN_INTERVAL_MIN) {
-    throw fail('bot/bad-interval', `輪詢間隔必須是 ${BOT_MIN_INTERVAL_MIN}–60 分鐘、以 5 分鐘為單位。`);
+    throw fail('bot/bad-interval', `輪詢間隔必須是 ${BOT_MIN_INTERVAL_MIN}–60 分鐘（1–4 分鐘，或 5 的倍數）。`);
   }
   const rawGroups = Array.isArray(body?.groups) ? body.groups : null;
   if (!rawGroups || rawGroups.length > BOT_MAX_GROUPS) throw fail('bot/bad-request', `最多 ${BOT_MAX_GROUPS} 組。`);
@@ -39,7 +41,11 @@ export function normalizeBotConfig(body) {
         const deptNo = String(course?.deptNo || '');
         if (!COURSE_KEY.test(key) || !DEPT_NO.test(deptNo) || seen.has(key)) throw fail('bot/bad-request', '課程資料錯誤或重複。');
         seen.add(key);
-        return { key, deptNo, name: String(course?.name || key).slice(0, 80) };
+        // 換班（選填）：加選前先退選這門已選的課，加選失敗會自動加回。
+        const dropKey = String(course?.dropKey || '');
+        const dropDeptNo = String(course?.dropDeptNo || deptNo);
+        if (dropKey && (!COURSE_KEY.test(dropKey) || dropKey === key || !DEPT_NO.test(dropDeptNo))) throw fail('bot/bad-request', '換班要退選的課資料錯誤。');
+        return { key, deptNo, name: String(course?.name || key).slice(0, 80), ...(dropKey ? { dropKey, dropDeptNo } : {}) };
       }),
     };
   });
@@ -60,7 +66,8 @@ export function isBotDue(bot, now) {
   if (toMs(bot.pausedUntil) > nowMs) return false;
   // 管理員設定的結束時間到了就不再執行（未設定代表不限）。
   if (toMs(bot.until) && toMs(bot.until) <= nowMs) return false;
-  const interval = Math.max(BOT_MIN_INTERVAL_MIN, Number(bot.intervalMin) || BOT_MIN_INTERVAL_MIN) * 60_000;
+  // 沒設定間隔的舊資料用預設的 5 分鐘（最短可設 1 分鐘）。
+  const interval = Math.max(BOT_MIN_INTERVAL_MIN, Number(bot.intervalMin) || BOT_DEFAULT_INTERVAL_MIN) * 60_000;
   return nowMs - toMs(bot.lastRunAt) >= interval - 30_000;
 }
 
@@ -151,9 +158,30 @@ export const OTHERS_SYNC_MIN = 15;
 export const OFF_PERIOD_SYNC_MIN = 60;
 
 /** 依選課時段與管理員設定，算出熱門與其他系所的同步間隔（分鐘）。 */
-export function syncIntervals(windowStateValue, adminIntervalMin) {
+export function syncIntervals(windowStateValue, adminIntervalMin, adminPriorityMin = PRIORITY_SYNC_MIN) {
   if (windowStateValue === 'closed') return { priorityMin: OFF_PERIOD_SYNC_MIN, othersMin: OFF_PERIOD_SYNC_MIN, offPeriod: true };
-  return { priorityMin: PRIORITY_SYNC_MIN, othersMin: Math.max(OTHERS_SYNC_MIN, Number(adminIntervalMin) || 0), offPeriod: false };
+  return { priorityMin: clampPriorityMin(adminPriorityMin), othersMin: Math.max(OTHERS_SYNC_MIN, Number(adminIntervalMin) || 0), offPeriod: false };
+}
+
+/** 熱門系所的同步間隔：管理員可設 1–5 分鐘，預設 5。 */
+export function clampPriorityMin(value) {
+  const minutes = Math.round(Number(value));
+  return Number.isFinite(minutes) && minutes >= 1 && minutes <= PRIORITY_SYNC_MIN ? minutes : PRIORITY_SYNC_MIN;
+}
+
+/**
+ * 是否需要每分鐘的排程：有人把機器人、追蹤或熱門系所同步設成 5 分鐘以下。
+ * 不需要時，每分鐘的排程只讀一次控制文件就結束（不連學校系統），完整的一輪仍是每 5 分鐘。
+ */
+export function needsFastTick({ bots = [], watches = [], priorityMin = PRIORITY_SYNC_MIN, windowOpen = true } = {}) {
+  if (bots.some((bot) => bot.active && Number(bot.intervalMin) < 5)) return true;
+  if (watches.some((watch) => (watch.courses || []).some((course) => Number(course.intervalMin) < 5))) return true;
+  return windowOpen && clampPriorityMin(priorityMin) < 5;
+}
+
+/** 這一分鐘的排程要不要跑：需要快速排程，或距離上一輪完整排程已滿 4.5 分鐘。 */
+export function tickDue({ fastTick = false, lastTickMs = 0 } = {}, nowMs = Date.now()) {
+  return Boolean(fastTick) || !lastTickMs || nowMs - lastTickMs >= 4.5 * 60_000;
 }
 
 /** S6：同一個系所的人數和上次寫入的完全一樣，而且上次寫入不到 30 分鐘，就不必再寫看板。 */
@@ -201,7 +229,8 @@ export function planCatalogSync({ depts, synced = {}, priority = [], now, max = 
 }
 
 export function formatBotFailure(result, course, term) {
-  return `【選課機器人】${course?.name || result.key}（${result.key.replace('_', ' ')}）・${term} 未選上\n系統訊息：${result.message || '（沒有訊息）'}\n機器人會依設定的間隔繼續嘗試。`;
+  const tail = result.restore === 'lost' ? '⚠ 換班時原本的課沒能加回，機器人已停止，請立刻到選課系統確認。' : '機器人會依設定的間隔繼續嘗試。';
+  return `【選課機器人】${course?.name || result.key}（${result.key.replace('_', ' ')}）・${term} 未選上\n系統訊息：${result.message || '（沒有訊息）'}\n${tail}`;
 }
 
 export function formatBotMessage(result, course, term) {

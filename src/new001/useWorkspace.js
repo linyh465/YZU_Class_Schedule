@@ -152,8 +152,9 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     })));
   }, [setState, term]);
 
+  // Portal 課表唯讀：任何改動課程的路徑都不會寫進它。
   const updateCourses = useCallback((updater) => {
-    updateSheets((list) => list.map((sheet) => (sheet.id === activeSheet.id ? { ...sheet, courses: updater(sheet.courses || []) } : sheet)));
+    updateSheets((list) => list.map((sheet) => (sheet.id === activeSheet.id && !isPortalSheet(sheet) ? { ...sheet, courses: updater(sheet.courses || []) } : sheet)));
   }, [updateSheets, activeSheet.id]);
 
   const conflicts = useMemo(() => conflictsIn(enriched), [enriched]);
@@ -179,7 +180,12 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     return true;
   }, [readOnly, updateCourses]);
 
-  const clearSheet = useCallback(() => { if (!readOnly) updateCourses(() => []); }, [readOnly, updateCourses]);
+  /** 清空目前的工作表；Portal 課表（唯讀）不能清空，回傳 false。 */
+  const clearSheet = useCallback(() => {
+    if (readOnly) return false;
+    updateCourses(() => []);
+    return true;
+  }, [readOnly, updateCourses]);
 
   /** 新增工作表（可直接帶入課程，例如 Portal 匯入）並切換過去。 */
   const addSheet = useCallback((name, initialCourses = []) => {
@@ -234,10 +240,11 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
 
   /** 把多門課加到目前的工作表（已在課表上的略過）；回傳加入的數量。 */
   const importCourses = useCallback((list) => {
+    if (readOnly) return 0;
     const fresh = list.filter((course) => !courses.some((item) => courseKey(item) === courseKey(course)));
     if (fresh.length) updateCourses((current) => [...current, ...fresh.map((course, index) => toScheduleEntry(course, term, current.length + index))]);
     return fresh.length;
-  }, [courses, term, updateCourses]);
+  }, [readOnly, courses, term, updateCourses]);
 
   const duplicateSheet = useCallback(() => {
     if (sheets.length >= MAX_SHEETS) throw Object.assign(new Error(tRef.current('sheetLimit', MAX_SHEETS)), { code: 'sheet/limit' });
@@ -246,17 +253,19 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     setActiveSheet(id);
   }, [activeSheet, setActiveSheet, sheets.length, updateSheets]);
 
+  // Portal 課表不能重新命名或刪除（要隱藏請到「我的 → Portal 課表」）。
   const renameSheet = useCallback((id, name) => {
     const clean = String(name || '').trim().slice(0, 40);
-    if (!clean) return;
-    updateSheets((list) => list.map((sheet) => (sheet.id === id ? { ...sheet, name: clean } : sheet)));
-  }, [updateSheets]);
+    if (!clean || isPortalSheet(sheets.find((sheet) => sheet.id === id))) return false;
+    updateSheets((list) => list.map((sheet) => (sheet.id === id && !isPortalSheet(sheet) ? { ...sheet, name: clean } : sheet)));
+    return true;
+  }, [sheets, updateSheets]);
 
   const deleteSheet = useCallback((id) => {
-    if (sheets.length <= 1) return false;
-    updateSheets((list) => list.filter((sheet) => sheet.id !== id));
+    if (sheets.length <= 1 || isPortalSheet(sheets.find((sheet) => sheet.id === id))) return false;
+    updateSheets((list) => list.filter((sheet) => sheet.id !== id || isPortalSheet(sheet)));
     return true;
-  }, [sheets.length, updateSheets]);
+  }, [sheets, updateSheets]);
 
   const setAllowConflict = useCallback((value) => {
     setAllowConflictState(value);
@@ -271,7 +280,8 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
       courses: sheet.keys.map((key) => catalogByKey.get(key)).filter(Boolean).map((course, i) => toScheduleEntry(course, term, i)),
     }));
     if (!built.length) return 0;
-    updateSheets((list) => (mode === 'merge' ? [...list, ...built] : built));
+    // 覆蓋只換掉一般工作表，Portal 課表保留。
+    updateSheets((list) => (mode === 'merge' ? [...list, ...built] : [...list.filter(isPortalSheet), ...built]));
     setActiveSheet(built[0].id);
     return built.length;
   }, [catalogByKey, setActiveSheet, term, updateSheets]);

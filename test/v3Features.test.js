@@ -8,7 +8,7 @@ import { parseCourseTable } from '../cloud/botPortal.js';
 import { CAPTCHA_FAIL_LIMIT, appendSeatHistory, dueReminder, nextWindow, selectionWindows, windowState } from '../cloud/botLogic.js';
 import { REGISTRATION_115_2 } from '../shared/registrationInfo.js';
 import { allowAlert, alertLevelOf, inQuietHours, normalizeAlertPolicy } from '../shared/alertPolicy.js';
-import { buildIcs, filterCourses, gradesByKey, parsePortalCourses, parsePortalGrid } from '../src/new001/model.js';
+import { buildIcs, filterCourses, gradesByKey, matchPortalExact, parsePortalCourses, parsePortalGrid } from '../src/new001/model.js';
 import { alternativesFor, buildingOf, commonFree, deadlineSoon, estimateFull, sumCredits, termSheets } from '../src/new001/insights.js';
 import { fallbackSeatError } from '../src/new001/seats.js';
 import { pageTitle } from '../cloud/seatPortal.js';
@@ -42,6 +42,18 @@ describe('Portal 課表（F1）', () => {
     assert.deepEqual(multi.terms['115-1'].rows, [['x', 'CS354A']]);
   });
 
+  it('v3：課的連結帶學期、課號、班別時直接精確比對', () => {
+    const grouped = groupPortalPayload({ v: 3, terms: [
+      { label: '115學年 第2 學期(1152 Semester)', rows: [], courses: ['115-2 CS354 B', '115-2 CS101 A', '115-2 CS354 B', 'bad'] },
+      { label: '115學年 第1 學期(1151 Semester)', rows: [], courses: ['115-1 CS354 A'] },
+    ] }, '115-2');
+    assert.deepEqual(Object.keys(grouped.terms).sort(), ['115-1', '115-2']);
+    assert.deepEqual(grouped.terms['115-2'].exact, [{ id: 'CS354', c: 'B' }, { id: 'CS101', c: 'A' }]);
+    const { found, missing } = matchPortalExact([...grouped.terms['115-2'].exact, { id: 'ZZ999', c: 'A' }], catalog);
+    assert.deepEqual(found.map((c) => `${c.cos_id}${c.cos_class}`).sort(), ['CS101A', 'CS354B']);
+    assert.deepEqual(missing, ['ZZ999 A']);
+  });
+
   it('課表格依星期節次對班別（括號是學分，不是班別）', () => {
     const grid = [
       ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -69,7 +81,7 @@ describe('Portal 課表（F1）', () => {
     assert.match(code, /https:\/\/yzu-class\.piyou\.me\/#portal=/);
     assert.match(code, /Table1/);
     assert.match(code, /DOMParser/);
-    assert.ok(code.length < 4000);
+    assert.ok(code.length < 6000);
     assert.doesNotThrow(() => new Function(code.slice('javascript:'.length)));
   });
 

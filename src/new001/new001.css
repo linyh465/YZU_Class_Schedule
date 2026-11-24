@@ -610,3 +610,25 @@
 .n1 .rating-comment-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .n1 .stars-static { color: var(--accent); letter-spacing: 1px; }
 .n1 .stars-static span { color: var(--line); }
+
+/* 手機版的學期小選單（標題上方） */
+.n1 .term-mini { position: relative; display: inline-flex; align-items: center; color: var(--accent); vertical-align: middle; margin-right: 2px; }
+.n1 .term-mini select { appearance: none; -webkit-appearance: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 3px 22px 3px 9px; cursor: pointer; max-width: 46vw; }
+.n1 .term-mini svg { position: absolute; right: 7px; pointer-events: none; }
+
+/* 公告鈴鐺 */
+.n1 .bell-btn { position: relative; }
+.n1 .bell-btn.has { border-color: var(--accent); color: var(--accent); }
+.n1 .bell-badge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--primaryInk); font: 600 10px/17px var(--mono); text-align: center; animation: n1-bell-pop .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes n1-bell-pop { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .n1 .bell-badge { animation: none; } }
+
+/* 選課機器人：每門課下面直接顯示系統訊息與檢查結果 */
+.n1 .bot-msg { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); white-space: normal; }
+.n1 .bot-msg.missing, .n1 .bot-msg.failed { color: var(--warn); }
+.n1 .bot-msg.selected { color: var(--ok); }
+.n1 .btn.icon { width: 30px; padding: 0; justify-content: center; }
+.n1 .bot-swap select { max-width: 190px; }
+.n1 .bot-row .bot-check { min-width: 180px; }
+.n1 .bot-row { flex-wrap: wrap; }
+.n1 .bot-row .bot-check { flex: 1 1 220px; }

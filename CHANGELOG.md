@@ -2,6 +2,18 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.5.0 — 2026-11-24 — Portal bookmarklet on portalfun, bot department lists, 1-minute intervals
+
+- Portal timetable: the timetable lives in a cross-origin portalfun frame (`My_Schedule_XP.aspx`). The bookmarklet no longer grabs the page's layout table on portalx; it opens the frame's page (click again there) and reads each course link's `y/s/id/c` parameters, so terms and sections are exact. It reads every semester in the drop-down (one request per extra semester, 300 ms apart). Verified on a real account: 115-2 (10 courses) and 115-1 (11 courses).
+- Portal worksheet can no longer be renamed, deleted or cleared (clear shows 「Portal 課表無法清空」); share-link "overwrite" keeps it; bulk imports skip it.
+- Phone: semester picker above the worksheet title and in Search.
+- Announcements closed with × go into a bell next to the avatar, where they can be read again or put back on top.
+- Seat-query school login: the verification code is filled in automatically from the captcha cookie (manual entry remains as a fallback).
+- Course bot: the course-list request now behaves like the browser (opens SelCurr.aspx after login, sends the Referer, follows redirects after POST, verifies the selected department, falls back to "department first, then year"), tries the same department's other divisions (e.g. 甲組 → 乙組) when a section isn't listed, and failure messages include the school's response. New "檢查課程" (read-only check, once a minute), messages shown under each course, "勾選目前工作表的課", remove buttons, unsaved-changes notice; "立即執行" saves first.
+- Course bot drop and section switch: the registration system's drop button (`TmpDelCos('DelCos,…')` in 選課清單) sends `CurrMainTrans.aspx?mSelType=DelCos&mUrl=…` — observed on a real account while dropping EEA232 A and adding EEA232 B on 2026-11-24. New "立即退選" (confirmed in the dialog, verified by re-reading the course list) and per-course "換班：先退選" (drops the old section only after the new one is found; adds the old one back if the add fails; stops the bot and alerts if that also fails).
+- Course bot results are now decided by re-reading 選課清單 after every add (and before each round), not by the message wording: the real success message is 「完成加選！」 (was reported as a failure), and 「此課程本學期已選過」 means another section of the same course is enrolled (was reported as success). Section switches no longer try to "restore" after a successful add. 檢查課程 reports courses already enrolled and warns when another section blocks the add.
+- Minimum interval 1 minute for the course bot, seat watches (admin per-user minimum) and popular-department sync (admin, 1–5 minutes). Cloud Scheduler now fires every minute, but a run only proceeds when someone uses an interval under 5 minutes or 4.5 minutes have passed; otherwise it reads one document and exits (no school requests). Defaults are unchanged.
+
 ## 1.4.0 — 2026-11-24 — Course bot and Portal fixes, comments, system operations
 
 - Course bot: the registration system's captcha arrives as a PNG followed by the page's HTML; the decoder now cuts the image at its end marker (every login, login test and course-list read failed before with "unrecognised content at end of stream"). The course-list form now sends every hidden field and the selected value of every drop-down, like yzuCourseBot; a wrong department only skips that course. Failures with a new message are reported by Telegram/email; "立即執行" with no courses explains why; courses can be added by code in the bot dialog.

@@ -3,7 +3,7 @@
 import { INTERVAL_CHOICES } from '../shared/permissionRules.js';
 
 export const POLLER_TARGETS = ['sync', 'bot', 'watch'];
-export const POLLER_ACTIONS = ['pause', 'resume', 'interval', 'extend', 'until'];
+export const POLLER_ACTIONS = ['pause', 'resume', 'interval', 'priority', 'extend', 'until'];
 /** 延長的選項：1 小時、1 天、7 天。 */
 export const EXTEND_CHOICES_MIN = [60, 24 * 60, 7 * 24 * 60];
 /** 系統紀錄永久保存（R16）；舊版的 14 天 TTL 已在部署時關閉。 */
@@ -30,13 +30,13 @@ export function isExpired(until, now) {
 export function nextRunAt(lastRun, intervalMin, now) {
   const last = toMs(lastRun);
   if (!last) return now.getTime();
-  return Math.max(now.getTime(), last + Math.max(5, Number(intervalMin) || 5) * 60_000);
+  return Math.max(now.getTime(), last + Math.max(1, Number(intervalMin) || 5) * 60_000);
 }
 
 /** 依上次執行時間與間隔判斷是否該執行（預留 30 秒誤差）。 */
 export function isIntervalDue(lastRun, intervalMin, now) {
   const last = toMs(lastRun);
-  return !last || now.getTime() - last >= Math.max(5, Number(intervalMin) || 5) * 60_000 - 30_000;
+  return !last || now.getTime() - last >= Math.max(1, Number(intervalMin) || 5) * 60_000 - 30_000;
 }
 
 /**
@@ -52,8 +52,16 @@ export function normalizePollerAction(body, now = new Date()) {
   const result = { target, uid: target === 'sync' ? '' : uid, action };
   if (action === 'interval') {
     const intervalMin = Number(body?.intervalMin);
-    if (!INTERVAL_CHOICES.includes(intervalMin) || intervalMin < 5) throw fail('admin/bad-interval', '間隔必須是 5–60 分鐘、以 5 分鐘為單位。');
+    // 全校同步的「其他系所」至少 5 分鐘（實際還有 15 分鐘的下限）；機器人與追蹤最短 1 分鐘。
+    const min = target === 'sync' ? 5 : 1;
+    if (!INTERVAL_CHOICES.includes(intervalMin) || intervalMin < min) throw fail('admin/bad-interval', `間隔必須是 ${min}–60 分鐘。`);
     result.intervalMin = intervalMin;
+  }
+  if (action === 'priority') {
+    // 熱門系所（有人追蹤或機器人目標）的同步間隔：1–5 分鐘。
+    const priorityMin = Number(body?.priorityMin);
+    if (target !== 'sync' || ![1, 2, 3, 4, 5].includes(priorityMin)) throw fail('admin/bad-interval', '熱門系所的同步間隔必須是 1–5 分鐘。');
+    result.priorityMin = priorityMin;
   }
   if (action === 'extend') {
     const extendMin = Number(body?.extendMin);

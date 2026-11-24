@@ -510,6 +510,24 @@ export function parsePortalGrid(rows, catalog) {
 }
 
 /**
+ * Portal 課表連結裡的精確課號與班別（[{ id, c }]）→ 目錄裡的課。對不到的回傳在 missing。
+ * 同課號只有一個班時，班別寫法不同也採用。
+ */
+export function matchPortalExact(list, catalog) {
+  const found = new Map();
+  const missing = [];
+  for (const { id, c } of list || []) {
+    const base = String(id || '').toUpperCase();
+    const cls = String(c || '').toUpperCase();
+    const sections = [...new Map((catalog || []).filter((course) => String(course.cos_id || '').toUpperCase() === base)
+      .map((course) => [courseKey(course), course])).values()];
+    const picked = sections.find((course) => String(course.cos_class || '').toUpperCase() === cls) || (sections.length === 1 ? sections[0] : null);
+    if (picked) found.set(courseKey(picked), picked); else missing.push(`${base} ${cls}`);
+  }
+  return { found: [...found.values()], ambiguous: [], missing };
+}
+
+/**
  * 匯入「新增為新的工作表」：給新的 id（避免與原本的重複），名稱重複時加上 (2)、(3)……（R43：抽出來方便測試）。
  */
 export function appendSheets(list, sheets, stamp = Date.now()) {
