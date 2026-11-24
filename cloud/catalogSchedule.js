@@ -107,7 +107,7 @@ export function nextCatalogJob(settings, state, { now = Date.now(), windowOpen =
   const lastCourses = Math.max(toMs(state?.courses?.triggeredAt), toMs(state?.publishedAt));
   if (now - lastCourses >= courseEvery - 60_000) return 'courses';
   if (mode === 'open' || settings.syllabusInClosed) {
-    const lastSyllabi = Math.max(toMs(state?.syllabi?.triggeredAt), toMs(state?.syllabusFetchedAt));
+    const lastSyllabi = Math.max(toMs(state?.syllabi?.triggeredAt), toMs(state?.syllabusFullRefreshAt));
     if (now - lastSyllabi >= settings.syllabusDays * 86_400_000 - 60_000) return 'syllabi';
   }
   return null;
@@ -119,7 +119,7 @@ export function nextCatalogRuns(settings, state, { now = Date.now(), windowOpen 
   const mode = effectiveMode(settings, windowOpen, now);
   const courseEvery = (mode === 'open' ? settings.openHours : settings.closedHours) * 3_600_000;
   const lastCourses = Math.max(toMs(state?.courses?.triggeredAt), toMs(state?.publishedAt));
-  const lastSyllabi = Math.max(toMs(state?.syllabi?.triggeredAt), toMs(state?.syllabusFetchedAt));
+  const lastSyllabi = Math.max(toMs(state?.syllabi?.triggeredAt), toMs(state?.syllabusFullRefreshAt));
   return {
     mode,
     courses: Math.max(now, lastCourses + courseEvery),

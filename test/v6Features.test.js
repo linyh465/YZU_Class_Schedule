@@ -46,7 +46,8 @@ describe('課程資料排程（管理員設定）', () => {
   });
 
   it('課綱：選課期間依天數重抓，非選課期間預設不抓', () => {
-    const state = { publishedAt: new Date(now - H).toISOString(), syllabusFetchedAt: new Date(now - 4 * D).toISOString() };
+    // 全校課程抓完時補抓新課的課綱只會更新 syllabusFetchedAt，不影響全部重抓的排程。
+    const state = { publishedAt: new Date(now - H).toISOString(), syllabusFetchedAt: new Date(now - H).toISOString(), syllabusFullRefreshAt: new Date(now - 4 * D).toISOString() };
     assert.equal(nextCatalogJob(settings, state, { now, windowOpen: true }), 'syllabi');
     assert.equal(nextCatalogJob(settings, state, { now, windowOpen: false }), null);
     assert.equal(nextCatalogJob({ ...settings, syllabusInClosed: true }, state, { now, windowOpen: false }), 'syllabi');

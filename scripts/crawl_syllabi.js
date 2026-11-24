@@ -193,6 +193,8 @@ async function main() {
       syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/',
       syllabusFetchedAt: toFetch.length > 0 || refreshedCount > 0 ? generatedAt : previousSource.syllabusFetchedAt,
       syllabusRefreshedCount: refreshedCount,
+      // 全部重抓的時間（只有 --refresh-all 會更新；補抓新課的課綱不算），排程依這個判斷下次重抓。
+      syllabusFullRefreshAt: REFRESH_ALL && refreshedCount > 0 ? generatedAt : previousSource.syllabusFullRefreshAt || null,
       syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + officialRequestCount,
       syllabusHtmlCacheHitCount: htmlCacheHitCount,
       syllabusRequestDelayMs: REQUEST_DELAY_MS,

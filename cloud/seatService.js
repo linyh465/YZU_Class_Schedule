@@ -2108,6 +2108,7 @@ async function publishedCatalog() {
     generatedAt: meta?.generatedAt || null,
     listFetchedAt: meta?.source?.courseListFetchedAt || null,
     syllabusFetchedAt: meta?.source?.syllabusFetchedAt || null,
+    syllabusFullRefreshAt: meta?.source?.syllabusFullRefreshAt || null,
     syllabusCount: meta?.statistics?.syllabusCount ?? null,
     syllabusIncomplete: meta?.statistics?.syllabusContentIncompleteCount ?? null,
   };
@@ -2164,6 +2165,8 @@ async function refreshCatalogState(now, control, { force = false } = {}) {
         state.published = published;
         state.publishedAt = published.listFetchedAt || published.publishedAt || null;
         state.syllabusFetchedAt = published.syllabusFetchedAt || null;
+        // 排程只看「全部重抓」的時間；全校課程抓完順便補抓新課的課綱不算。
+        state.syllabusFullRefreshAt = published.syllabusFullRefreshAt || null;
       }
     } catch (error) {
       log('WARNING', 'Catalog head read failed', { reason: apiReason(error) });
