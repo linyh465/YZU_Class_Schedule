@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { createTermScheduleState } from '../lib/termScheduleStore.js';
 import { useCloudSchedule } from '../lib/useCloudSchedule.js';
 import { isSuperAdmin, loadPermissions, resolvePermissions, touchUserDirectory, withAdminOnlyFeatures } from '../lib/permissions.js';
-import { hasSavedSchedules, mergeWorkspaceBackup, readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
+import { readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
+import { loginSyncPlan, mergeLocalIntoCloud, readHandled, workspaceSummary, writeHandled } from '../lib/loginSync.js';
 import New001App from './App.jsx';
 import { I18nProvider, useI18n } from './i18n.js';
 
@@ -40,7 +41,6 @@ function Loading({ text }) {
 function CloudSynced({ auth, db, user, permissions }) {
   const { t } = useI18n();
   const [state, setState] = useState(createTermScheduleState);
-  const [dismissedGuest, setDismissedGuest] = useState(false);
   const { ready, status, errorCode, retry, keepLocal, acceptRemote, hasUnsyncedChanges } = useCloudSchedule({
     db, uid: user.uid, state, replaceState: setState, validateState: validateWorkspaceState,
   });
@@ -57,10 +57,30 @@ function CloudSynced({ auth, db, user, permissions }) {
     await signOut(auth).catch(() => {});
   };
 
-  let guestState = null;
-  try { guestState = readLocalWorkspaces(window.localStorage); } catch { guestState = null; }
-  const cloudEmpty = ready && !hasSavedSchedules(state);
-  const offerGuest = ready && !dismissedGuest && cloudEmpty && guestState && hasSavedSchedules(guestState);
+  // 這台裝置未登入時排的課表（登入後只讀一次）。
+  const guestRef = useRef(undefined);
+  if (guestRef.current === undefined) {
+    try { guestRef.current = readLocalWorkspaces(window.localStorage); } catch { guestRef.current = null; }
+  }
+  const guestState = guestRef.current;
+  // 雲端載入後決定怎麼處理：只有本機有資料就直接上傳；兩邊都有就讓使用者選。
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    if (!ready || plan) return;
+    const next = loginSyncPlan(state, guestState, readHandled(user.uid));
+    if (next === 'upload') {
+      setState(guestState);
+      writeHandled(user.uid, guestState);
+    }
+    setPlan(next === 'ask' ? 'ask' : 'done');
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chooseSync = (choice) => {
+    if (choice === 'merge') setState((previous) => mergeLocalIntoCloud(previous, guestState));
+    if (choice === 'local') setState(guestState);
+    writeHandled(user.uid, guestState);
+    setPlan('done');
+  };
+  const syncChoice = plan === 'ask' ? { local: workspaceSummary(guestState), cloud: workspaceSummary(state), choose: chooseSync } : null;
 
   const labels = {
     loading: [...t('syncLoading'), 'idle'],
@@ -76,12 +96,6 @@ function CloudSynced({ auth, db, user, permissions }) {
       <button type="button" className="btn" onClick={() => { if (window.confirm(t('keepLocalConfirm'))) keepLocal(); }}>{t('keepLocal')}</button>
       <button type="button" className="btn" onClick={() => { if (window.confirm(t('useCloudConfirm'))) acceptRemote(); }}>{t('useCloud')}</button>
     </span>
-  ) : offerGuest ? (
-    <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-      {t('guestOffer')}
-      <button type="button" className="btn" onClick={() => { setState((previous) => mergeWorkspaceBackup(previous, guestState)); setDismissedGuest(true); }}>{t('guestAdd')}</button>
-      <button type="button" className="btn ghost" onClick={() => setDismissedGuest(true)}>{t('guestSkip')}</button>
-    </span>
   ) : status === 'error' ? t('syncRetrying', label) : null;
 
   if (!ready) return <Loading text={t('loadingCloud')} />;
@@ -89,6 +103,7 @@ function CloudSynced({ auth, db, user, permissions }) {
     <New001App account={{
       user, db, permissions, controller: { state, setState },
       sync: { label, short, tone, retry: status === 'error' || status === 'saving' ? retry : null, banner },
+      syncChoice,
       onSignIn: null, onSignOut: leave, isAdmin: isSuperAdmin(user),
     }} />
   );

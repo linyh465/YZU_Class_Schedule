@@ -150,6 +150,21 @@ export const zhV6 = {
   exportBooks: '指定用書',
   exportObjective: '課程目標',
 
+  // 登入同步：本機與雲端都有課表
+  syncChoiceKicker: '登入同步',
+  syncChoiceTitle: '這台裝置和雲端都有課表',
+  syncChoiceSub: '選擇要怎麼處理這台裝置在登入前排的課表。',
+  syncChoiceLocal: '這台裝置',
+  syncChoiceCloud: '雲端',
+  syncChoiceCount: (sheets, courses) => `${sheets} 張工作表・${courses} 門課`,
+  syncChoiceOptions: {
+    merge: ['本機合併成新的工作表（建議）', '保留雲端的課表，把這台裝置的工作表加成新的工作表，再一起同步。'],
+    cloud: ['用雲端的課表', '這次不上傳這台裝置的課表；登出後這台裝置的課表還在。'],
+    local: ['用這台裝置的課表覆蓋雲端', '雲端的課表會被取代（其他裝置也會跟著變），無法復原。'],
+  },
+  syncChoiceLocalConfirm: '確定用這台裝置的課表覆蓋雲端？雲端原本的課表會被取代。',
+  syncChoiceDone: { merge: '已把這台裝置的課表加成新的工作表。', cloud: '已使用雲端的課表。', local: '已用這台裝置的課表覆蓋雲端。' },
+
   // 使用說明書
   manualItem: '使用說明書',
   manualKicker: '說明書・星圖',
@@ -305,6 +320,20 @@ export const enV6 = {
   exportContacts: 'Office hours and contacts',
   exportBooks: 'Textbooks',
   exportObjective: 'Objectives',
+
+  syncChoiceKicker: 'Sign-in sync',
+  syncChoiceTitle: 'This device and the cloud both have schedules',
+  syncChoiceSub: 'Choose what to do with the schedule made on this device before you signed in.',
+  syncChoiceLocal: 'This device',
+  syncChoiceCloud: 'Cloud',
+  syncChoiceCount: (sheets, courses) => `${sheets} ${plural(sheets, 'worksheet', 'worksheets')} · ${courses} ${plural(courses, 'course', 'courses')}`,
+  syncChoiceOptions: {
+    merge: ['Merge as new worksheets (recommended)', "Keep the cloud schedule and add this device's worksheets as new ones, then sync."],
+    cloud: ['Use the cloud schedule', "Don't upload this device's schedule now; it stays on this device after you sign out."],
+    local: ['Replace the cloud with this device', 'The cloud schedule (and your other devices) will be replaced. This cannot be undone.'],
+  },
+  syncChoiceLocalConfirm: "Replace the cloud schedule with this device's schedule? The cloud copy will be overwritten.",
+  syncChoiceDone: { merge: "Added this device's worksheets as new ones.", cloud: 'Using the cloud schedule.', local: "Replaced the cloud with this device's schedule." },
 
   manualItem: 'User manual',
   manualKicker: 'Manual · star map',
