@@ -58,10 +58,10 @@ gcp run jobs deploy "$crawler" --region="$region" --image="$image" --service-acc
   --command=node --args=cloud/refreshCatalog.js --tasks=1 --parallelism=1 --max-retries=0 --memory=512Mi --task-timeout=75m
 gcp run jobs add-iam-policy-binding "$crawler" --region="$region" \
   --member="serviceAccount:$(identity yzu-catalog-timer)" --role=roles/run.invoker >/dev/null
-# 課綱重抓：同一個映像檔，只重抓還沒有每週進度的課綱（每次最多 SYLLABUS_MAX_REFRESH 門）。
+# 課綱重抓：同一個映像檔，重抓所有課程的課綱（含指定用書、教師聯絡方式與 Office hour），約 1,600 個請求、45 分鐘。
 gcp run jobs deploy "$syllabi" --region="$region" --image="$image" --service-account="$(identity yzu-catalog-write)" \
-  --set-env-vars="CATALOG_BUCKET=$bucket,YZU_YEAR=$year,YZU_SEMESTER=$semester,SYLLABUS_MAX_REFRESH=${SYLLABUS_MAX_REFRESH:-500}" \
-  --command=node --args=cloud/refreshCatalog.js,--syllabi --tasks=1 --parallelism=1 --max-retries=0 --memory=512Mi --task-timeout=60m
+  --set-env-vars="CATALOG_BUCKET=$bucket,YZU_YEAR=$year,YZU_SEMESTER=$semester,SYLLABUS_MAX_REFRESH=${SYLLABUS_MAX_REFRESH:-3000}" \
+  --command=node --args=cloud/refreshCatalog.js,--syllabi --tasks=1 --parallelism=1 --max-retries=0 --memory=1Gi --task-timeout=120m
 # 排程改由 yzu-seats 依 /admin「資料排程」的設定觸發（選課期間／非選課期間的間隔、暫停、立即抓取）。
 seats_run="$(identity yzu-seats-run)"
 if gcp iam service-accounts describe "$seats_run" >/dev/null 2>&1; then

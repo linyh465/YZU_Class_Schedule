@@ -14,7 +14,7 @@ export const SYLLABUS_DAY_CHOICES = [1, 2, 3, 7, 14, 30];
 export const OVERRIDE_MODES = ['auto', 'open', 'closed'];
 
 /** 一次執行大約要多久（分鐘）：這段時間內不再觸發另一個工作，避免同時對學校送兩批請求。 */
-export const BUSY_MIN = Object.freeze({ courses: 80, syllabi: 30 });
+export const BUSY_MIN = Object.freeze({ courses: 80, syllabi: 80 });
 
 export const CATALOG_DEFAULTS = Object.freeze({
   paused: false,

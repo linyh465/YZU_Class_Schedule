@@ -104,7 +104,7 @@ export function CatalogPanel({ user }) {
             </select>
           </label>
           <label>
-            <span className="label">課綱（重抓還沒有每週進度的課綱）</span>
+            <span className="label">課綱（所有課程全部重抓）</span>
             <select className="field" value={form.syllabusDays} onChange={(e) => setForm({ ...form, syllabusDays: Number(e.target.value) })}>
               {data.choices.syllabusDays.map((d) => <option key={d} value={d}>{`每 ${d} 天`}</option>)}
             </select>
@@ -142,7 +142,7 @@ export function CatalogPanel({ user }) {
       <div className="admin-poll-grid">
         <JobCard icon={DatabaseZap} title="全校課程與選課訊息" note="課程清單、時間地點、選課訊息；完成後補新課的課綱" job={data.jobs.courses} busyAny={busyAny}
           disabled={busy || data.emergency} onRun={() => act({ action: 'run', job: 'courses' }, '已觸發全校課程抓取，約 45 分鐘後完成。')} />
-        <JobCard icon={BookText} title="課綱" note={`重抓還沒有每週進度的課綱（每次最多 500 門）`} job={data.jobs.syllabi} busyAny={busyAny}
+        <JobCard icon={BookText} title="課綱" note="所有課程的課綱、成績計算、指定用書、教師聯絡方式與 Office hour（約 45 分鐘）" job={data.jobs.syllabi} busyAny={busyAny}
           disabled={busy || data.emergency} onRun={() => act({ action: 'run', job: 'syllabi' }, '已觸發課綱抓取。')} />
       </div>
 

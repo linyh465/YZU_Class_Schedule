@@ -2120,7 +2120,7 @@ async function triggerCatalogJob(kind, state, trigger, now) {
   const job = state?.[kind] || {};
   try {
     await runApi('POST', `jobs/${CATALOG_JOBS[kind]}:run`, {});
-    await audit({ kind: 'catalog-run', system: 'portalfun', trigger, target: kind, detail: kind === 'courses' ? '全校課程清單、選課訊息與新課的課綱' : '重抓還沒有每週進度的課綱' });
+    await audit({ kind: 'catalog-run', system: 'portalfun', trigger, target: kind, detail: kind === 'courses' ? '全校課程清單、選課訊息與新課的課綱' : '重抓所有課程的課綱（含指定用書、教師聯絡方式與 Office hour）' });
     return { [kind]: { ...job, triggeredAt: Timestamp.fromDate(now), trigger, requested: false, running: null, checkedAt: null, error: null }, blockedUntil: null };
   } catch (error) {
     const reason = apiReason(error);

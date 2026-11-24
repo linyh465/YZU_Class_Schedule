@@ -17,7 +17,7 @@ const portalCrawler = fileURLToPath(new URL('../scripts/crawl_course_messages.js
 const syllabusCrawler = fileURLToPath(new URL('../scripts/crawl_syllabi.js', import.meta.url));
 // 兩種工作（同一個映像檔、兩個 Cloud Run Job）：
 //   預設：全校課程清單與選課訊息，接著只補「新出現的課」的課綱。
-//   --syllabi：重抓還沒有每週進度的課綱（每次最多 SYLLABUS_MAX_REFRESH 門）。
+//   --syllabi：重抓所有課程的課綱（每週進度、成績計算、指定用書、教師聯絡方式與 Office hour），最多 SYLLABUS_MAX_REFRESH 門。
 // 由 yzu-seats 依管理員在 /admin「課程資料排程」的設定觸發；每個請求之間至少間隔 1.5 秒。
 export const SYLLABUS_MODE = process.argv.includes('--syllabi');
 
@@ -38,9 +38,9 @@ function runOfficialCrawler(directory, year, semester) {
 }
 
 function runSyllabusCrawler(directory, year, semester, refresh) {
-  const max = String(Math.min(2000, Math.max(0, Number.parseInt(process.env.SYLLABUS_MAX_REFRESH || '500', 10) || 0)));
+  const max = String(Math.min(3000, Math.max(0, Number.parseInt(process.env.SYLLABUS_MAX_REFRESH || '3000', 10) || 0)));
   return runNode(syllabusCrawler, ['--year', year, '--semester', semester, '--delay', '1500', '--data-dir', directory,
-    ...(refresh ? ['--refresh-incomplete', '--max-refresh', max] : [])], 'Syllabus crawler');
+    ...(refresh ? ['--refresh-all', '--max-refresh', max] : [])], 'Syllabus crawler');
 }
 
 export async function inspectCatalog(directory, year, semester) {

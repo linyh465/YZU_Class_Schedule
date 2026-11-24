@@ -729,3 +729,21 @@
 
 /* 使用說明書對話框：比一般的寬對話框更寬 */
 .n1 .dialog.wide:has(.manual) { width: min(1180px, 100%); }
+
+/* ---------- 課綱摘要（課程詳細） ---------- */
+.n1 .syllabus-summary { margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px; padding: 10px 14px; background: var(--raised); }
+.n1 .syllabus-summary > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.n1 .syllabus-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.n1 .syllabus-body .label { margin-bottom: 4px; }
+.n1 .syllabus-contacts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.n1 .syllabus-contacts li { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-soft); }
+.n1 .syllabus-contacts li > b { flex-basis: 100%; }
+.n1 .syllabus-contacts small { color: var(--muted); margin-right: 6px; font-size: 12px; }
+.n1 .syllabus-contacts a { overflow-wrap: anywhere; }
+.n1 .syllabus-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.n1 .syllabus-books { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.n1 .syllabus-books li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.n1 .syllabus-books small { display: block; color: var(--muted); font-size: 12px; }
+.n1 .syllabus-text { margin: 0; white-space: pre-line; line-height: 1.75; font-size: 13.5px; }
+.n1 .syllabus-grading { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 14px; }
+.n1 .syllabus-grading li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line-soft); padding: 3px 0; font-size: 13.5px; }
