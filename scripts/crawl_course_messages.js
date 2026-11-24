@@ -108,6 +108,24 @@ function parseTeacherCell($, cell) {
     : normalizeTeacherName($(cell).text());
 }
 
+/**
+ * 授課教師的個人頁連結（各系網站上的教師介紹，通常有聯絡方式）：[{ name, url }]。
+ * 只保留元智網域的 http(s) 連結；同一個 href 有時用逗號串了兩個網址，取第一個。
+ */
+export function parseTeacherLinks($, cell) {
+  const links = [];
+  $(cell).find('a').each((index, link) => {
+    const name = normalizeTeacherName($(link).text()).replace(/\([^()]*\)$/, '').trim();
+    const raw = String($(link).attr('href') || '').split(',')[0].trim();
+    try {
+      const url = new URL(raw);
+      if (!/^https?:$/.test(url.protocol) || !/(^|\.)yzu\.edu\.tw$/i.test(url.hostname)) return;
+      if (name && !links.some((item) => item.name === name)) links.push({ name: name.slice(0, 40), url: url.toString().slice(0, 300) });
+    } catch { /* 不是網址 */ }
+  });
+  return links.slice(0, 8);
+}
+
 function parseDepartmentAndDegree(value, fallbackDepartmentName = '', fallbackDegree = '0') {
   const text = compactText(value);
   const match = text.match(/\s+(\d+)\s*年級\s*$/);
@@ -184,6 +202,10 @@ export function parseOfficialCourses(html, {
       degree: department.degree,
       times: parseCourseTimes($, directCellNodes.eq(5)),
       selection_message: selectionMessage,
+      ...(() => {
+        const teacherLinks = parseTeacherLinks($, directCellNodes.eq(6));
+        return teacherLinks.length ? { teacher_links: teacherLinks } : {};
+      })(),
     });
   });
 

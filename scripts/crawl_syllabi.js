@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import * as cheerio from 'cheerio';
+import { parseSyllabusHtml } from './syllabusParser.js';
 import { fileURLToPath } from 'url';
 import { buildCourseMetadata } from './courseDataVersioning.js';
 import { readSyllabusHtml, writeSyllabusHtml } from './syllabusHtmlCache.js';
@@ -26,10 +26,14 @@ const dataDir = path.resolve(getOption('data-dir', path.join(__dirname, '..', 'p
 const cacheDir = path.resolve(getOption('cache-dir', dataDir));
 const htmlCacheOption = getOption('html-cache-dir', '');
 const htmlCacheDir = htmlCacheOption ? path.resolve(htmlCacheOption) : '';
-// 定期更新（雲端排程）：重抓「還沒有每週進度」的課綱（老師陸續填寫），每次最多 --max-refresh 門，最久沒抓的優先。
-const REFRESH_INCOMPLETE = process.argv.includes('--refresh-incomplete');
-const requestedMaxRefresh = Number.parseInt(getOption('max-refresh', '400'), 10);
-const MAX_REFRESH = Number.isFinite(requestedMaxRefresh) ? Math.min(2000, Math.max(0, requestedMaxRefresh)) : 400;
+// 定期更新（雲端排程）：
+//   --refresh-all：所有課程的課綱都重抓（課綱、成績計算、指定用書、教師聯絡方式與 Office hour 都可能改），最久沒抓的優先。
+//   --refresh-incomplete：只重抓還沒有每週進度的課綱。
+//   兩者都最多 --max-refresh 門；重抓失敗時保留舊資料。
+const REFRESH_ALL = process.argv.includes('--refresh-all');
+const REFRESH_INCOMPLETE = REFRESH_ALL || process.argv.includes('--refresh-incomplete');
+const requestedMaxRefresh = Number.parseInt(getOption('max-refresh', REFRESH_ALL ? '3000' : '400'), 10);
+const MAX_REFRESH = Number.isFinite(requestedMaxRefresh) ? Math.min(3000, Math.max(0, requestedMaxRefresh)) : 400;
 let officialRequestCount = 0;
 let htmlCacheHitCount = 0;
 const coursesPath = path.join(dataDir, `courses_${suffix}.json`);
@@ -67,60 +71,7 @@ async function crawlCourse(course, { fresh = false } = {}) {
         html = await res.text();
         writeSyllabusHtml(htmlCacheDir, url, html);
       }
-      const $ = cheerio.load(html);
-
-      // 1. 開課系所班級
-      let deptClass = '';
-      const cosInfoRow = $('#Cos_info table tr').eq(1);
-      if (cosInfoRow.length > 0) {
-        deptClass = cosInfoRow.find('td').eq(0).html()?.replace(/<br\s*\/?>/ig, ' ')?.trim() || '';
-      }
-
-      // 2. 課程進度 (#Table5)
-      const schedule = [];
-      $('#Table5 tr').each((i, el) => {
-        if (i === 0) return; // skip header
-        const cols = $(el).find('td');
-        if (cols.length >= 2) {
-          schedule.push({
-            week: $(cols[0]).text().trim(),
-            content: $(cols[1]).text().trim()
-          });
-        }
-      });
-
-      // 3. 固定項目成績計算 (#Table6)
-      const fixedGrading = [];
-      $('#Table6 tr').each((i, el) => {
-        if ($(el).hasClass('title_line')) return; // skip title
-        const cols = $(el).find('td');
-        if (cols.length >= 4) {
-          fixedGrading.push({
-            no: $(cols[0]).text().trim(),
-            item: $(cols[1]).text().trim(),
-            midtermWeight: $(cols[2]).text().trim(),
-            finalWeight: $(cols[3]).text().trim()
-          });
-        }
-      });
-
-      // 4. 自訂項目成績計算 (#Table7)
-      const customGrading = [];
-      $('#Table7 tr').each((i, el) => {
-        if ($(el).hasClass('title_line')) return; // skip title
-        const cols = $(el).find('td');
-        if (cols.length >= 4) {
-          const item = $(cols[1]).text().trim();
-          if (item) {
-            customGrading.push({
-              no: $(cols[0]).text().trim(),
-              item,
-              midtermWeight: $(cols[2]).text().trim(),
-              finalWeight: $(cols[3]).text().trim()
-            });
-          }
-        }
-      });
+      const parsed = parseSyllabusHtml(html);
 
       return {
         id: courseId,
@@ -129,10 +80,7 @@ async function crawlCourse(course, { fresh = false } = {}) {
         name: course.cos_cname || course.name,
         teacher: course.teacher_name || course.teacher,
         url,
-        deptClass,
-        schedule,
-        fixedGrading,
-        customGrading,
+        ...parsed,
         fetchedAt: new Date().toISOString()
       };
     } catch (error) {
@@ -189,10 +137,10 @@ async function main() {
     const hasContent = (detail) => (detail?.schedule || []).some((item) => String(item?.content || '').trim());
     const stale = uniqueCourses
       .map((course) => ({ course, detail: results[`${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`] }))
-      .filter(({ detail }) => detail && !hasContent(detail))
+      .filter(({ detail }) => detail && (REFRESH_ALL || !hasContent(detail)))
       .sort((a, b) => String(a.detail.fetchedAt || '').localeCompare(String(b.detail.fetchedAt || '')))
       .slice(0, MAX_REFRESH);
-    console.log(`Refreshing ${stale.length} syllabi without weekly content (max ${MAX_REFRESH}).`);
+    console.log(`Refreshing ${stale.length} ${REFRESH_ALL ? '' : 'incomplete '}syllabi (max ${MAX_REFRESH}).`);
     for (let index = 0; index < stale.length; index += 1) {
       try {
         const result = await crawlCourse(stale[index].course, { fresh: true });
@@ -245,6 +193,8 @@ async function main() {
       syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/',
       syllabusFetchedAt: toFetch.length > 0 || refreshedCount > 0 ? generatedAt : previousSource.syllabusFetchedAt,
       syllabusRefreshedCount: refreshedCount,
+      // 全部重抓的時間（只有 --refresh-all 會更新；補抓新課的課綱不算），排程依這個判斷下次重抓。
+      syllabusFullRefreshAt: REFRESH_ALL && refreshedCount > 0 ? generatedAt : previousSource.syllabusFullRefreshAt || null,
       syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + officialRequestCount,
       syllabusHtmlCacheHitCount: htmlCacheHitCount,
       syllabusRequestDelayMs: REQUEST_DELAY_MS,

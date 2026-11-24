@@ -406,6 +406,10 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     const promise = loadJson(fileFor('allCourseDetails', term), undefined, tRef.current).then((value) => {
       if (detailsRef.current.key === key) detailsRef.current.value = value;
       return value;
+    }, (error) => {
+      // 失敗時不保留這次的結果，「重試」或重新打開時才會真的再載入一次。
+      if (detailsRef.current.promise === promise) detailsRef.current = { key: null, promise: null, value: null };
+      throw error;
     });
     detailsRef.current = { key, promise, value: null };
     return promise;

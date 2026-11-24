@@ -2,6 +2,14 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.6.1 — 2026-11-24 — Full syllabus refresh with contacts, office hours and textbooks
+
+- Syllabus job now re-fetches every course's syllabus (about 1,600 requests, 45 minutes, 1.5 s apart) instead of only those without weekly content, since syllabi, grading, textbooks and office hours can change. Failed fetches keep the previous data. Job timeout 120 minutes, 1 GiB.
+- New parser (`scripts/syllabusParser.js`): per-instructor office, phone, email and office hours (`#Office_hour`), objectives / prerequisites / outline / teaching approach / handout in Chinese and English (`#Table1`, 800 characters each), and assigned textbooks with library links (`#Table8`, library domain only). The course list also records each teacher's profile link (`teacher_links`, yzu.edu.tw only).
+- Course dialog: 「課綱摘要」 section, loaded only when opened, with contacts and office hours, teacher profile links, textbooks, objectives, outline and grading. The detailed PDF shows office hours, textbooks and objectives. Past grade distributions are not on the public syllabus page, so they are not available.
+- Course bot: the first failure after saving or starting, and every failure on 「立即執行」, now sends a notification (an identical failure from hours earlier used to suppress it).
+- Portal sync watermark is kept per account, and successive section swaps are applied in order.
+
 ## 1.6.0 — 2026-11-24 — Registration assistant, in-site notifications, catalog schedule, star-map manual
 
 - Export: image and PDF export failed with a ReferenceError (`PAGE_WIDTH` was not imported after the page components were split out). Both work again, including timetables with conflicts (the toast now says the export continues and conflicts are hatched).

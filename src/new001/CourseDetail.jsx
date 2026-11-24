@@ -99,6 +99,7 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, onClos
 
       {clashes.length > 0 && <div className="alert" style={{ marginTop: 16 }}>{t('clashList', clashes.map((item) => courseName(item, lang)))}</div>}
       {!added && <Alternatives course={source} ws={ws} onPick={(item) => { onClose(); onToggle(item); }} />}
+      <SyllabusSummary ws={ws} course={source} />
       <Ratings course={source} user={user} isAdmin={user?.email === SUPER_ADMIN_EMAIL} />
 
       <div className="actions">
@@ -130,5 +131,83 @@ function RoomFacts({ course }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** 課綱摘要：教師聯絡方式與 Office hour、指定用書、課程目標與大綱、成績計算。點開才載入課綱檔（避免每次打開課程都下載）。 */
+function SyllabusSummary({ ws, course }) {
+  const { t, lang } = useI18n();
+  const [state, setState] = useState({ status: 'idle', detail: null });
+  const key = courseKey(course);
+  const load = async () => {
+    setState({ status: 'loading', detail: null });
+    try { const all = await ws.loadDetails(); setState({ status: 'ready', detail: all?.[key] || null }); } catch { setState({ status: 'error', detail: null }); }
+  };
+  const detail = state.detail;
+  const pick = (entry) => (lang === 'en' ? entry?.en || entry?.zh : entry?.zh || entry?.en) || '';
+  const links = Array.isArray(course.teacher_links) ? course.teacher_links : [];
+  const info = detail?.info || {};
+  const grading = [...(detail?.fixedGrading || []), ...(detail?.customGrading || [])].filter((row) => row.item && (parseFloat(row.finalWeight) || parseFloat(row.midtermWeight)));
+  const fetched = detail?.fetchedAt ? new Date(detail.fetchedAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW') : '';
+  return (
+    <details className="syllabus-summary" onToggle={(event) => { if (event.currentTarget.open && state.status === 'idle') load(); }}>
+      <summary>{t('syllabusSummary')}</summary>
+      {state.status === 'loading' && <p className="note" role="status">{t('syllabusLoading')}</p>}
+      {state.status === 'error' && <p className="note warn" role="alert">{t('syllabusFailed')} <button type="button" className="btn ghost sm" onClick={load}>{t('retry')}</button></p>}
+      {state.status === 'ready' && (
+        <div className="syllabus-body">
+          <section>
+            <div className="label">{t('syllabusContacts')}</div>
+            {(detail?.contacts || []).length ? (
+              <ul className="syllabus-contacts">
+                {detail.contacts.map((contact, index) => (
+                  <li key={`${contact.email || contact.name}-${index}`}>
+                    <b>{contact.name || teacherName(course, lang)}</b>
+                    {contact.hours && <span><small>{t('syllabusHours')}</small>{contact.hours}</span>}
+                    {contact.office && <span><small>{t('syllabusOffice')}</small>{contact.office}</span>}
+                    {contact.phone && <span><small>{t('syllabusPhone')}</small>{contact.phone}</span>}
+                    {contact.email && <span><small>Email</small><a href={`mailto:${contact.email}`}>{contact.email}</a></span>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="note" style={{ margin: 0 }}>{t('syllabusNoHours')}</p>}
+            {links.length > 0 && (
+              <div className="syllabus-links">
+                {links.map((link) => <a key={link.url} className="chip" href={link.url} target="_blank" rel="noreferrer noopener"><ExternalLink size={12} aria-hidden="true" />{t('syllabusTeacherPage', link.name)}</a>)}
+              </div>
+            )}
+          </section>
+          {(detail?.books || []).length > 0 && (
+            <section>
+              <div className="label">{t('syllabusBooks')}</div>
+              <ul className="syllabus-books">
+                {detail.books.map((book, index) => (
+                  <li key={`${book.title}-${index}`}>
+                    <span>{book.title}<small>{[book.type, book.lang, book.kind].filter(Boolean).join(' · ')}</small></span>
+                    {book.link && <a className="btn ghost sm" href={book.link} target="_blank" rel="noreferrer noopener">{t('syllabusLibrary')}</a>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {['objective', 'prerequisite', 'outline', 'approach'].filter((name) => pick(info[name])).map((name) => (
+            <section key={name}>
+              <div className="label">{t('syllabusInfo')[name]}</div>
+              <p className="syllabus-text">{pick(info[name])}</p>
+            </section>
+          ))}
+          {grading.length > 0 && (
+            <section>
+              <div className="label">{t('syllabusGrading')}</div>
+              <ul className="syllabus-grading">
+                {grading.map((row, index) => <li key={`${row.item}-${index}`}><span>{row.item}</span><b className="mono">{row.finalWeight || row.midtermWeight}</b></li>)}
+              </ul>
+            </section>
+          )}
+          {!detail && <p className="note">{t('exportNoSyllabus')}</p>}
+          <p className="note" style={{ margin: 0 }}>{fetched ? t('syllabusFetched', fetched) : ''} {t('syllabusNoDistribution')}</p>
+        </div>
+      )}
+    </details>
   );
 }

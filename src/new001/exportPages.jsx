@@ -138,6 +138,29 @@ export function SyllabusPage({ ws, lang, course, details }) {
             </table>
           </section>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {(details.contacts || []).length > 0 && (
+              <section>
+                <div className="label">{t('exportContacts')}</div>
+                {details.contacts.slice(0, 4).map((contact, index) => (
+                  <p key={index} className="muted" style={{ margin: '0 0 6px', lineHeight: 1.6 }}>
+                    <b style={{ color: 'var(--ink)' }}>{contact.name}</b>{contact.hours ? `　${contact.hours}` : ''}
+                    {[contact.office, contact.phone, contact.email].filter(Boolean).length > 0 && <><br />{[contact.office, contact.phone, contact.email].filter(Boolean).join('　')}</>}
+                  </p>
+                ))}
+              </section>
+            )}
+            {(details.books || []).length > 0 && (
+              <section>
+                <div className="label">{t('exportBooks')}</div>
+                <ol style={{ margin: 0, paddingLeft: 20 }}>{details.books.slice(0, 6).map((book, index) => <li key={index}>{book.title}</li>)}</ol>
+              </section>
+            )}
+            {(details.info?.objective?.zh || details.info?.objective?.en) && (
+              <section>
+                <div className="label">{t('exportObjective')}</div>
+                <p className="muted" style={{ margin: 0, whiteSpace: 'pre-line', lineHeight: 1.6 }}>{lang === 'en' ? details.info.objective.en || details.info.objective.zh : details.info.objective.zh || details.info.objective.en}</p>
+              </section>
+            )}
             <GradingTable title={t('exportFixedGrading')} rows={details.fixedGrading || []} t={t} />
             {(details.customGrading || []).length > 0 && <GradingTable title={t('exportCustomGrading')} rows={details.customGrading} t={t} />}
             {details.url && <p className="muted" style={{ margin: 0, wordBreak: 'break-all' }}>{t('exportSyllabusSource')}{details.url}</p>}
