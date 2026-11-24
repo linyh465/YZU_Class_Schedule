@@ -221,6 +221,18 @@ describe('登入同步：本機與雲端課表', async () => {
     assert.equal(loginSyncPlan(cloud, state([sheet('s1', '主要課表', ['EEA305_A', 'EL235_D'])]), handled), 'ask');
   });
 
+  it('經過正式的驗證流程（不保留 source）也認得 Portal 課表', async () => {
+    const { validateWorkspaceState } = await import('../src/lib/workspaceBackup.js');
+    const entry = (id) => ({ id, baseId: id.split('_')[0], classCode: id.split('_')[1], name: id, teacher: 't', credits: 3, type: '選修', deptName: '', deptNo: '311', term: '115-2', times: [101], roomsMap: {}, colorClass: '' });
+    const full = (sheets) => validateWorkspaceState({ schemaVersion: 1, workspaces: { '115-2': { activeSheetId: sheets[0].id, sheets: sheets.map((item) => ({ ...item, courses: item.courses.map((course) => entry(course.id)) })) } } });
+    const cloudState = full([sheet('s1', '主要課表', ['MT110_A']), sheet('sheet-portal', 'Portal', ['MT110_A'], { source: 'portal' })]);
+    const localState = full([sheet('s2', '方案', ['EEA305_A']), sheet('sheet-portal', 'Portal', ['OLD_A'], { source: 'portal' })]);
+    assert.equal(cloudState.workspaces['115-2'].sheets[1].source, undefined);
+    const merged = mergeLocalIntoCloud(cloudState, localState).workspaces['115-2'].sheets;
+    assert.deepEqual(merged.map((item) => item.id), ['s1', 'sheet-portal', 's2']);
+    assert.deepEqual(workspaceSummary(localState), { sheets: 1, courses: 1 });
+  });
+
   it('本機合併成新的工作表，不重複併入 Portal 課表；計數不含 Portal 課表', () => {
     const localWithPortal = state([sheet('s1', '主要課表', ['EEA305_A']), sheet('sheet-portal', 'Portal', ['X_A'], { source: 'portal' })]);
     const merged = mergeLocalIntoCloud(cloud, localWithPortal).workspaces['115-2'].sheets;
