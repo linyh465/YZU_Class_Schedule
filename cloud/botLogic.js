@@ -82,24 +82,37 @@ export function pendingGroups(bot) {
   return (bot?.groups || []).filter((group) => !done.has(group.id));
 }
 
-/** 把本輪結果併回狀態；回傳 { status, doneGroups, selected: [結果] }。 */
-export function applyBotResults(bot, results, now) {
+/**
+ * 把本輪結果併回狀態；回傳 { status, doneGroups, selected, failedChanged, failureNotices }。
+ * 失敗通知：同樣的失敗訊息在排程裡不重複通知（不會每 5 分鐘洗版一次），但
+ *  - 使用者儲存或啟動設定後（failureNotices 被清空），第一次失敗一定通知；
+ *  - force（使用者按「立即執行」）時每門失敗的課都通知。
+ * failureNotices：{ 課號: '狀態|訊息' }，記錄已通知過的失敗；舊資料沒有這個欄位時沿用上一輪的狀態判斷。
+ */
+export function applyBotResults(bot, results, now, { force = false } = {}) {
   const status = { ...(bot?.status || {}) };
   const doneGroups = new Set(bot?.doneGroups || []);
+  const notices = { ...(bot?.failureNotices || {}) };
+  const hasNotices = Boolean(bot?.failureNotices && typeof bot.failureNotices === 'object');
   const selected = [];
-  // 失敗訊息和上一次不同時才通知（同樣的「無法選擇」每 5 分鐘一次不會一直洗版）。
   const failedChanged = [];
   for (const result of results) {
     const message = String(result.message || '').slice(0, 200);
-    const previous = bot?.status?.[result.key];
-    if ((result.status === 'failed' || result.status === 'missing') && (previous?.state !== result.status || previous?.message !== message)) failedChanged.push(result);
+    const signature = `${result.status}|${message}`;
+    if (result.status === 'failed' || result.status === 'missing') {
+      const previous = bot?.status?.[result.key];
+      const last = hasNotices ? notices[result.key] : previous ? `${previous.state}|${previous.message}` : undefined;
+      if (force || last !== signature) failedChanged.push(result);
+      notices[result.key] = signature;
+    }
     status[result.key] = { state: result.status, message, at: now.toISOString() };
     if (result.status === 'selected') {
+      delete notices[result.key];
       doneGroups.add(result.groupId);
       selected.push(result);
     }
   }
-  return { status, doneGroups: [...doneGroups], selected, failedChanged };
+  return { status, doneGroups: [...doneGroups], selected, failedChanged, failureNotices: notices };
 }
 
 /**
