@@ -48,6 +48,13 @@ describe('選課機器人', () => {
     assert.equal(again.failedChanged.length, 0);
     const changed = applyBotResults({ status: first.status }, [{ groupId: 'g1', key: 'FC003_R', status: 'failed', message: '人數已滿' }], now);
     assert.equal(changed.failedChanged.length, 1);
+    // 排程重複同樣的失敗：不通知；儲存設定後（failureNotices 清空）或手動「立即執行」：通知。
+    const repeat = applyBotResults({ status: first.status, failureNotices: first.failureNotices }, [{ groupId: 'g1', key: 'FC003_R', status: 'failed', message: '選課訊息：無法選擇' }], now);
+    assert.equal(repeat.failedChanged.length, 0);
+    const afterSave = applyBotResults({ status: first.status, failureNotices: {} }, [{ groupId: 'g1', key: 'FC003_R', status: 'failed', message: '選課訊息：無法選擇' }], now);
+    assert.equal(afterSave.failedChanged.length, 1);
+    const manual = applyBotResults({ status: first.status, failureNotices: first.failureNotices }, [{ groupId: 'g1', key: 'FC003_R', status: 'failed', message: '選課訊息：無法選擇' }], now, { force: true });
+    assert.equal(manual.failedChanged.length, 1);
     assert.match(formatBotFailure({ key: 'FC003_R', message: '人數已滿' }, { name: '經典選讀' }, '115-2'), /經典選讀.*FC003 R.*未選上[\s\S]*人數已滿/);
   });
 });

@@ -922,6 +922,8 @@ async function putBotConfig(user, body) {
     ...config, active, doneGroups, email: user.email, windowOnly: body.windowOnly !== false,
     // 設定改了就從第一組重新輪；換學期時上學期的結果也一併清掉。
     resumeGroupId: FieldValue.delete(),
+    // 儲存或啟動後，第一次失敗一定通知（之前通知過同樣的失敗也一樣）。
+    failureNotices: {},
     ...(sameTerm ? {} : { status: FieldValue.delete() }),
     log: appendLog(previous.log, active ? `已啟動：每 ${config.intervalMin} 分鐘、${config.groups.length} 組。` : '已儲存設定（暫停中）。', now),
     updatedAt: FieldValue.serverTimestamp(),
@@ -1248,9 +1250,10 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
         results = await client.selectCourses(jar, groups, { deadline });
       }
       attempted = results.filter((result) => result.key).map((result) => `${result.key}:${result.status}`);
-      const applied = applyBotResults(bot, results.filter((result) => result.status !== 'relogin'), now);
+      const applied = applyBotResults(bot, results.filter((result) => result.status !== 'relogin'), now, { force: trigger === 'user' });
       update.status = applied.status;
       update.doneGroups = applied.doneGroups;
+      update.failureNotices = applied.failureNotices;
       // 下一輪從這輪沒試到（或試到一半）的組開始。
       update.resumeGroupId = nextResumeGroup(groups, results) || FieldValue.delete();
       for (const result of results) if (result.key) note(`${result.key.replace('_', ' ')}：${result.message || result.status}`);
