@@ -3,6 +3,9 @@ export default {
   content: [
     "./index.html",
     "./new.html",
+    "./admin.html",
+    "./new001.html",
+    "./classic.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {

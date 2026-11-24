@@ -11,6 +11,8 @@ const searchInput = document.querySelector('#guide-search');
 const checklist = document.querySelector('#release-checklist');
 const checklistBar = document.querySelector('#checklist-bar');
 const checklistLabel = document.querySelector('#checklist-label');
+import { getCatalogDirectory } from './lib/catalogLocation.js';
+
 const appBase = String(import.meta.env.BASE_URL || '/YZU_Class_Schedule/').replace(/\/?$/, '/');
 let toastTimer;
 let metadataRequest = 0;
@@ -101,7 +103,8 @@ async function loadMetadata(term) {
   const state = document.querySelector('#snapshot-state');
   state.textContent = '正在讀取 ' + term.year + '-' + term.semester + ' metadata…';
   try {
-    const response = await fetch(appBase + 'data/course_metadata_' + term.year + '_' + term.semester + '.json', { cache: 'no-store' });
+    const catalog = await getCatalogDirectory();
+    const response = await fetch(`${appBase}${catalog}/course_metadata_${term.year}_${term.semester}.json`, { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const metadata = await response.json();
     if (requestId !== metadataRequest) return;

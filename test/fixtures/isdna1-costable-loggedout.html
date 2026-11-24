@@ -1,0 +1,163 @@
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head id="Head1"><title>
+	CosTable
+</title><link href="../include/nav.css" type="text/css" rel="stylesheet" /><link href="../include/default.css" type="text/css" rel="stylesheet" /><meta http-equiv="Pragma" content="no-cache" /><meta http-equiv="Expires" content="0" /><meta http-equiv="cache-control" content="no-cache" /><meta http-equiv="cache-control" content="no-store" /><meta http-equiv="cache-control" content="must-revalidate" /><meta http-equiv="cache-control" content="post-check=0" /><meta http-equiv="cache-control" content="pre-check=0" /></head>
+<body bgColor="#ffffcc">
+    <form name="form1" method="post" action="./CosTable.aspx" onkeypress="javascript:return WebForm_FireDefaultButton(event, 'Btn_EndSelCos')" id="form1">
+<div>
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPDwUKLTMwOTAyMDk1MmRkDWiBGQd8U4rBX8Tu0Kd/SElpuiKGxE/XPhOagdCSitw=" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['form1'];
+if (!theForm) {
+    theForm = document.form1;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<script src="/CnStdSel/WebResource.axd?d=RTPqx1gyVqpzDAxHFDw6WebKbxIdHJgZOS5-xKwGGZ3cnKdPGzdj_aPKq1nVVFHDNZyV0pVm9TyXUwPkv3QV327U3BbkbWDtfujIKEVqarI1&amp;t=637823653837077270" type="text/javascript"></script>
+
+<Script>alert('已經逾時,請重新執行!\nYou\'ve been logged off, please log on again!');parent.location = '../index.aspx';</script>
+<script src="/CnStdSel/WebResource.axd?d=ja7eM0bVW_HChzGKFd4Xf7dCGOzYrXqwW8DjCqEwKVO9YN4T0ZOVnvJ57krsAyCUedgk_vVPjdHxsrMECgLAS3B_L6gaiZOicpb7wjiuVbA1&amp;t=637823653837077270" type="text/javascript"></script>
+<div>
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="34AD8289" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="/wEdAArWVL6fN0LRa8sFeFKdB0UMYRwfmywoAAra/lez7YCUlWlCBiZnn0MZyLTvNegD8gHZRP+YS/cvUymxPfDoDPv3QPXu+pI+Prx8skVi1MIO1NnUvXmV1F3fUYodnQaRy8w1xvAv4viA46LpMxaMokaT99pD+UqroxrR9UETdKCV9iKcT2ukRvjvheE8ayP0rZ0VbD60JioZlAkbsEXHdUadkWL8OA6sk6+fQi8tIMgVN7hOZCUKvDwBqJoVmlWl8dA=" />
+</div>
+    <div>
+<!--●-->
+    <table cellspacing="0" cellpadding="0" width="100%" border="0">
+	<tr>
+		<td valign="top" align="center">
+			<table cellspacing="0" cellpadding="0" width="100%" border="0">
+				<tr>
+					<td class="cls_res_lt" height="10">&nbsp;</td>
+					<td class="cls_res_n" height="10">&nbsp;</td>
+					<td class="cls_res_rt" width="10" height="10">&nbsp;</td>
+				</tr>
+				<tr>
+					<td class="cls_res_e" width="10">&nbsp;</td>
+					<td valign="top" align="center" height="95%">
+						<table cellspacing="0" cellpadding="0" width="95%" border="0">
+							<tr>
+								<td class="cls_res_s" align="center" height="24">
+									
+									<table cellspacing="0" cellpadding="0" width="90%" border="0">
+										<tr>
+											<td valign="top">
+											
+												<!--一般選課清單 （學分上下限,已選學分）start onclick="javascript:Sel_NExit('zh-tw');"-->
+												<div id="Pan_SelList">
+	
+                                                    <table id="CosDataListTB" class="word10" cellspacing="0" cellpadding="0" border="0" style="border-width:0px;border-collapse:collapse;">
+		<tr>
+			<td><span id="Lab_CosMenu" style="font-weight:bold;">課程清單</span>
+                                                                <img height="9" src="../Images/cls_res_icon-1.gif" alt="" width="8"/>
+                                                                &nbsp;&nbsp;
+                                                            </td><td><span id="Lab_OverCredit" style="font-weight:bold;">學分上限：</span><span id="LabT_OverCredit" style="color:Red;"></span>
+                                                                &nbsp;&nbsp;
+                                                            </td><td><span id="Lab_UnderCredit" style="font-weight:bold;">學分下限：</span><span id="LabT_UnderCredit" style="color:Red;"></span>
+                                                                &nbsp;&nbsp;
+                                                            </td><td><span id="Lab_SelCredit" style="font-weight:bold;">已選學分：</span><span id="LabT_SelCredit" style="color:Red;"></span>
+                                                                &nbsp;&nbsp;
+                                                            </td><td><input name="HBtn_EndSelCos" type="button" id="HBtn_EndSelCos" value="結束選課" /></td>
+		</tr>
+	</table>
+                                                    
+												    
+												    
+												
+</div>												
+												<!--一般選課清單 end -->															
+												<hr />															
+												<!--課表 Start -->
+												<div id="PanCosTable" style="height:500px;width:100%;">
+	
+												<table>
+												    <tr>
+												        <td>
+												        <table id="CosHtmlTable" cellspacing="2" cellpadding="0" border="0" style="border-width:0px;">
+
+	</table>
+												        </td>
+												    </tr>
+												    <tr>
+												        <td>
+												        
+												        </td>
+												    </tr>
+												</table>
+                                                
+</div>															
+												<!--課表 End--></td>
+										</tr>
+									</table>
+									</td>
+							</tr>
+						</table>
+					</td>
+					<td class="cls_res_w" width="10">&nbsp;</td>
+				</tr>
+				<tr>
+					<td class="cls_res_lb" width="10" height="10">&nbsp;</td>
+					<td class="cls_res_s" height="10">&nbsp;</td>
+					<td class="cls_res_rb" width="10" height="10">&nbsp;</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+<!--○-->
+        <div id="Pan_InfoData" style="width:100%;display:none;">
+	
+        <table class="table_1" width="100%">
+            <tr><td colspan="8" class="title_line">參考資料</td></tr>
+            <tr class="hi_line">
+                <td>語系</td>
+                <td>部別</td>
+                <td>年級</td>
+                <td>系所</td>
+                <td>班級</td>
+                <td>入學年</td>
+                <td>組別</td>
+                <td>需指導教授審核之系所</td>
+            </tr>
+            <tr>
+                <td><span id="Lab_Culture"></span><input type="hidden" name="Hid_Culture" id="Hid_Culture" /></td>
+                <td><span id="Lab_StdTypeNo"></span><input type="hidden" name="Hid_StdTypeNo" id="Hid_StdTypeNo" /></td>
+                <td><span id="Lab_StdDegree"></span><input type="hidden" name="Hid_StdDegree" id="Hid_StdDegree" /></td>
+                <td><span id="Lab_StdDeptNo"></span><input type="hidden" name="Hid_StdDeptNo" id="Hid_StdDeptNo" /></td>
+                <td><span id="Lab_StdClass"></span><input type="hidden" name="Hid_StdClass" id="Hid_StdClass" /></td>
+                <td><span id="Lab_StdAcademicYear"></span><input type="hidden" name="Hid_StdAcademicYear" id="Hid_StdAcademicYear" /></td>
+                <td><span id="Lab_TeamNo"></span><input type="hidden" name="Hid_TeamNo" id="Hid_TeamNo" /></td>
+                <td><span id="Lab_StdTDChkFlag"></span><input type="hidden" name="Hid_StdTDChkFlag" id="Hid_StdTDChkFlag" /></td>
+            </tr>
+        </table>
+        
+</div>
+    </div>
+     
+    
+
+<script type="text/javascript">
+//<![CDATA[
+WebForm_AutoFocus('Btn_EndSelCos');//]]>
+</script>
+</form>
+</body>
+</html>

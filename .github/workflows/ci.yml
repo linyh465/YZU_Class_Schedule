@@ -1,0 +1,106 @@
+name: CI
+
+# 每次推送分支與每個 PR 都會執行。main 的分支保護要求這三個檢查都通過才能合併。
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          # firebase 13 需要 Node 24.12 以上
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Check Cloud Run and shared sources parse
+        run: |
+          for file in cloud/*.js shared/*.js scripts/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check shell scripts parse
+        run: |
+          for file in cloud/*.sh scripts/*.sh; do
+            bash -n "$file"
+          done
+
+      - name: Build
+        run: npm run build
+
+  firestore-rules:
+    name: Firestore rules (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RULES_DIR: /tmp/rules-test
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Firestore Emulator 需要 Java 21 以上
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # @firebase/rules-unit-testing 只支援 firebase 12，與網站使用的 firebase 13 分開安裝，
+      # 避免動到專案的 package.json。
+      - name: Install rules test tools
+        run: |
+          mkdir -p "$RULES_DIR"
+          cd "$RULES_DIR"
+          npm init -y > /dev/null
+          npm install --no-fund --no-audit firebase@12 @firebase/rules-unit-testing@5 firebase-tools
+          cp "$GITHUB_WORKSPACE"/test/*.mjs .
+
+      - name: Run rules acceptance tests on the emulator
+        # 只在 demo 專案的本機 Emulator 執行，不會連到正式 Firestore。
+        run: >-
+          "$RULES_DIR/node_modules/.bin/firebase" emulators:exec
+          --only firestore --project demo-yzu-class
+          "cd '$RULES_DIR' && for t in *.mjs; do node \"\$t\" '$GITHUB_WORKSPACE/firestore.rules' || exit 1; done"
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false

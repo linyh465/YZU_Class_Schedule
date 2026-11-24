@@ -97,6 +97,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/catalog/') || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, APP_CACHE).catch(() => caches.match(appUrl())));
@@ -116,4 +117,46 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(staleWhileRevalidate(request));
+});
+
+// ---------- 網頁推播：有名額通知 ----------
+// 只開啟本站或元智選課系統的網址，其他網址一律改開本站首頁。
+const PUSH_OPEN_ORIGINS = ['https://isdna1.yzu.edu.tw'];
+
+function pushTarget(raw) {
+  try {
+    const url = new URL(raw || '/', self.location.origin);
+    if (url.origin === self.location.origin || PUSH_OPEN_ORIGINS.includes(url.origin)) return url.href;
+  } catch {
+    // 格式錯誤時改開首頁
+  }
+  return new URL('/', self.location.origin).href;
+}
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = String(data.title || 'YZU Classes').slice(0, 120);
+  event.waitUntil(self.registration.showNotification(title, {
+    body: String(data.body || '').slice(0, 300),
+    tag: String(data.tag || 'yzu-seats'),
+    renotify: true,
+    icon: appUrl('favicon.svg'),
+    data: { url: pushTarget(data.url) },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = pushTarget(event.notification.data?.url);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => client.url === target);
+    if (existing) return existing.focus();
+    return self.clients.openWindow(target);
+  })());
 });

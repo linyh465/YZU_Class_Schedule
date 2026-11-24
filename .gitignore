@@ -26,3 +26,6 @@ scratch/
 *.njsproj
 *.sln
 *.sw?
+
+# Firebase CLI 部署快取
+.firebase/

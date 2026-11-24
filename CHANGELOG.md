@@ -1,6 +1,97 @@
 # Changelog
 
-## 2026-11-04 — 115-2 catalog and registration information
+版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
+
+## 1.5.0 — 2026-11-24 — Portal bookmarklet on portalfun, bot department lists, 1-minute intervals
+
+- Portal timetable: the timetable lives in a cross-origin portalfun frame (`My_Schedule_XP.aspx`). The bookmarklet no longer grabs the page's layout table on portalx; it opens the frame's page (click again there) and reads each course link's `y/s/id/c` parameters, so terms and sections are exact. It reads every semester in the drop-down (one request per extra semester, 300 ms apart). Verified on a real account: 115-2 (10 courses) and 115-1 (11 courses).
+- Portal worksheet can no longer be renamed, deleted or cleared (clear shows 「Portal 課表無法清空」); share-link "overwrite" keeps it; bulk imports skip it.
+- Phone: semester picker above the worksheet title and in Search.
+- Announcements closed with × go into a bell next to the avatar, where they can be read again or put back on top.
+- Seat-query school login: the verification code is filled in automatically from the captcha cookie (manual entry remains as a fallback).
+- Course bot: the course-list request now behaves like the browser (opens SelCurr.aspx after login, sends the Referer, follows redirects after POST, verifies the selected department, falls back to "department first, then year"), tries the same department's other divisions (e.g. 甲組 → 乙組) when a section isn't listed, and failure messages include the school's response. New "檢查課程" (read-only check, once a minute), messages shown under each course, "勾選目前工作表的課", remove buttons, unsaved-changes notice; "立即執行" saves first.
+- Course bot drop and section switch: the registration system's drop button (`TmpDelCos('DelCos,…')` in 選課清單) sends `CurrMainTrans.aspx?mSelType=DelCos&mUrl=…` — observed on a real account while dropping EEA232 A and adding EEA232 B on 2026-11-24. New "立即退選" (confirmed in the dialog, verified by re-reading the course list) and per-course "換班：先退選" (drops the old section only after the new one is found; adds the old one back if the add fails; stops the bot and alerts if that also fails).
+- Course bot results are now decided by re-reading 選課清單 after every add (and before each round), not by the message wording: the real success message is 「完成加選！」 (was reported as a failure), and 「此課程本學期已選過」 means another section of the same course is enrolled (was reported as success). Section switches no longer try to "restore" after a successful add. 檢查課程 reports courses already enrolled and warns when another section blocks the add.
+- Minimum interval 1 minute for the course bot, seat watches (admin per-user minimum) and popular-department sync (admin, 1–5 minutes). Cloud Scheduler now fires every minute, but a run only proceeds when someone uses an interval under 5 minutes or 4.5 minutes have passed; otherwise it reads one document and exits (no school requests). Defaults are unchanged.
+
+## 1.4.0 — 2026-11-24 — Course bot and Portal fixes, comments, system operations
+
+- Course bot: the registration system's captcha arrives as a PNG followed by the page's HTML; the decoder now cuts the image at its end marker (every login, login test and course-list read failed before with "unrecognised content at end of stream"). The course-list form now sends every hidden field and the selected value of every drop-down, like yzuCourseBot; a wrong department only skips that course. Failures with a new message are reported by Telegram/email; "立即執行" with no courses explains why; courses can be added by code in the bot dialog.
+- Portal timetable: the bookmarklet works on the Portal timetable page itself (`portalx…/IFrameRight.aspx`) and same-origin frames, and fetches every semester in the page's semester drop-down. Cells such as `EEA224(3)` (credits, not section) are matched by weekday and period to the right section. Courses offered to several years no longer look ambiguous. The course-list endpoint returns a readable error instead of HTTP 500.
+- Telegram notice for school sign-in success/failure and for the bot login test.
+- Desktop profile menu: jelly pop-up that never exceeds the window, sign-out pinned at the bottom.
+- Course ratings: written comments (300 characters) and up to three custom tags; anonymous display; the admin can remove comments.
+- Approved load reductions S1 (popular departments every 5 minutes, others at least 15), S2 (60 minutes outside registration windows), S4 (keep school sign-ins only for people watching courses or active in 24 hours), S5 (1–5 s spacing between bots) and S6 (skip board writes when seats are unchanged). Each tick now records real metrics (`seatMetrics/ticks`, `seatMetrics/daily`); the admin tab 壓力報告 became 系統運行 with live and 30-day data.
+- R39–R50: removed 30 unused strings, export page components split out of the capture code, `--line2` renamed `--line-soft`, Firebase/React vendor chunks (no chunk over 500 KB), README admin section, version-numbered changelog, robots.txt and link previews, Firestore rules tests for the new collections. Not done: R42 (split seatService.js) and R46 (retire /classic) — see the report.
+
+## 1.3.0 — 2026-11-23 — Features F10–F20 and eight more languages
+
+- Ten interface languages (F19): 中文, English, 日本語, Tiếng Việt, हिन्दी, ไทย, Deutsch, Français, Filipino, Bahasa Indonesia. The eight new ones translate the main interface (about 120 strings each); anything not yet translated, and course content, appears in English. Language picker is now a drop-down.
+- Timetable colours per category (F10), also used in exported images and PDFs.
+- Add to Google Calendar (F11): weekly events in the primary calendar via the `calendar.events` scope, re-export replaces earlier events. `cloud/deploy_seats.sh` enables the Calendar API; the scope must also be added to the OAuth consent screen.
+- Course ratings (F13): 1–5 stars plus up to three fixed tags, one per person per course (`courseRatings/{course}/votes/{uid}`), no written comments.
+- Feedback (F15): signed-in users send problems or ideas (`feedback`), new 回饋 tab in /admin with status and reply-by-email.
+- Keyboard shortcuts (F16): / search, N new worksheet, I import, E image, P PDF, S share, ? help.
+- Public anonymous usage statistics (F20, `GET /api/seats/public-stats`, cached 10 minutes).
+- Already in the previous release: building map links (F12), "fits my free time" search (F14), story-size image export (F17), semester review (F18).
+
+## 1.2.3 — 2026-11-23 — Portal timetable, approved fixes R1–R38 and features F1–F9
+
+- **Portal timetable (F1)**: pinned, read-only first worksheet in every semester, hideable under 我的 → Portal 課表. Two sources: (A) the registration system's course list (`CosTable.aspx`) read with the course-bot credentials (`POST /api/seats/bot/schedule`, once automatically per device, then on demand); (B) a bookmarklet the user clicks on the Portal timetable page (current term) or grades-history page (past terms) — data comes back in `#portal=`, is matched on the device and saved only after a preview.
+- Course bot: per-bot lock (R2), pauses after 3 consecutive captcha failures (R1), verifies each enrolment in the course list (R22), runs only inside registration windows and signs in one round before a window opens (F2, `windowOnly`), "登入測試".
+- Server: purge pages through everything (R3), admin overview pages through watches (R4), relogin reminder after an emergency stop ends (R7), single-run tick lock (R8; still one instance because school-login captcha state is in memory), page titles on unexpected portal pages (R21), deadline reminders 24 h and 1 h before course list confirmation (F3, new `deadline` notify kind), enrolment history per department (`seatHistory`, F8).
+- Audit log is kept permanently (R16): TTL disabled by `cloud/deploy_seats.sh`, paging (`before=`), search (R31) and CSV download in /admin.
+- Admin alert policy (R17): always / paused / quiet hours with chosen levels, for admin Telegram and admin bot/sync emails (`seatConfig/main.alertPolicy`).
+- Scheduled announcements (F9, up to 10, start/end) with safe links only to yzu.edu.tw and this site (R6); grants table view (R32) and batch apply (R33); admin polling every 60 s (R34).
+- Import: reads only the PDF tail (R5), previews before saving (R25), 10-second undo after replace (R11), replace keeps the Portal timetable. Export: page-by-page PDF (R9), optional English file names (R10), QR code on the code-list page (R30), dark-print hint (R36), story-size image. Short links valid 7 days (`shortLinks`, R12). ICS starts at the first day of classes and skips listed holidays (R26).
+- Search: cross-grade courses match any of their years (R13), faster "no clash" filter (R14), filters remembered (R28), "my year" chip (R29), favorites (F6), "fits my free time". Course detail: other sections (F4), enrolment history and full-time estimate (F8), building map links, loading skeleton (R37).
+- Credit planner (F5), free time with a friend (F7), semester review. Worksheets can be reordered by dragging (R23), max 30 per semester (R24). Clearer error messages by HTTP status (R15). `/data/**` revalidates on every load (R19). New-version banner (R20). Error boundary around every dialog (R38). Clash blocks were already hatched (R27).
+- R18 (custom claims instead of rules reads) was not done: it needs a Cloud Function to keep claims in sync and saves little at current traffic.
+
+## 1.2.2 — 2026-11-23 — Admin console, site announcements and import options
+
+- Image, simple PDF and detailed PDF exports all download the file directly (no more system share sheet on phones); the tool is renamed 「匯出PDF」.
+- 「匯入課表」 now asks for the file type (PDF exported here, or a JSON backup) and whether to add the worksheets as new ones (default; existing worksheets are kept) or replace all worksheets of the semester. The paste-based "Import from Portal" tool was removed.
+- 找課 has a year (年級) filter.
+- The course bot is a single entry under 我的; saving the bot credentials can also keep an encrypted copy on the device (replaces the separate "bot credentials (this device)" item). Added 「登入測試」: signs in to the registration system only, enrols in nothing.
+- Admin console tabs: 總覽 (users, service status, school requests per hour, success rates, errors), 公告與維護 (site announcement, maintenance page, site-wide feature switches, emergency stop), 權限設定, 輪詢狀態, 系統紀錄 and 壓力報告 (school and GCP load estimates with load-reduction proposals awaiting approval).
+- New `siteConfig/public` Firestore document (public read, super-admin write). The seat service honours the course bot and seat watch switches, and `seatControl/config.emergency` stops every contact with the school systems until resumed.
+
+## 1.2.1 — 2026-11-23 — New UI on the main URL, email alerts, course tracking and A4 export
+
+- The main URL now serves the new UI by default (`DEPLOY_MAIN_UI=classic` switches back); the classic UI stays at /classic and /new001 redirects (301) to /.
+- Email alerts from yzu_class@piyou.me via SMTP (`smtp-url` secret, see `cloud/deploy_seats.sh`): seat available, tracking error, school sign-in success/failure, course bot enrolled/failed, and campus-wide sync OK (at most every 6 hours)/failed. 我的 → 通知設定 lets each user turn them on or off and send a test email; kinds the user has no permission for are hidden and never sent.
+- 我的 → 課程追蹤: currently watched courses (latest seats, last check and alert), tracking history (start/stop, alerts, errors, school sign-ins; kept in `seatWatches/{uid}.history`, newest 60) and tracking settings (window, shortest interval, limit, channels).
+- The course bot can now be granted to any account from the admin permission page (`courseBot` in grants); bot alerts go to the owner's Telegram and email. The watch limit can be set up to 20 courses.
+- Image and PDF export are A4 portrait and full bleed, in light or dark. PDF offers 建議 (timetable + course list and plain code list) or 詳細 (plus each course syllabus), following the classic export.
+- The desktop tool menu now has "Share worksheet with others" and "Import from Portal" (paste or open a saved Portal timetable/course list page; matched on the device only).
+- 資料更新 opens a detailed update log: data generation and fetch times, statistics, and every added, changed and removed course with before/after values.
+- Updated the privacy highlights (cloud data encrypted on Google Cloud servers; removed the "admin-only bot" wording).
+
+## 1.2.0 — 2026-11-23 — Admin polling console and audit log
+
+- The admin page now has three tabs: 權限設定, 輪詢狀態 and 系統紀錄.
+- 輪詢狀態 shows the last scheduler run, the campus-wide enrollment sync, the course bot and every user's seat watches (courses, interval, last and next check, last seats). Each poller can be paused or resumed, given a new interval (5–60 minutes), or given an end time that can be extended by 1 hour, 1 day or 7 days, set, or cleared.
+- 系統紀錄 lists every school sign-in, query and bot run against the course query system (portalfun) and the registration system (isdna1), plus admin changes. Entries keep no passwords, cookies or schedules and expire after 14 days via a Firestore TTL policy (set by `cloud/deploy_seats.sh`).
+
+## 1.1.3 — 2026-11-23 — Course bot (admin only) and campus-wide enrollment sync
+
+- Added an admin-only course bot to the yzu-seats service: the registration-system credentials are encrypted with the server key (AES-256-GCM), the captcha is read by a pure-JavaScript port of the yzuCourseBot CNN (`cloud/captchaOcr.js`, verified against onnxruntime), and course groups ("one of these") are attempted at most every 5 minutes, with Telegram alerts on success, bad credentials or an "abnormal login" pause.
+- Each 5-minute tick now also rotates through every department with the admin's school sign-in and writes enrollment counts for all courses to the shared seat board (about 20 departments per tick, a full sweep in about 15 minutes); watched and bot-target departments go first.
+- Any department, and so any course, is synced at most once a minute across scheduled sync, watches and manual refresh; within that minute the board's numbers are reused.
+- Added the course bot dialog to /new001 for the admin, and updated the privacy highlights accordingly.
+
+## 1.1.2 — 2026-11-23 — /new001 sharing, time filter and admin restyle
+
+- Fixed the welcome-page privacy list wrapping one character per line.
+- /new001 and /admin now remember the signed-in device (IndexedDB persistence) until the user signs out; the classic UI keeps tab-only sessions.
+- Merged the worksheet rename, duplicate and delete buttons into one "⋯" menu beside the title, and added "Share with others": send a worksheet to a Google account email (the recipient accepts it from a banner) or share a single-sheet link and QR code. New `sheetInvites` Firestore rules and emulator tests.
+- Replaced the phone tab bar with a floating, frosted-glass pill whose highlight slides with a jelly bounce.
+- Fixed phone image and PDF export: the timetable is now rendered off-screen at desktop width for capture instead of relying on the visible week grid; phones use the system share sheet when available.
+- Search matches every space-separated keyword against course names, codes (with or without the class letter), teachers and departments; added a time-slot filter dialog (101–613, whole days or periods, "entirely inside" or "any overlap") and renamed the conflict toggle to 「只要不衝堂」.
+- Restyled the admin console in the /new001 ink-and-gold design and added an admin-only "course bot" feature that cannot be granted to other accounts.
+
+## 1.1.1 — 2026-11-04 — 115-2 catalog and registration information
 
 - Added the official 115-2 course catalog and same-term syllabi; made 115-2 the default while preserving historical workspaces and 115-1 legacy migration.
 - Added semester-specific registration dates, priority eligibility, lottery instructions, and rule summaries with official sources.

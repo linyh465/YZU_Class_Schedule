@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 身分與權限 ----------
+    // 最高管理員固定為此 Google 帳號；只有它能寫 grants、讀使用者名錄。
+    function signedInGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function verifiedEmail() {
+      return request.auth.token.get('email_verified', false) == true
+        ? request.auth.token.get('email', '').lower()
+        : '';
+    }
+
+    function isSuperAdmin() {
+      return signedInGoogle() && verifiedEmail() == 'yhlin0909@gmail.com';
+    }
+
+    function grantPath(key) {
+      return /databases/$(database)/documents/grants/$(key);
+    }
+
+    function grantData(key) {
+      return exists(grantPath(key)) ? get(grantPath(key)).data : {};
+    }
+
+    // 生效權限 = grants/{email} 逐欄覆蓋 grants/_all，兩者都沒有時用 fallback。
+    function featureOn(name, fallback) {
+      let own = verifiedEmail() != '' ? grantData(verifiedEmail()) : {};
+      let all = grantData('_all');
+      return own.get(name, all.get(name, fallback)) == true;
+    }
+
+    function optionalBool(d, name) {
+      return !(name in d) || d[name] is bool;
+    }
+
+    function optionalTime(m, name) {
+      return m.get(name, null) == null || m[name] is timestamp;
+    }
+
+    // 定時查詢餘額：有效期間（null 表示不限）、最短輪詢間隔、同時追蹤上限。
+    function validSeatWatch(w) {
+      return w is map
+        && w.keys().hasOnly(['enabled', 'validFrom', 'validUntil', 'minIntervalMin', 'maxWatches'])
+        && w.keys().hasAll(['enabled', 'minIntervalMin', 'maxWatches'])
+        && w.enabled is bool
+        && optionalTime(w, 'validFrom')
+        && optionalTime(w, 'validUntil')
+        && (w.get('validFrom', null) == null || w.get('validUntil', null) == null || w.validFrom < w.validUntil)
+        && w.minIntervalMin is int
+        && w.minIntervalMin >= 5 && w.minIntervalMin <= 60
+        && w.minIntervalMin % 5 == 0
+        && w.maxWatches is int
+        && w.maxWatches >= 1 && w.maxWatches <= 20;
+    }
+
+    function validGrant(d) {
+      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'courseBot', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['updatedAt', 'updatedBy'])
+        && optionalBool(d, 'schedule')
+        && optionalBool(d, 'sync')
+        && optionalBool(d, 'seatQuery')
+        && optionalBool(d, 'notify')
+        && optionalBool(d, 'courseBot')
+        && (!('seatWatch' in d) || validSeatWatch(d.seatWatch))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
+    // grants/_all：所有使用者的預設；grants/{小寫 email}：指定使用者，可在對方登入前先建立。
+    match /grants/{key} {
+      allow get: if isSuperAdmin()
+        || (signedInGoogle() && (key == '_all' || (verifiedEmail() != '' && key == verifiedEmail())));
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin()
+        && (key == '_all' || (key == key.lower() && key.matches('^[^@/]+@[^@/]+$')))
+        && validGrant(request.resource.data);
+      allow delete: if isSuperAdmin() && key != '_all';
+    }
+
+    // 使用者名錄：讓管理員頁面列出登入過的人；每人只能寫自己的一筆。
+    match /users/{uid} {
+      allow get: if isSuperAdmin() || (signedInGoogle() && request.auth.uid == uid);
+      allow list: if isSuperAdmin();
+      allow create, update: if signedInGoogle()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'photoURL', 'lastSeenAt'])
+        && request.resource.data.keys().hasAll(['email', 'displayName', 'photoURL', 'lastSeenAt'])
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.photoURL is string
+        && request.resource.data.photoURL.size() <= 2048
+        && request.resource.data.lastSeenAt == request.time;
+      allow delete: if signedInGoogle() && request.auth.uid == uid;
+    }
+
+    // 各課程最新餘額：只由伺服器寫入，有餘額查詢權限的人可讀。
+    match /seatBoard/{term} {
+      allow get: if signedInGoogle() && featureOn('seatQuery', false);
+      allow list, write: if false;
+    }
+
+    // 選課人數歷史（F8）：每個系所一份 seatHistory/{學期}_{系所}，只有伺服器寫入。
+    match /seatHistory/{id} {
+      allow get: if signedInGoogle() && featureOn('seatQuery', false);
+      allow list, write: if false;
+    }
+
+    // 回報問題與建議（F15）：登入的使用者可以送出，只有最高管理員能讀、改狀態或刪除。
+    match /feedback/{id} {
+      allow create: if signedInGoogle()
+        && request.resource.data.keys().hasOnly(['kind', 'text', 'page', 'lang', 'uid', 'email', 'status', 'createdAt'])
+        && request.resource.data.kind in ['bug', 'idea', 'data', 'other']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 5 && request.resource.data.text.size() <= 1000
+        && request.resource.data.page is string && request.resource.data.page.size() <= 100
+        && request.resource.data.lang is string && request.resource.data.lang.size() <= 5
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == verifiedEmail()
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow get, list, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'doing', 'done'];
+    }
+
+    // 自訂標籤：最多 3 個，每個 1–12 字。
+    function tagOk(tags, i) {
+      return tags.size() <= i || (tags[i] is string && tags[i].size() >= 1 && tags[i].size() <= 12);
+    }
+    function validCustomTags(tags) {
+      return tags is list && tags.size() <= 3 && tagOk(tags, 0) && tagOk(tags, 1) && tagOk(tags, 2);
+    }
+
+    // 課程評價（F13）：每人每門課一筆（文件代碼＝自己的 uid）：分數、最多 3 個固定標籤、最多 3 個自訂標籤與 300 字評論。
+    match /courseRatings/{courseId}/votes/{uid} {
+      allow get, list: if signedInGoogle();
+      allow create, update: if signedInGoogle()
+        && request.auth.uid == uid
+        && courseId.matches('^[A-Za-z0-9-]{2,12}_[A-Za-z0-9]{1,3}$')
+        && request.resource.data.keys().hasOnly(['score', 'tags', 'custom', 'comment', 'updatedAt'])
+        && request.resource.data.score is int
+        && request.resource.data.score >= 1 && request.resource.data.score <= 5
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 3
+        && request.resource.data.tags.hasOnly(['interesting', 'practical', 'gradingFair', 'loadLight', 'loadHeavy', 'attendance'])
+        && validCustomTags(request.resource.data.get('custom', []))
+        && request.resource.data.get('comment', '') is string && request.resource.data.get('comment', '').size() <= 300
+        && request.resource.data.updatedAt == request.time;
+      // 本人可以刪除自己的評價；最高管理員可以移除不當評論。
+      allow delete: if (signedInGoogle() && request.auth.uid == uid) || isSuperAdmin();
+    }
+
+    // 短網址（R12）：shortLinks/{代碼}，內容只有分享連結裡原本就有的課號；7 天後由 TTL 刪除。
+    match /shortLinks/{code} {
+      allow get: if code.matches('^[A-Za-z0-9]{8}$');
+      allow create: if signedInGoogle()
+        && code.matches('^[A-Za-z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['hash', 'createdBy', 'createdAt', 'expireAt'])
+        && request.resource.data.hash is string
+        && request.resource.data.hash.size() > 0 && request.resource.data.hash.size() <= 20000
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.expireAt > request.time
+        && request.resource.data.expireAt < request.time + duration.value(8, 'd');
+      allow list, update, delete: if false;
+    }
+
+    // 每人的追蹤清單與學校登入狀態：只由伺服器寫入（加密的 cookie 不在這裡）。
+    match /seatWatches/{uid} {
+      allow get: if isSuperAdmin()
+        || (signedInGoogle() && request.auth.uid == uid && featureOn('seatQuery', false));
+      allow list: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // ---------- 分享工作表給他人 ----------
+    // sheetInvites/{id}：寄件人建立，收件人（已驗證的 email 相符）讀取後接受或拒絕（刪除）。
+    // 內容只有一張工作表的課程清單；不能修改，只能由寄件人或收件人刪除。
+    function validInvite(d) {
+      return d.keys().hasOnly(['fromUid', 'fromEmail', 'fromName', 'toEmail', 'term', 'sheetName', 'payload', 'createdAt'])
+        && d.keys().hasAll(['fromUid', 'fromEmail', 'fromName', 'toEmail', 'term', 'sheetName', 'payload', 'createdAt'])
+        && d.fromUid == request.auth.uid
+        && d.fromEmail == verifiedEmail()
+        && d.fromName is string && d.fromName.size() <= 100
+        && d.toEmail is string && d.toEmail.size() <= 254
+        && d.toEmail == d.toEmail.lower()
+        && d.toEmail.matches('^[^@/ ]+@[^@/ ]+$')
+        && d.toEmail != verifiedEmail()
+        && d.term is string && d.term.matches('^[0-9]{3}-[1-3]$')
+        && d.sheetName is string && d.sheetName.size() > 0 && d.sheetName.size() <= 40
+        && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 60000
+        && d.createdAt == request.time;
+    }
+
+    match /sheetInvites/{inviteId} {
+      allow create: if signedInGoogle()
+        && verifiedEmail() != ''
+        && featureOn('schedule', true)
+        && validInvite(request.resource.data);
+      allow get, list: if signedInGoogle()
+        && (resource.data.fromUid == request.auth.uid
+          || (verifiedEmail() != '' && resource.data.toEmail == verifiedEmail()));
+      allow update: if false;
+      allow delete: if signedInGoogle()
+        && (resource.data.fromUid == request.auth.uid
+          || (verifiedEmail() != '' && resource.data.toEmail == verifiedEmail()));
+    }
+
+    // 餘額服務設定：管理員 Telegram chat ID 與學校登入清除時間。只有最高管理員能讀寫，伺服器以 Admin SDK 讀取。
+    // 管理員通知分級（R17）：always / paused / schedule，安靜時段（HH:MM）與各時段要送的等級。
+    function validAlertPolicy(p) {
+      return p is map
+        && p.keys().hasOnly(['mode', 'levels', 'quietStart', 'quietEnd', 'quietLevels'])
+        && p.mode in ['always', 'paused', 'schedule']
+        && p.levels is list && p.levels.size() <= 3
+        && p.quietLevels is list && p.quietLevels.size() <= 3
+        && p.quietStart is string && p.quietStart.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && p.quietEnd is string && p.quietEnd.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function validSeatConfig(d) {
+      return d.keys().hasOnly(['adminTelegramChatId', 'sessionPurgeAt', 'alertPolicy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['updatedAt', 'updatedBy'])
+        && (!('alertPolicy' in d) || validAlertPolicy(d.alertPolicy))
+        && (!('adminTelegramChatId' in d)
+          || (d.adminTelegramChatId is string && d.adminTelegramChatId.matches('^(|-?[1-9][0-9]{0,19})$')))
+        && optionalTime(d, 'sessionPurgeAt')
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
+    match /seatConfig/{id} {
+      allow get: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && id == 'main' && validSeatConfig(request.resource.data);
+      allow list, delete: if false;
+    }
+
+    // ---------- 全站設定 ----------
+    // siteConfig/public：公告、維護模式與功能開關。任何人可讀（含未登入），只有最高管理員可寫。
+    function validSiteConfig(d) {
+      return d.keys().hasOnly(['announcements', 'maintenance', 'flags', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['announcements', 'maintenance', 'flags', 'updatedAt', 'updatedBy'])
+        && d.announcements is list && d.announcements.size() <= 10
+        && d.maintenance is map
+        && d.maintenance.keys().hasOnly(['enabled', 'message', 'until'])
+        && d.maintenance.enabled is bool
+        && d.maintenance.message is string && d.maintenance.message.size() <= 300
+        && optionalTime(d.maintenance, 'until')
+        && d.flags is map
+        && d.flags.keys().hasOnly(['seatWatch', 'courseBot', 'shareInvite', 'export', 'notify'])
+        && optionalBool(d.flags, 'seatWatch')
+        && optionalBool(d.flags, 'courseBot')
+        && optionalBool(d.flags, 'shareInvite')
+        && optionalBool(d.flags, 'export')
+        && optionalBool(d.flags, 'notify')
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
+    match /siteConfig/{id} {
+      allow get: if id == 'public';
+      allow create, update: if isSuperAdmin() && id == 'public' && validSiteConfig(request.resource.data);
+      allow list, delete: if false;
+    }
+
+    // ---------- 課表同步 ----------
+    // 唯一開放的文件：scheduleUsers/{uid}/workspaces/current
+    match /scheduleUsers/{uid}/workspaces/{workspaceId} {
+      function isOwner() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && workspaceId == 'current';
+      }
+
+      // 與 firebaseSchedule.js 契約一致：{ revision:int, payload:string, updatedAt:serverTimestamp }
+      // JS 端限制 UTF-8 位元組 <= 250000（>= 字元數），因此一定符合 size() <= 250000。
+      function validDoc(d) {
+        return d.keys().hasOnly(['revision', 'payload', 'updatedAt'])
+          && d.keys().hasAll(['revision', 'payload', 'updatedAt'])
+          && d.revision is int
+          && d.payload is string
+          && d.payload.size() > 0
+          && d.payload.size() <= 250000
+          && d.updatedAt is timestamp
+          && d.updatedAt == request.time;
+      }
+
+      // 同步權限預設開啟；管理員在 grants 關掉 sync 後，讀寫都被拒絕，但仍可刪除自己的資料。
+      allow get: if isOwner() && featureOn('sync', true);
+      allow list: if false;
+      allow create: if isOwner()
+        && featureOn('sync', true)
+        && validDoc(request.resource.data)
+        && request.resource.data.revision == 1;
+      allow update: if isOwner()
+        && featureOn('sync', true)
+        && validDoc(request.resource.data)
+        && resource.data.revision is int
+        && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if isOwner();
+    }
+
+    // 預設拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

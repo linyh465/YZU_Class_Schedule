@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <title>PORTAL 課表（測試用模擬頁）</title>
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    .bar { background: #333; color: #fff; padding: 10px 16px; font-weight: bold; margin: -16px -16px 16px; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #ccc; padding: 6px 10px; vertical-align: top; font-size: 13px; min-width: 90px; }
+    th { background: #ddd; }
+    .course { color: #690; }
+  </style>
+</head>
+<body>
+  <div class="bar">PORTAL（測試用模擬頁：結構仿照 portalx 的課表頁，不是學校網站）</div>
+  <form method="post" action="./portal-mock.html" id="form1">
+    <input type="hidden" name="__VIEWSTATE" value="mock" />
+    <input type="hidden" name="__EVENTTARGET" value="" />
+    <select name="DDL_YM" onchange="this.form.submit()">
+      <option value="1151" selected>115學年 第1 學期(1151)</option>
+      <option value="1142">114學年 第2 學期(1142)</option>
+    </select>
+    <span id="Label1">115 學年第 1 學期學分小計: 7</span>
+    <table id="Table1">
+      <tr><th></th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
+      <tr><td>第 1 節<br>08:10~09:00</td><td></td><td class="course">EEA224(3) 微電腦系統 R70304<br>*物聯網學程</td><td></td><td class="course">EEA224(3) 微電腦系統 R70304</td><td></td><td></td><td></td></tr>
+      <tr><td>第 2 節<br>09:10~10:00</td><td></td><td class="course">EEA224(3) 微電腦系統 R70304</td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>第 7 節<br>15:10~16:00</td><td></td><td></td><td></td><td class="course">EEA221(1) 電子電路實驗（一） R70308</td><td></td><td></td><td></td></tr>
+      <tr><td>第 8 節<br>16:10~17:00</td><td class="course">FC003(2) 經典選讀 R1211</td><td></td><td></td><td class="course">EEA221(1) 電子電路實驗（一） R70308</td><td></td><td></td><td></td></tr>
+      <tr><td>第 9 節<br>17:10~18:00</td><td class="course">FC003(2) 經典選讀 R1211</td><td></td><td></td><td class="course">EEA221(1) 電子電路實驗（一） R70308</td><td></td><td></td><td></td></tr>
+    </table>
+  </form>
+</body>
+</html>

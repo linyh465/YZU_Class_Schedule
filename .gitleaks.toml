@@ -1,0 +1,12 @@
+# gitleaks 設定：沿用預設規則，只排除瀏覽器儲存鍵名（yzu_ 開頭）造成的誤判。
+# 例如 const LANG_KEY = 'yzu_new001_lang' 只是 localStorage 的鍵名，不是密鑰。
+# 使用單數 [allowlist]：GitHub Action 內建的 gitleaks 8.24 還不支援 [[allowlists]]。
+title = "YZU Classes gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "localStorage／sessionStorage 鍵名（yzu_ 或 yzu- 開頭的小寫名稱）"
+regexTarget = "secret"
+regexes = ['''^yzu[_-][a-z0-9_-]+$''']
