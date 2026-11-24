@@ -6,6 +6,7 @@
 //   - 兩邊都有：讓使用者選「本機合併成新工作表」「雲端覆蓋」「本機覆蓋」。
 // 處理過的本機資料記下指紋；之後本機沒有再改動就不再詢問（只用雲端）。
 import { hasSavedSchedules, mergeWorkspaceBackup } from './workspaceBackup.js';
+import { isPortalSheet } from '../../shared/portalSchedule.js';
 
 const HANDLED_KEY = 'yzu_new001_guest_handled_v1';
 
@@ -25,7 +26,7 @@ export function workspaceSummary(state) {
   let courses = 0;
   for (const workspace of Object.values(state?.workspaces || {})) {
     for (const sheet of workspace.sheets || []) {
-      if (sheet.source === 'portal') continue;
+      if (isPortalSheet(sheet)) continue;
       if ((sheet.courses || []).length || sheet.name !== '主要課表') sheets += 1;
       courses += (sheet.courses || []).length;
     }
@@ -51,8 +52,9 @@ export function loginSyncPlan(cloudState, localState, handledFingerprint = '') {
 export function mergeLocalIntoCloud(cloudState, localState) {
   const workspaces = {};
   for (const [term, workspace] of Object.entries(localState?.workspaces || {})) {
-    const cloudHasPortal = (cloudState?.workspaces?.[term]?.sheets || []).some((sheet) => sheet.source === 'portal');
-    workspaces[term] = { ...workspace, sheets: (workspace.sheets || []).filter((sheet) => !(cloudHasPortal && sheet.source === 'portal')) };
+    // 讀回的課表經過驗證後不保留 source 欄位，用固定的 Portal 工作表 id 判斷（isPortalSheet）。
+    const cloudHasPortal = (cloudState?.workspaces?.[term]?.sheets || []).some(isPortalSheet);
+    workspaces[term] = { ...workspace, sheets: (workspace.sheets || []).filter((sheet) => !(cloudHasPortal && isPortalSheet(sheet))) };
   }
   return mergeWorkspaceBackup(cloudState, { ...localState, workspaces });
 }

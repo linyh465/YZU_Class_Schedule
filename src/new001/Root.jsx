@@ -65,19 +65,28 @@ function CloudSynced({ auth, db, user, permissions }) {
   const guestState = guestRef.current;
   // 雲端載入後決定怎麼處理：只有本機有資料就直接上傳；兩邊都有就讓使用者選。
   const [plan, setPlan] = useState(null);
+  // 上傳本機課表（直接上傳、合併、本機覆蓋）時，等雲端確實存好才記下「處理過」；
+  // 上傳失敗或還沒存完就離開時，下次登入仍會再上傳或詢問。選「用雲端」不需要上傳，直接記下。
+  const pendingHandled = useRef(null);
   useEffect(() => {
     if (!ready || plan) return;
     const next = loginSyncPlan(state, guestState, readHandled(user.uid));
     if (next === 'upload') {
       setState(guestState);
-      writeHandled(user.uid, guestState);
+      pendingHandled.current = guestState;
     }
     setPlan(next === 'ask' ? 'ask' : 'done');
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (status !== 'synced' || hasUnsyncedChanges || !pendingHandled.current) return;
+    writeHandled(user.uid, pendingHandled.current);
+    pendingHandled.current = null;
+  }, [status, hasUnsyncedChanges, user.uid]);
   const chooseSync = (choice) => {
     if (choice === 'merge') setState((previous) => mergeLocalIntoCloud(previous, guestState));
     if (choice === 'local') setState(guestState);
-    writeHandled(user.uid, guestState);
+    if (choice === 'cloud') writeHandled(user.uid, guestState);
+    else pendingHandled.current = guestState;
     setPlan('done');
   };
   const syncChoice = plan === 'ask' ? { local: workspaceSummary(guestState), cloud: workspaceSummary(state), choose: chooseSync } : null;
