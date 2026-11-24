@@ -22,7 +22,7 @@ import {
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
 import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
-import { FeedbackPanel, OverviewPanel, PressurePanel, SitePanel } from './AdminSite.jsx';
+import { FeedbackPanel, OverviewPanel, SitePanel, SystemPanel } from './AdminSite.jsx';
 import { GrantTable } from './AdminGrants.jsx';
 import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
 import { CalendarMark } from '../new001/Account.jsx';
@@ -402,7 +402,7 @@ function SeatSettings({ db, user }) {
   );
 }
 
-const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['pressure', '壓力報告']];
+const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['audit', '系統紀錄'], ['feedback', '回饋'], ['system', '系統運行']];
 const TAB_IDS = TABS.map(([id]) => id);
 
 function AdminConsole({ auth, db, user, theme }) {
@@ -474,7 +474,7 @@ function AdminConsole({ auth, db, user, theme }) {
       {view === 'audit' && <AuditPanel user={user} />}
       {view === 'overview' && <OverviewPanel user={user} users={users} grants={grants || []} />}
       {view === 'site' && <SitePanel db={db} user={user} />}
-      {view === 'pressure' && <PressurePanel user={user} users={users} />}
+      {view === 'system' && <SystemPanel user={user} users={users} />}
       {view === 'feedback' && <FeedbackPanel db={db} />}
       {view === 'grants' && (<>
       {ADMIN_ONLY_FEATURES.length > 0 && <AdminOnlyPanel />}

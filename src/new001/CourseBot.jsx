@@ -7,6 +7,13 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 
+/** 「EEA232B」「EEA232 B」「311,EEA232B」都可以；只找目前學期的課程目錄。 */
+export function findCourseByCode(catalog, input) {
+  const text = String(input || '').toUpperCase().replace(/^\s*[0-9A-Z]{2,4}\s*,/, '').replace(/[\s_-]+/g, '');
+  if (!text) return null;
+  return (catalog || []).find((course) => `${course.cos_id}${course.cos_class}`.toUpperCase() === text) || null;
+}
+
 const INTERVALS = Array.from({ length: 12 }, (_, index) => (index + 1) * 5);
 const GROUPS = Array.from({ length: 10 }, (_, index) => index + 1);
 const STATUS_REFRESH_MS = 30_000;
@@ -54,6 +61,7 @@ export default function CourseBotDialog({ user, ws, onClose }) {
   const [rows, setRows] = useState(null);
   const [intervalMin, setIntervalMin] = useState(5);
   const [windowOnly, setWindowOnly] = useState(true);
+  const [quick, setQuick] = useState('');
   const [editingCredentials, setEditingCredentials] = useState(false);
   const [form, setForm] = useState({ account: '', password: '' });
   const [passphrase, setPassphrase] = useState('');
@@ -175,6 +183,23 @@ export default function CourseBotDialog({ user, ws, onClose }) {
           <section className="bot-section">
             <div className="label">{t('botTargets')}</div>
             <p className="note" style={{ margin: 0 }}>{t('botTargetsNote')}</p>
+            <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={(event) => {
+              event.preventDefault();
+              const course = findCourseByCode(ws.catalog.courses, quick);
+              if (!course) { toast(t('botQuickMissing', quick.trim()), 'error'); return; }
+              const key = courseKey(course);
+              setRows((list) => {
+                const current = list || [];
+                if (current.some((row) => row.key === key)) return current.map((row) => (row.key === key ? { ...row, on: true } : row));
+                const next = Math.min(10, Math.max(0, ...current.map((row) => row.group)) + 1);
+                return [...current, { key, deptNo: String(course.dept_no || ''), name: courseName(course, lang), group: next, on: true }];
+              });
+              setQuick('');
+              toast(t('botQuickAdded', courseName(course, lang)));
+            }}>
+              <input className="field sm" style={{ flex: '1 1 200px' }} aria-label={t('botQuickLabel')} placeholder={t('botQuickPlaceholder')} value={quick} onChange={(e) => setQuick(e.target.value)} />
+              <button type="submit" className="btn sm" disabled={!quick.trim()}>{t('botQuickAdd')}</button>
+            </form>
             {rows && rows.length ? (
               <div className="bot-rows">
                 {rows.map((row, index) => {

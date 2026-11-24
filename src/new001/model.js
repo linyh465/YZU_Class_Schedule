@@ -422,7 +422,8 @@ export function parsePortalCourses(text, catalog) {
     const base = String(course.cos_id || course.baseId || '').toUpperCase();
     if (!base) continue;
     if (!byBase.has(base)) byBase.set(base, []);
-    byBase.get(base).push(course);
+    // 跨年級合開的課會重複出現，同一班只留一筆。
+    if (!byBase.get(base).some((item) => courseKey(item) === courseKey(course))) byBase.get(base).push(course);
   }
   const classOf = (course) => String(course.cos_class || course.classCode || 'A').toUpperCase();
   const source = String(text || '').normalize('NFKC').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
@@ -448,4 +449,75 @@ export function parsePortalCourses(text, catalog) {
   }
   const foundBases = new Set([...found.values()].map((course) => String(course.cos_id || course.baseId).toUpperCase()));
   return { found: [...found.values()], ambiguous: [...ambiguous].filter((base) => !foundBases.has(base)) };
+}
+
+const WEEKDAY_HEADERS = [
+  [/^(mon|monday|週一|星期一|一)$/i, 1], [/^(tue|tuesday|週二|星期二|二)$/i, 2], [/^(wed|wednesday|週三|星期三|三)$/i, 3],
+  [/^(thu|thursday|週四|星期四|四)$/i, 4], [/^(fri|friday|週五|星期五|五)$/i, 5], [/^(sat|saturday|週六|星期六|六)$/i, 6],
+  [/^(sun|sunday|週日|星期日|日)$/i, 7],
+];
+
+/**
+ * Portal 課表格（列＝節次、欄＝星期）→ 課程。格子裡常只有「EEA224(3) 微電腦系統」（括號是學分，沒有班別），
+ * 同課號有多個班別時，用格子的星期與節次找出時間相符的那一班。
+ * 不是課表格（找不到星期標題）時回傳 null，由呼叫端改用純文字比對。
+ */
+export function parsePortalGrid(rows, catalog) {
+  const headerIndex = (rows || []).findIndex((cells) => cells.filter((cell) => WEEKDAY_HEADERS.some(([re]) => re.test(String(cell).trim()))).length >= 3);
+  if (headerIndex < 0) return null;
+  const dayOfColumn = rows[headerIndex].map((cell) => WEEKDAY_HEADERS.find(([re]) => re.test(String(cell).trim()))?.[1] || 0);
+  const byBase = new Map();
+  for (const course of catalog || []) {
+    const base = String(course.cos_id || '').toUpperCase();
+    if (!byBase.has(base)) byBase.set(base, []);
+    byBase.get(base).push(course);
+  }
+  const found = new Map();
+  const ambiguous = new Set();
+  const votes = new Map(); // 課號 → Map(班別 key → 命中的格子數)
+  for (const cells of rows.slice(headerIndex + 1)) {
+    const period = Number(String(cells[0] || '').match(/第?\s*(\d{1,2})\s*節?/)?.[1]);
+    cells.forEach((cell, column) => {
+      const day = dayOfColumn[column];
+      if (!day || day > 6) return;
+      for (const match of String(cell).normalize('NFKC').matchAll(/[A-Za-z]{2,5}\d{2,5}[A-Za-z0-9]{0,3}/g)) {
+        const token = match[0].toUpperCase();
+        let base = '';
+        let list = null;
+        for (let cut = token.length; cut >= 4 && !list; cut -= 1) { list = byBase.get(token.slice(0, cut)) || null; if (list) base = token.slice(0, cut); }
+        if (!list) continue;
+        const suffix = token.slice(base.length);
+        const explicit = suffix && list.find((course) => String(course.cos_class).toUpperCase() === suffix);
+        const code = period ? day * 100 + period : 0;
+        const timed = code ? list.filter((course) => timeCodes(course).includes(code)) : [];
+        // 跨年級合開的課在目錄裡會重複出現，先依課號＋班別去重。
+        const unique = (items) => [...new Map(items.map((course) => [courseKey(course), course])).values()];
+        const sections = unique(list);
+        const pick = explicit ? [explicit] : unique(timed).length ? unique(timed) : sections.length === 1 ? sections : [];
+        if (pick.length === 1) {
+          const tally = votes.get(base) || new Map();
+          tally.set(courseKey(pick[0]), (tally.get(courseKey(pick[0])) || 0) + 1);
+          votes.set(base, tally);
+          found.set(courseKey(pick[0]), pick[0]);
+        } else if (!pick.length || pick.length > 1) {
+          if (!votes.has(base)) ambiguous.add(base);
+        }
+      }
+    });
+  }
+  const foundBases = new Set([...found.values()].map((course) => String(course.cos_id).toUpperCase()));
+  return { found: [...found.values()], ambiguous: [...ambiguous].filter((base) => !foundBases.has(base)) };
+}
+
+/**
+ * 匯入「新增為新的工作表」：給新的 id（避免與原本的重複），名稱重複時加上 (2)、(3)……（R43：抽出來方便測試）。
+ */
+export function appendSheets(list, sheets, stamp = Date.now()) {
+  const names = new Set(list.map((sheet) => sheet.name));
+  return [...list, ...sheets.map((sheet, index) => {
+    let name = sheet.name;
+    for (let n = 2; names.has(name); n += 1) name = `${sheet.name} (${n})`.slice(0, 40);
+    names.add(name);
+    return { ...sheet, id: `sheet-import-${stamp}-${index}`, name };
+  })];
 }

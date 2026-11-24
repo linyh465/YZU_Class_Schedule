@@ -32,28 +32,44 @@ export function termOfRow(cells) {
   return '';
 }
 
+const cleanRows = (rows) => (Array.isArray(rows) ? rows : []).slice(0, MAX_PORTAL_ROWS)
+  .map((row) => (Array.isArray(row) ? row.slice(0, 30).map((cell) => String(cell ?? '').slice(0, MAX_PORTAL_CELL)) : []));
+
+/** 標籤（Label1 或學期下拉選單的文字，例如「115學年 第1 學期(1151)」）裡的學期。 */
+export function termOfLabel(label) {
+  const text = String(label || '');
+  return normalizeTermText(text.match(/\d{2,3}\s*學年(?:度)?\s*第?\s*[123一二三]\s*學期/)?.[0] || '')
+    || normalizeTermText(text.match(/\((\d{4})\)/)?.[1] || '')
+    || normalizeTermText(text.match(/\b(\d{3}[123])\s*Semester/i)?.[1] || '');
+}
+
 /**
- * 書籤送來的資料 → 依學期分組的文字（之後在前端用該學期的課程目錄比對課號）。
- * payload：{ v: 1, label, rows: [[cell, ...], ...] }；fallbackTerm：課表頁沒有學期欄時使用（來自 Label1 或目前學期）。
- * 回傳 { kind: 'history'|'schedule', terms: { '115-2': '文字…' } }。
+ * 書籤送來的資料 → 依學期分組（之後在前端用該學期的課程目錄比對課號）。
+ * payload v1：{ label, rows }；v2：{ terms: [{ label, rows }] }（課表頁的學期下拉選單逐一取回）。
+ * fallbackTerm：課表頁看不出學期時使用。
+ * 回傳 { kind: 'history'|'schedule', terms: { '115-2': { text, rows } } }；rows 只有課表格（schedule）才保留，用來依星期節次對班別。
  */
 export function groupPortalPayload(payload, fallbackTerm) {
-  const rows = (Array.isArray(payload?.rows) ? payload.rows : []).slice(0, MAX_PORTAL_ROWS)
-    .map((row) => (Array.isArray(row) ? row.slice(0, 30).map((cell) => String(cell ?? '').slice(0, MAX_PORTAL_CELL)) : []));
-  const labelTerm = normalizeTermText(String(payload?.label || '').match(/\d{2,3}\s*學年(?:度)?\s*第?\s*[123一二三]\s*學期/)?.[0] || '');
-  const withTerm = rows.map((cells) => ({ cells, term: termOfRow(cells) }));
-  const history = withTerm.filter((row) => row.term).length >= 2;
+  const sources = Array.isArray(payload?.terms) ? payload.terms : [{ label: payload?.label, rows: payload?.rows }];
   const terms = {};
-  if (history) {
-    for (const { cells, term } of withTerm) {
-      if (!term) continue;
-      terms[term] = `${terms[term] || ''}\n${cells.join(' ')}`;
+  let kind = 'schedule';
+  for (const source of sources.slice(0, 40)) {
+    const rows = cleanRows(source?.rows);
+    const withTerm = rows.map((cells) => ({ cells, term: termOfRow(cells) }));
+    if (withTerm.filter((row) => row.term).length >= 2) {
+      kind = 'history';
+      for (const { cells, term } of withTerm) {
+        if (!term) continue;
+        const entry = terms[term] || (terms[term] = { text: '', rows: null });
+        entry.text += `\n${cells.join(' ')}`;
+      }
+      continue;
     }
-    return { kind: 'history', terms };
+    const term = termOfLabel(source?.label) || (sources.length === 1 ? fallbackTerm : '');
+    if (!term || !rows.length) continue;
+    terms[term] = { text: rows.map((cells) => cells.join(' ')).join('\n'), rows };
   }
-  const term = labelTerm || fallbackTerm;
-  if (term) terms[term] = rows.map((cells) => cells.join(' ')).join('\n');
-  return { kind: 'schedule', terms };
+  return { kind, terms };
 }
 
 /** 編碼／解碼網址裡的資料（UTF-8 → base64url）。 */
@@ -70,7 +86,7 @@ export function decodePortalPayload(text) {
   const binary = atob(padded);
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   const value = JSON.parse(new TextDecoder().decode(bytes));
-  if (!value || typeof value !== 'object' || !Array.isArray(value.rows)) throw new Error('portal/bad-payload');
+  if (!value || typeof value !== 'object' || !(Array.isArray(value.rows) || Array.isArray(value.terms))) throw new Error('portal/bad-payload');
   return value;
 }
 
@@ -82,21 +98,64 @@ export function parsePortalHash(hash) {
 }
 
 /**
- * 書籤小工具的程式碼。在 portalx 頁面上：找到課表／成績的 iframe 並開啟它（再點一次書籤）；
- * 在 portalfun 的課表或成績頁上：讀 #Table1 與 #Label1 的文字，開新分頁送回本站。
+ * 書籤小工具（在使用者自己的瀏覽器、Portal 的頁面上執行）：
+ * 1. 在目前頁面或同網域的框架裡找課表／成績表；都沒有時開啟課表所在的框架網址（再點一次書籤）。
+ * 2. 頁面有「學年 學期」下拉選單時，逐一切換（同網域的表單送出）取回每個學期的課表。
+ * 3. 只帶回表格文字，經網址的 #portal=... 送回本站，由使用者確認後才寫入。
+ * 這個函式會被轉成字串放進書籤，不能引用外部變數。
  */
+function portalBookmarklet(target, maxRows, maxCell) {
+  const d = document;
+  const cellText = (c) => String(c.innerHTML || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, maxCell);
+  const grab = (doc) => {
+    const code = /[A-Z]{2,5}\d{3}/;
+    const first = doc.getElementById('Table1');
+    const tables = [...doc.querySelectorAll('table')].filter((t) => code.test(t.textContent || ''));
+    const t = first && code.test(first.textContent || '') ? first : tables.sort((a, b) => b.rows.length - a.rows.length)[0];
+    return t ? [...t.rows].slice(0, maxRows).map((r) => [...r.cells].map(cellText)) : null;
+  };
+  let doc = d;
+  if (!grab(doc)) {
+    for (const f of d.querySelectorAll('iframe,frame')) {
+      try { if (f.contentDocument && grab(f.contentDocument)) { doc = f.contentDocument; break; } } catch { /* 不同網域的框架 */ }
+    }
+  }
+  if (!grab(doc)) {
+    const src = [...d.querySelectorAll('iframe,frame')].map((x) => x.src).find((u) => /portalfun|FFB_Login|Score|Schedule|IFrame/i.test(u || ''));
+    if (src) { alert('即將開啟課表／成績頁，載入完成後請再點一次書籤。'); location.href = src; } else alert('找不到課表。請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');
+    return;
+  }
+  const w = window.open('about:blank', '_blank');
+  const send = (terms) => {
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 2, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    if (w) w.location.href = target + b; else location.href = target + b;
+  };
+  const label = ((doc.getElementById('Label1') || {}).textContent || '').slice(0, 200);
+  const sel = [...doc.querySelectorAll('select')].find((s) => [...s.options].some((o) => /學年|Semester/i.test(o.text)));
+  if (!sel || !sel.form || sel.options.length < 2) { send([{ label, rows: grab(doc) }]); return; }
+  if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">正在讀取 Portal 的每個學期課表，請稍候…</p>');
+  (async () => {
+    const terms = [];
+    for (const o of [...sel.options].slice(0, 20)) {
+      try {
+        const fd = new FormData(sel.form);
+        fd.set(sel.name, o.value);
+        fd.set('__EVENTTARGET', sel.name);
+        fd.set('__EVENTARGUMENT', '');
+        const res = await fetch(sel.form.action || location.href, { method: 'POST', body: new URLSearchParams(fd), credentials: 'include' });
+        const rows = grab(new DOMParser().parseFromString(await res.text(), 'text/html'));
+        if (rows) terms.push({ label: o.text, rows });
+      } catch { /* 這個學期讀不到就略過 */ }
+    }
+    if (!terms.length) terms.push({ label: `${sel.options[sel.selectedIndex].text} ${label}`, rows: grab(doc) });
+    send(terms);
+  })();
+}
+
 export function bookmarkletSource(siteOrigin) {
   const target = `${String(siteOrigin).replace(/\/+$/, '')}/#${PORTAL_HASH_KEY}=`;
-  const body = `(()=>{const d=document,S=${JSON.stringify(target)};`
-    + `if(/portalx\\./i.test(location.host)){const f=[...d.querySelectorAll('iframe')].map(x=>x.src).find(s=>/portalfun|FFB_Login|Score|Schedule/i.test(s||''));`
-    + `if(f){alert('即將開啟課表／成績頁，載入完成後請再點一次書籤。');location.href=f;}else alert('請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');return;}`
-    + `const t=d.getElementById('Table1')||[...d.querySelectorAll('table')].sort((a,b)=>b.rows.length-a.rows.length)[0];`
-    + `if(!t){alert('這個頁面沒有課表或成績表。');return;}`
-    + `const rows=[...t.rows].slice(0,${MAX_PORTAL_ROWS}).map(r=>[...r.cells].map(c=>(c.innerText||'').replace(/\\s+/g,' ').trim().slice(0,${MAX_PORTAL_CELL})));`
-    + `const l=(d.getElementById('Label1')||{}).innerText||'';const j=JSON.stringify({v:1,label:l.slice(0,200),rows});`
-    + `const b=btoa(unescape(encodeURIComponent(j))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');`
-    + `window.open(S+b,'_blank');})()`;
-  return `javascript:${body}`;
+  return `javascript:(${portalBookmarklet.toString()})(${JSON.stringify(target)},${MAX_PORTAL_ROWS},${MAX_PORTAL_CELL})`;
 }
 
 /** 這張工作表是不是 Portal 課表（唯讀、固定在第一個）。 */

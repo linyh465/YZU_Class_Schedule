@@ -88,11 +88,33 @@ export const RATING_TAGS = ['interesting', 'practical', 'gradingFair', 'loadLigh
 /** 評價文件的代碼：課號＋班別（不分學期，同一班通常同一位老師）。 */
 export const ratingId = (course) => `${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`;
 
+export const MAX_COMMENT = 300;
+export const MAX_CUSTOM_TAGS = 3;
+export const MAX_CUSTOM_TAG = 12;
+
+/** 自訂標籤：以逗號、頓號或空白分隔，去掉 #、重複與過長的，最多 3 個。 */
+export function parseCustomTags(text) {
+  const seen = new Set();
+  return String(text || '').split(/[,，、\s#]+/).map((tag) => tag.trim().slice(0, MAX_CUSTOM_TAG)).filter((tag) => {
+    if (!tag || seen.has(tag.toLowerCase())) return false;
+    seen.add(tag.toLowerCase());
+    return true;
+  }).slice(0, MAX_CUSTOM_TAGS);
+}
+
 export function summarizeRatings(votes) {
   const list = votes.filter((vote) => Number.isInteger(vote.score) && vote.score >= 1 && vote.score <= 5);
   const tags = {};
-  for (const vote of list) for (const tag of vote.tags || []) if (RATING_TAGS.includes(tag)) tags[tag] = (tags[tag] || 0) + 1;
-  return { count: list.length, average: list.length ? list.reduce((sum, vote) => sum + vote.score, 0) / list.length : 0, tags };
+  const custom = {};
+  for (const vote of list) {
+    for (const tag of vote.tags || []) if (RATING_TAGS.includes(tag)) tags[tag] = (tags[tag] || 0) + 1;
+    for (const tag of vote.custom || []) if (typeof tag === 'string' && tag) custom[tag] = (custom[tag] || 0) + 1;
+  }
+  const comments = list
+    .filter((vote) => typeof vote.comment === 'string' && vote.comment.trim())
+    .map((vote) => ({ uid: vote.uid, score: vote.score, comment: vote.comment.trim().slice(0, MAX_COMMENT), custom: vote.custom || [], at: vote.updatedAt?.toMillis?.() || vote.at || 0 }))
+    .sort((a, b) => b.at - a.at);
+  return { count: list.length, average: list.length ? list.reduce((sum, vote) => sum + vote.score, 0) / list.length : 0, tags, custom, comments };
 }
 
 

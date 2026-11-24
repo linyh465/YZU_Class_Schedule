@@ -3,6 +3,12 @@
 const plural = (n, one, many) => (Number(n) === 1 ? one : many);
 
 export const zhV4 = {
+  botQuickLabel: '用課號加入',
+  botQuickPlaceholder: '輸入課號與班別，例如 EEA232 B',
+  botQuickAdd: '加入',
+  botQuickAdded: (name) => `已加入「${name}」，記得按「儲存」或「啟動」。`,
+  botQuickMissing: (code) => `目前學期找不到 ${code}，請確認課號與班別。`,
+
   colorsItem: '課表配色',
   colorsKicker: '配色',
   colorsSub: '為必修、選修、通識各選一個顏色；只存在這台裝置，匯出的圖片與 PDF 也會套用。',
@@ -28,7 +34,17 @@ export const zhV4 = {
   ratingYours: '你的評分',
   ratingStar: (n) => `${n} 顆星`,
   ratingTags: { interesting: '有趣', practical: '實用', gradingFair: '給分公道', loadLight: '作業少', loadHeavy: '作業多', attendance: '常點名' },
-  ratingNote: '匿名統計（只顯示平均與標籤數），每人每門課一筆，可隨時修改；不收文字留言。',
+  ratingNote: '每人每門課一筆，可隨時修改或刪除；評論以匿名顯示。請友善發言，不當內容管理員會移除。',
+  ratingCommentPlaceholder: '寫下你的評論：上課方式、作業、考試、給分……（最多 300 字）',
+  ratingNeedScore: '先點星星評分，就可以寫評論',
+  ratingCustomLabel: '自訂標籤',
+  ratingCustomPlaceholder: '自訂標籤，用頓號或空白分隔（最多 3 個）',
+  ratingSaveComment: '儲存評論',
+  ratingDeleteMine: '刪除我的評價',
+  ratingDeleteConfirm: '確定刪除這則評價？',
+  ratingRemove: '移除',
+  ratingYou: '你',
+  ratingAnonymous: '匿名同學',
 
   feedbackItem: '回報問題・建議',
   feedbackKicker: '回饋',
@@ -67,10 +83,17 @@ export const zhV4 = {
     'calendar/error': 'Google 日曆暫時無法寫入，請稍後再試。',
     'calendar/no-token': '沒有取得 Google 日曆權限。',
     'auth/popup-blocked': '瀏覽器擋住了 Google 視窗，請允許彈出式視窗後再試。',
+    'bot/no-targets': '還沒有要加選的課：請先勾選課程並按「儲存」或「啟動」。',
   },
 };
 
 export const enV4 = {
+  botQuickLabel: 'Add by course code',
+  botQuickPlaceholder: 'Course code and section, e.g. EEA232 B',
+  botQuickAdd: 'Add',
+  botQuickAdded: (name) => `Added “${name}”. Remember to Save or Start.`,
+  botQuickMissing: (code) => `${code} isn't offered this semester. Check the code and section.`,
+
   colorsItem: 'Timetable colours',
   colorsKicker: 'Colours',
   colorsSub: 'Pick a colour for required, elective and general courses. Saved on this device and used in exported images and PDFs too.',
@@ -96,7 +119,17 @@ export const enV4 = {
   ratingYours: 'Your rating',
   ratingStar: (n) => `${n} ${plural(n, 'star', 'stars')}`,
   ratingTags: { interesting: 'Interesting', practical: 'Practical', gradingFair: 'Fair grading', loadLight: 'Light workload', loadHeavy: 'Heavy workload', attendance: 'Takes attendance' },
-  ratingNote: 'Anonymous totals only (average and tag counts). One rating per person per course; change it any time. No written comments.',
+  ratingNote: 'One rating per person per course; change or delete it any time. Comments are shown anonymously. Please be kind; the admin removes inappropriate content.',
+  ratingCommentPlaceholder: 'Your comment: teaching, homework, exams, grading… (up to 300 characters)',
+  ratingNeedScore: 'Rate with stars first, then you can comment',
+  ratingCustomLabel: 'Custom tags',
+  ratingCustomPlaceholder: 'Custom tags, separated by spaces or commas (up to 3)',
+  ratingSaveComment: 'Save comment',
+  ratingDeleteMine: 'Delete my rating',
+  ratingDeleteConfirm: 'Delete this rating?',
+  ratingRemove: 'Remove',
+  ratingYou: 'You',
+  ratingAnonymous: 'Anonymous',
 
   feedbackItem: 'Report a problem · suggest',
   feedbackKicker: 'Feedback',
@@ -135,5 +168,6 @@ export const enV4 = {
     'calendar/error': 'Google Calendar couldn’t be updated. Please try again later.',
     'calendar/no-token': 'Google Calendar access wasn’t granted.',
     'auth/popup-blocked': 'The browser blocked the Google window. Allow pop-ups and try again.',
+    'bot/no-targets': 'No courses to add yet: tick some courses and press Save or Start.',
   },
 };

@@ -189,8 +189,24 @@ function decodeBmp(buffer) {
 }
 
 /** 解出 RGBA 像素。只支援 yzuCourseBot（OpenCV）也讀得到的 JPEG、PNG、BMP。 */
+/**
+ * 選課系統的驗證碼回應是「圖片＋整頁 HTML」接在一起（ASP.NET 把頁面也輸出了）。
+ * OpenCV 會忽略尾巴，pngjs 則會丟出 unrecognised content at end of stream；這裡先把圖片後面的資料切掉。
+ */
+export function trimImage(bytes) {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    const end = bytes.indexOf(Buffer.from('IEND', 'ascii'));
+    return end > 0 ? bytes.subarray(0, Math.min(bytes.length, end + 8)) : bytes;
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    const end = bytes.lastIndexOf(Buffer.from([0xff, 0xd9]));
+    return end > 0 ? bytes.subarray(0, end + 2) : bytes;
+  }
+  return bytes;
+}
+
 export function decodeImage(buffer) {
-  const bytes = Buffer.from(buffer);
+  const bytes = trimImage(Buffer.from(buffer));
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     const image = jpeg.decode(bytes, { useTArray: true, maxResolutionInMP: 1, maxMemoryUsageInMB: 32 });
     return { width: image.width, height: image.height, data: image.data };

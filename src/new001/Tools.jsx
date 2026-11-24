@@ -5,7 +5,7 @@ import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { buildIcs, shareUrl } from './model.js';
 import { createShortLink } from './shortLinks.js';
 import { getRegistrationInfo as registrationFor } from '../lib/registrationInfo.js';
-import { canvasBlob, capturePdfPages, captureSchedule, captureStory, saveFile } from './exportCapture.jsx';
+import { canvasBlob, capturePdfPages, captureSchedule, captureStory, saveFile } from './exportCapture.js';
 import { currentAppVersion } from '../lib/appVersion.js';
 import { formatRegistrationDate, getRegistrationInfo, registrationEventStatus } from '../lib/registrationInfo.js';
 import { termKey } from '../lib/termScheduleStore.js';

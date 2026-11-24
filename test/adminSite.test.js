@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   DEFAULT_SITE_CONFIG, announcementId, announcementVisible, linkifyAnnouncement, liveAnnouncements, maintenanceActive, normalizeSiteConfig, siteFlag,
 } from '../shared/siteConfig.js';
-import { SCHOOL_PROPOSALS, applyProposals, estimateGcp, estimateSchoolLoad } from '../shared/loadEstimate.js';
+import { estimateSchoolLoad } from '../shared/loadEstimate.js';
 import { isEmergencyStopped, normalizeEmergency } from '../cloud/pollerControl.js';
 import { filterCourses } from '../src/new001/model.js';
 
@@ -75,20 +75,6 @@ describe('壓力估算', () => {
     assert.ok(load.isdna1 > 0);
     assert.equal(load.total, load.portalfun + load.isdna1);
     assert.equal(estimateSchoolLoad({ ...base, syncPaused: true }).parts.find((part) => part.key === 'sync').perHour, 0);
-  });
-
-  it('套用方案只會降低或維持', () => {
-    const load = estimateSchoolLoad(base);
-    const after = applyProposals(load, SCHOOL_PROPOSALS.map((proposal) => proposal.id));
-    assert.ok(after.total < load.total);
-    for (const part of after.parts) assert.ok(part.perHour <= load.parts.find((item) => item.key === part.key).perHour);
-    assert.deepEqual(applyProposals(load, []), load);
-  });
-
-  it('GCP 用量為正數', () => {
-    const gcp = estimateGcp({ tickSeconds: 10, users: 100 });
-    assert.equal(gcp.ticks, 12 * 24 * 30);
-    assert.ok(gcp.cpuFreeShare > 0 && gcp.readsFreeShare > 0);
   });
 });
 

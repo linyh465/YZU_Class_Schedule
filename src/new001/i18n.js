@@ -34,7 +34,6 @@ const zh = {
   themeNight: '夜',
   themeSystem: '跟隨系統',
   theme: '主題',
-  themeMenu: (night) => `主題：${night ? '夜' : '晝'}（點選切換）`,
   language: '語言',
 
   // 品牌與版面
@@ -64,7 +63,6 @@ const zh = {
   renameSheet: '重新命名工作表',
   sheetName: '工作表名稱',
   renameHint: '點一下重新命名',
-  renameDone: '完成',
   sheetRenamed: '已重新命名。',
   duplicateSheet: '複製工作表',
   sheetDuplicated: '已複製工作表。',
@@ -132,7 +130,6 @@ const zh = {
   me: '我的',
   syncNow: '立即同步',
   profileItem: '個人資料・系所・學號',
-  vaultItem: '選課機器人帳密（本機）',
   schoolItem: '學校登入（餘額）',
   schoolSignedIn: '・已登入',
   adminItem: '權限管理',
@@ -229,10 +226,7 @@ const zh = {
   importBackup: '匯入課表',
   registration: '選課時程與規則',
   dataUpdate: '資料更新',
-  dataUpdatedAt: (when) => `課程資料 ${when} 更新。`,
-  dataUpdateUnknown: '課程資料更新時間未知。',
   guidePrivacy: '使用說明・隱私權政策',
-  gridMissing: '找不到課表畫面。',
   sheetEmpty: '目前工作表沒有課程。',
   stillClash: '注意：課表仍有衝堂。',
   exportWorking: '正在產生檔案…',
@@ -252,7 +246,6 @@ const zh = {
   backupSheets: (n) => `已匯入 ${n} 個工作表。`,
   loadFileFailed: (file, status) => `無法載入 ${file}（HTTP ${status}）`,
   catalogFormat: '課程資料格式錯誤',
-  calendarName: (term) => `元智課表 ${term}`,
 
   // 分享
   shareTitle: '分享課表',
@@ -375,18 +368,12 @@ const zh = {
   botLogEmpty: '還沒有紀錄。',
 
   // 本機帳密
-  vaultTitle: '選課機器人帳密',
-  vaultKicker: '本機加密',
-  vaultNote: '預留給 yzuCourseBot。以你的保管密語在這台裝置上加密，不上傳雲端；換裝置需重新輸入。',
-  vaultSet: '目前已設定。',
-  vaultUnset: '尚未設定。',
   portalAccount: 'Portal 帳號',
   portalPassword: 'Portal 密碼',
   passphrase: '保管密語',
   passphraseHint: '至少 8 個字',
   vaultClear: '清除這台裝置的帳密',
   vaultCleared: '已清除這台裝置的帳密。',
-  vaultSave: '加密並保存在這台裝置',
   vaultSaved: '已加密保存在這台裝置。',
 
   // 學校登入
@@ -476,7 +463,6 @@ const en = {
   themeNight: 'Dark',
   themeSystem: 'System',
   theme: 'Theme',
-  themeMenu: (night) => `Theme: ${night ? 'Dark' : 'Light'} (tap to switch)`,
   language: 'Language',
 
   brandName: 'YZU Classes',
@@ -504,7 +490,6 @@ const en = {
   renameSheet: 'Rename worksheet',
   sheetName: 'Worksheet name',
   renameHint: 'Click to rename',
-  renameDone: 'Done',
   sheetRenamed: 'Renamed.',
   duplicateSheet: 'Duplicate worksheet',
   sheetDuplicated: 'Worksheet duplicated.',
@@ -566,7 +551,6 @@ const en = {
   me: 'Me',
   syncNow: 'Sync now',
   profileItem: 'Profile · department · student ID',
-  vaultItem: 'Course bot credentials (this device)',
   schoolItem: 'School sign-in (seats)',
   schoolSignedIn: ' · signed in',
   adminItem: 'Permissions',
@@ -659,10 +643,7 @@ const en = {
   importBackup: 'Import schedule',
   registration: 'Registration dates & rules',
   dataUpdate: 'Data updates',
-  dataUpdatedAt: (when) => `Course data updated ${when}.`,
-  dataUpdateUnknown: 'Course data update time unknown.',
   guidePrivacy: 'Guide · privacy policy',
-  gridMissing: "Couldn't find the timetable.",
   sheetEmpty: 'This worksheet has no courses.',
   stillClash: 'Note: the schedule still has conflicts.',
   exportWorking: 'Preparing the file…',
@@ -682,7 +663,6 @@ const en = {
   backupSheets: (n) => `Imported ${n} ${plural(n, 'worksheet', 'worksheets')}.`,
   loadFileFailed: (file, status) => `Couldn't load ${file} (HTTP ${status})`,
   catalogFormat: 'Course data is malformed',
-  calendarName: (term) => `YZU schedule ${term}`,
 
   shareTitle: 'Share schedule',
   shareKicker: 'Share',
@@ -796,18 +776,12 @@ const en = {
   botLog: 'Log',
   botLogEmpty: 'No entries yet.',
 
-  vaultTitle: 'Course bot credentials',
-  vaultKicker: 'Encrypted on this device',
-  vaultNote: "Reserved for yzuCourseBot. Encrypted on this device with your passphrase and never uploaded; you'll need to enter it again on other devices.",
-  vaultSet: 'Currently set.',
-  vaultUnset: 'Not set.',
   portalAccount: 'Portal account',
   portalPassword: 'Portal password',
   passphrase: 'Passphrase',
   passphraseHint: 'At least 8 characters',
   vaultClear: 'Remove from this device',
   vaultCleared: 'Removed from this device.',
-  vaultSave: 'Encrypt and save on this device',
   vaultSaved: 'Encrypted and saved on this device.',
 
   schoolTitle: 'School sign-in (seats)',

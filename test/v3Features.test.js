@@ -8,7 +8,7 @@ import { parseCourseTable } from '../cloud/botPortal.js';
 import { CAPTCHA_FAIL_LIMIT, appendSeatHistory, dueReminder, nextWindow, selectionWindows, windowState } from '../cloud/botLogic.js';
 import { REGISTRATION_115_2 } from '../shared/registrationInfo.js';
 import { allowAlert, alertLevelOf, inQuietHours, normalizeAlertPolicy } from '../shared/alertPolicy.js';
-import { buildIcs, filterCourses, gradesByKey, parsePortalCourses } from '../src/new001/model.js';
+import { buildIcs, filterCourses, gradesByKey, parsePortalCourses, parsePortalGrid } from '../src/new001/model.js';
 import { alternativesFor, buildingOf, commonFree, deadlineSoon, estimateFull, sumCredits, termSheets } from '../src/new001/insights.js';
 import { fallbackSeatError } from '../src/new001/seats.js';
 import { pageTitle } from '../cloud/seatPortal.js';
@@ -32,10 +32,27 @@ describe('Portal 課表（F1）', () => {
     const history = groupPortalPayload({ rows: [['序號', '學年期', '課號'], ['1', '1141', 'CS354 A 網路安全 90'], ['2', '1142', 'CS101 A 程式設計 85'], ['3', '1142', 'GS200 A 通識 88']] }, '115-2');
     assert.equal(history.kind, 'history');
     assert.deepEqual(Object.keys(history.terms).sort(), ['114-1', '114-2']);
-    assert.match(history.terms['114-2'], /CS101/);
+    assert.match(history.terms['114-2'].text, /CS101/);
     const schedule = groupPortalPayload({ label: '115學年第2學期學分小計：20', rows: [['', 'CS354A 網路安全']] }, '115-1');
     assert.deepEqual(Object.keys(schedule.terms), ['115-2']);
     assert.deepEqual(Object.keys(groupPortalPayload({ rows: [['CS354A']] }, '115-1').terms), ['115-1']);
+    // v2：課表頁的學期下拉選單逐一取回。
+    const multi = groupPortalPayload({ v: 2, terms: [{ label: '115學年 第1 學期(1151)', rows: [['x', 'CS354A']] }, { label: '114學年 第2 學期(1142)', rows: [['y', 'CS101A']] }] }, '115-2');
+    assert.deepEqual(Object.keys(multi.terms).sort(), ['114-2', '115-1']);
+    assert.deepEqual(multi.terms['115-1'].rows, [['x', 'CS354A']]);
+  });
+
+  it('課表格依星期節次對班別（括號是學分，不是班別）', () => {
+    const grid = [
+      ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      ['第 1 節 08:10~09:00', '', 'CS354(3) 網路安全 R1101', '', '', '', '', ''],
+      ['第 1 節', 'CS101(3) 程式設計', '', '', '', '', '', ''],
+      ['第 1 節', '', '', '', 'CS354(3) 網路安全 R70304', '', '', ''],
+    ];
+    const { found } = parsePortalGrid(grid, catalog);
+    // 週二第 1 節的 CS354 是 A 班（201），週四第 1 節的是 B 班（401）；CS101 只有一班。
+    assert.deepEqual(found.map((c) => `${c.cos_id}${c.cos_class}`).sort(), ['CS101A', 'CS354A', 'CS354B']);
+    assert.equal(parsePortalGrid([['a', 'b']], catalog), null);
   });
 
   it('網址資料可來回編碼，含中文', () => {
@@ -51,7 +68,9 @@ describe('Portal 課表（F1）', () => {
     assert.match(code, /^javascript:/);
     assert.match(code, /https:\/\/yzu-class\.piyou\.me\/#portal=/);
     assert.match(code, /Table1/);
-    assert.ok(code.length < 2000);
+    assert.match(code, /DOMParser/);
+    assert.ok(code.length < 4000);
+    assert.doesNotThrow(() => new Function(code.slice('javascript:'.length)));
   });
 
   it('選課系統課程清單：未登入頁回傳 null，有課時取出文字與學分', () => {

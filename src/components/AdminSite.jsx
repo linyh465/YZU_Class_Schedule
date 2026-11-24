@@ -7,7 +7,7 @@ import { collection, deleteDoc, doc, getDocs, limit, orderBy, query, updateDoc }
 import { seatApi } from '../new001/seats.js';
 import { KIND_LABEL, formatTime } from './AdminPolling.jsx';
 import { MAX_ANNOUNCEMENTS, SITE_FLAGS, isAnnouncementLive, liveAnnouncements, maintenanceActive, saveSiteConfig, useSiteConfig } from '../lib/siteConfig.js';
-import { REQUESTS, SCHOOL_PROPOSALS, TICKS_PER_HOUR, applyProposals, estimateGcp, estimateSchoolLoad } from '../../shared/loadEstimate.js';
+import { REQUESTS, estimateSchoolLoad } from '../../shared/loadEstimate.js';
 
 const DAY = 86_400_000;
 const toMs = (value) => {
@@ -355,88 +355,132 @@ export function SitePanel({ db, user }) {
   );
 }
 
-// ---------------- 壓力報告 ----------------
+// ---------------- 系統運行（原壓力報告；降載方案 S1、S2、S4、S5、S6 已套用） ----------------
 
-export function PressurePanel({ user, users }) {
+const WINDOW_LABEL = { open: '選課開放中', soon: '即將開放', closed: '非選課期間', unknown: '沒有選課時程資料' };
+const POLICIES = [
+  ['S1', '分層同步', '有人追蹤或機器人目標的系所每 5 分鐘，其他依設定（至少 15 分鐘）'],
+  ['S2', '非選課期間降頻', '不在任何選課時段時全校同步每 60 分鐘；機器人只在開放時段執行'],
+  ['S4', '只替活躍的人保持登入', '沒追蹤課且 24 小時沒用網站的學校登入不再保持（管理員除外）'],
+  ['S5', '機器人錯峰', '多個機器人之間隨機間隔 1–5 秒'],
+  ['S6', '人數沒變不寫看板', '同一系所人數沒變、30 分鐘內寫過就略過寫入'],
+];
+
+/** 一排細長條（每輪一根），滑過顯示數值。 */
+function Spark({ values, labels, unit = '', tone = '' }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className={`admin-spark ${tone}`} aria-label={`最近 ${values.length} 輪`}>
+      {values.map((value, index) => (
+        <span key={index} title={`${labels[index]}：${num(value)}${unit}`} style={{ height: `${Math.max(2, (value / max) * 100)}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export function SystemPanel({ user, users }) {
   const { overview, error, loading, reload } = useAdminData(user);
-  const [chosen, setChosen] = useState(() => new Set(['tiered-sync', 'off-period', 'keepalive-active-only', 'bot-jitter']));
-  const load = useMemo(() => {
-    if (!overview) return null;
-    const bot = overview.bot;
-    return estimateSchoolLoad({
-      totalDepts: overview.sync.totalDepts || 60,
-      syncIntervalMin: overview.sync.intervalMin,
-      syncPaused: overview.sync.paused || overview.emergency?.stopped,
-      watchExtraDepts: overview.tick?.watchDepts || 0,
-      sessions: overview.counts?.sessions || 0,
-      bots: bot?.active ? [{ intervalMin: bot.intervalMin, courses: (bot.groups || []).flatMap((group) => group.courses).length, loginEveryRun: false }] : [],
-    });
-  }, [overview]);
-  const after = useMemo(() => (load ? applyProposals(load, [...chosen]) : null), [load, chosen]);
-  const gcp = useMemo(() => estimateGcp({
-    ticksPerHour: TICKS_PER_HOUR,
-    tickSeconds: (overview?.tick?.durationMs || 20_000) / 1000,
-    firestoreReadsPerTick: 40 + (overview?.counts?.watchers || 0) * 3,
-    firestoreWritesPerTick: 10 + (overview?.tick?.catalogDepts || 0),
-    users: users.length,
-  }), [overview, users.length]);
-  const toggle = (id) => setChosen((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  useEffect(() => {
+    // 頁面開著時每 60 秒更新一次（與輪詢狀態相同）。
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 60_000);
+    return () => clearInterval(timer);
+  }, [reload]);
+  const ticks = useMemo(() => overview?.metrics?.ticks || [], [overview]);
+  const daily = overview?.metrics?.daily || [];
+  const nowMs = Date.now();
+  const last24 = ticks.filter((tick) => nowMs - tick.t * 1000 < DAY);
+  const lastHour = ticks.filter((tick) => nowMs - tick.t * 1000 < 3_600_000);
+  const sum = (list, key) => list.reduce((total, tick) => total + (Number(tick[key]) || 0), 0);
+  const avg = (list, key) => (list.length ? sum(list, key) / list.length : 0);
+  const labels = last24.map((tick) => formatTime(new Date(tick.t * 1000).toISOString()));
+  const monthDays = daily.filter((row) => row.day.slice(0, 7) === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()).slice(0, 7));
+  const cpuSeconds = monthDays.reduce((total, row) => total + (row.durationMs || 0), 0) / 1000;
+  const load = overview?.load;
+  const limitNow = overview && load ? estimateSchoolLoad({
+    totalDepts: overview.sync.totalDepts || 60,
+    syncIntervalMin: load.othersMin,
+    syncPaused: overview.sync.paused || overview.emergency?.stopped,
+    watchExtraDepts: overview.tick?.watchDepts || 0,
+    sessions: overview.counts?.sessions || 0,
+    bots: overview.bot?.active ? [{ intervalMin: overview.bot.intervalMin, courses: (overview.bot.groups || []).flatMap((group) => group.courses).length }] : [],
+  }) : null;
+  const busiest = useMemo(() => {
+    const hours = Array.from({ length: 24 }, () => 0);
+    for (const tick of ticks) hours[Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hour12: false }).format(new Date(tick.t * 1000))) % 24] += tick.r;
+    return hours;
+  }, [ticks]);
 
   return (
     <>
       <div className="admin-toolbar">
-        <span className="note" style={{ flex: 1 }}>以下方案都還沒套用。勾選想核准的項目，回覆編號給開發者即可實作；有人追蹤或機器人目標的系所一律維持每 5 分鐘，不會讓你搶不到課。</span>
+        <span className="note" style={{ flex: 1 }}>每輪排程（每 5 分鐘）都會記錄實際的同步、追蹤、保持登入與機器人次數；請求數依每個動作送出的請求估計。頁面開著時每分鐘更新。</span>
         <button type="button" className="btn" disabled={loading} onClick={reload}><RefreshCw size={14} />重新整理</button>
       </div>
       {error && <div className="alert" role="alert">{error}</div>}
-      {!load ? <p className="muted" role="status">讀取中…</p> : (
+      {!overview ? <p className="muted" role="status">讀取中…</p> : (
         <>
-          <Card icon={Gauge} title="學校系統壓力（每小時請求數，估算上限）" note={`依目前設定推算：全校同步每 ${overview.sync.intervalMin} 分鐘、每輪最多 20 個系所；保存的學校登入 ${overview.counts?.sessions ?? 0} 組；學校端每次請求間隔至少 1 秒。`}>
+          <Card icon={Gauge} title="目前的運行模式" note={load?.nextWindow ? `下一個選課時段：${formatTime(load.nextWindow.start)}${load.nextWindow.end ? ` – ${formatTime(load.nextWindow.end)}` : ''}` : '目前學期沒有選課時程資料'}
+            right={<span className={`poll-state ${load?.window === 'open' ? 'ok' : ''}`}>{WINDOW_LABEL[load?.window] || '—'}</span>}>
             <div className="admin-stats">
-              <StatTile value={num(load.portalfun)} label="查詢系統（目前）" />
-              <StatTile value={num(after.portalfun)} label="查詢系統（核准後）" tone="ok" />
-              <StatTile value={num(load.isdna1)} label="選課系統（目前）" />
-              <StatTile value={num(after.isdna1)} label="選課系統（核准後）" tone="ok" />
-              <StatTile value={load.total ? `-${Math.round((1 - after.total / load.total) * 100)}%` : '—'} label="總請求量變化" tone="ok" />
+              <StatTile value={`${load?.priorityMin ?? '—'} 分`} label="熱門系所同步間隔" />
+              <StatTile value={`${load?.othersMin ?? '—'} 分`} label="其他系所同步間隔" />
+              <StatTile value={overview.sync.paused ? '暫停' : '運作中'} label="全校同步" tone={overview.sync.paused ? 'warn' : 'ok'} />
+              <StatTile value={overview.emergency?.stopped ? '已停止' : '正常'} label="緊急停止" tone={overview.emergency?.stopped ? 'warn' : 'ok'} />
             </div>
-            <Bars rows={load.parts.flatMap((part) => [
-              { label: `${part.label}（目前）`, value: part.perHour },
-              { label: `${part.label}（核准後）`, value: after.parts.find((item) => item.key === part.key).perHour, tone: 'ok' },
-            ])} unit=" 次/時" />
+            <ul className="policy-list">
+              {POLICIES.map(([id, title, note]) => <li key={id}><b className="mono">{id}</b><span><b>{title}</b><small>{note}</small></span><span className="poll-state ok">已套用</span></li>)}
+            </ul>
           </Card>
 
-          <Card icon={Activity} title="降載方案（待核准）">
-            <ol className="admin-proposals">
-              {SCHOOL_PROPOSALS.map((proposal, index) => (
-                <li key={proposal.id}>
-                  <label>
-                    <input type="checkbox" checked={chosen.has(proposal.id)} onChange={() => toggle(proposal.id)} />
-                    <span>
-                      <b>S{index + 1}. {proposal.title}</b>
-                      <small>{proposal.detail}</small>
-                      <small className="ok">搶課影響：{proposal.impact}</small>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ol>
-            <p className="note" style={{ margin: 0 }}>已勾選：{[...chosen].map((id) => `S${SCHOOL_PROPOSALS.findIndex((p) => p.id === id) + 1}`).sort().join('、') || '無'}</p>
+          <Card icon={Activity} title="最近 24 小時（實際資料）" note={last24.length ? `共 ${last24.length} 輪排程；最後一輪 ${formatTime(new Date(last24.at(-1).t * 1000).toISOString())}` : '部署這一版之後才開始記錄；幾輪排程後就會有資料。'}>
+            <div className="admin-stats">
+              <StatTile value={num(sum(last24, 'r'))} label="對學校的請求（估計）" />
+              <StatTile value={num(sum(lastHour, 'r'))} label="最近 1 小時請求" />
+              <StatTile value={num(sum(last24, 'c'))} label="全校同步的系所次數" />
+              <StatTile value={num(sum(last24, 'w'))} label="追蹤額外查詢" />
+              <StatTile value={num(sum(last24, 'k'))} label="保持登入" />
+              <StatTile value={num(sum(last24, 'b'))} label="機器人執行" />
+              <StatTile value={num(sum(last24, 'n'))} label="有名額通知" />
+              <StatTile value={`${(avg(last24, 'd') / 1000).toFixed(1)} 秒`} label="每輪平均耗時" tone={avg(last24, 'd') > 60_000 ? 'warn' : ''} />
+            </div>
+            {last24.length > 1 && (
+              <>
+                <div className="label">每輪請求數</div>
+                <Spark values={last24.map((tick) => tick.r)} labels={labels} unit=" 次" />
+                <div className="label">每輪耗時</div>
+                <Spark values={last24.map((tick) => Math.round(tick.d / 100) / 10)} labels={labels} unit=" 秒" tone="ok" />
+                <div className="admin-spark-axis note"><span>24 小時前</span><span>現在</span></div>
+              </>
+            )}
           </Card>
 
-          <Card icon={BarChart3} title="GCP 用量（每月粗估）" note="Cloud Run 最多 1 個執行個體、閒置時為 0；Cloud Scheduler 每 5 分鐘 1 個工作（免費額度 3 個）。">
+          <div className="admin-grid2">
+            <Card icon={BarChart3} title="各時段的請求量（台北時間）" note="依最近 24 小時的排程累計">
+              <Bars rows={busiest.map((value, hour) => ({ label: `${String(hour).padStart(2, '0')}:00`, value })).filter((row) => row.value)} unit=" 次" />
+              {!busiest.some(Boolean) && <p className="note">還沒有資料。</p>}
+            </Card>
+            <Card icon={BarChart3} title="每日統計（最近 30 天）">
+              {daily.length ? (
+                <table className="credit-table">
+                  <thead><tr><th>日期</th><th>排程</th><th>請求</th><th>同步系所</th><th>機器人</th><th>通知</th></tr></thead>
+                  <tbody>
+                    {[...daily].reverse().map((row) => (
+                      <tr key={row.day}><td className="mono">{row.day.slice(5)}</td><td>{num(row.ticks)}</td><td>{num(row.requests)}</td><td>{num(row.catalogDepts)}</td><td>{num(row.bots)}</td><td>{num(row.notified)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="note">還沒有資料。</p>}
+            </Card>
+          </div>
+
+          <Card icon={Gauge} title="資源用量" note="Cloud Run 依實際排程耗時計算；Firestore 依排程次數與使用者人數估計。">
             <div className="admin-stats">
-              <StatTile value={num(gcp.ticks)} label="排程次數" />
-              <StatTile value={pct(gcp.cpuFreeShare)} label="Cloud Run CPU（佔免費額度）" tone={gcp.cpuFreeShare > 0.8 ? 'warn' : ''} />
-              <StatTile value={pct(gcp.readsFreeShare)} label="Firestore 讀取（佔免費額度）" tone={gcp.readsFreeShare > 0.8 ? 'warn' : ''} />
-              <StatTile value={pct(gcp.writesFreeShare)} label="Firestore 寫入（佔免費額度）" tone={gcp.writesFreeShare > 0.8 ? 'warn' : ''} />
+              <StatTile value={`${num(Math.round(cpuSeconds))} 秒`} label="本月排程 CPU（實際）" />
+              <StatTile value={pct(cpuSeconds / 180_000)} label="佔 Cloud Run 免費額度" tone={cpuSeconds / 180_000 > 0.8 ? 'warn' : ''} />
+              <StatTile value={num(limitNow?.portalfun)} label="查詢系統上限（每小時，估計）" />
+              <StatTile value={num(limitNow?.isdna1)} label="選課系統上限（每小時，估計）" />
+              <StatTile value={num(users.length)} label="登入過的帳號" />
             </div>
-            <ol className="admin-proposals plain">
-              <li><b>G1. 人數沒變就不寫看板</b><small>全校同步只寫有變動的課，Firestore 寫入約減少 70%，前端下載的看板也變小。</small></li>
-              <li><b>G2. 非選課期間 Scheduler 改每 15 分鐘</b><small>選課期間維持 5 分鐘；排程次數與 Cloud Run CPU 約減少 2/3。</small></li>
-              <li><b>G3. 系統紀錄合併寫入</b><small>同一輪的同步、追蹤紀錄合成一筆，寫入再減少，保留期限維持 14 天（TTL）。</small></li>
-              <li><b>G4. 課程資料加長快取</b><small>courses_*.json 加上版本雜湊與長快取（Hosting CDN），減少重複下載流量。</small></li>
-              <li><b>G5. 預算警示</b><small>在 GCP 帳單設定每月 US$5 預算與 50%／90% 通知，異常用量立即知道。</small></li>
-            </ol>
           </Card>
         </>
       )}

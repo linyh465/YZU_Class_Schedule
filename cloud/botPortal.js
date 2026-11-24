@@ -69,6 +69,27 @@ export function parseCourseButtons(html) {
   return courses;
 }
 
+/**
+ * 課程清單頁切換系所的表單（與 yzuCourseBot 相同）：帶上所有隱藏欄位與每個下拉選單目前的值，
+ * 再換成指定的系所；年級用「全部」（6），沒有這個選項時用第一個。
+ */
+export function listPayload(html, deptNo) {
+  const $ = cheerio.load(html);
+  const base = {};
+  $('input[type=hidden][name]').each((index, input) => { base[$(input).attr('name')] = String($(input).attr('value') ?? ''); });
+  $('select[name]').each((index, select) => {
+    const chosen = $(select).find('option[selected]').first().attr('value') ?? $(select).find('option').first().attr('value');
+    if (chosen != null) base[$(select).attr('name')] = String(chosen);
+  });
+  const degrees = $('#DPL_Degree option').map((index, option) => String($(option).attr('value') || '').trim()).get().filter(Boolean);
+  const depts = $('#DPL_DeptName option').map((index, option) => String($(option).attr('value') || '').trim()).get().filter(Boolean);
+  Object.assign(base, {
+    __EVENTTARGET: 'DPL_Degree', __EVENTARGUMENT: '', __LASTFOCUS: '',
+    DPL_DeptName: String(deptNo), DPL_Degree: degrees.includes(ALL_DEGREES) ? ALL_DEGREES : degrees[0] || ALL_DEGREES,
+  });
+  return { base, depts };
+}
+
 /** 加選結果頁第一段 script 的 alert 文字。 */
 export function alertMessage(html) {
   const $ = cheerio.load(html);
@@ -180,14 +201,11 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     if (page.body.includes('異常登入')) throw new BotError('bot/abnormal', '選課系統回報異常登入。');
     // 被導回登入頁（有帳號欄位）或拿不到表單狀態：登入已失效。
     if (!/__VIEWSTATE/.test(page.body) || /name="Txt_User"/.test(page.body)) throw new BotError('bot/session-expired');
-    const base = {
-      ...formFields(page.body, ['__VIEWSTATE', '__VIEWSTATEGENERATOR', '__EVENTVALIDATION']),
-      __EVENTARGUMENT: '', __LASTFOCUS: '', __VIEWSTATEENCRYPTED: '', Hidden1: '', Hid_SchTime: '',
-      DPL_DeptName: String(deptNo), DPL_Degree: ALL_DEGREES,
-    };
-    const listed = await send(BOT_LIST_URL, jar, { method: 'POST', referer: BOT_LIST_URL, form: { ...base, __EVENTTARGET: 'DPL_Degree' } });
-    if (/\bError\b/.test(listed.body) && !/CosListTable/.test(listed.body)) throw new BotError('bot/bad-dept', `系所 ${deptNo} 查不到課程清單。`);
-    return { html: listed.body, base };
+    const { base, depts } = listPayload(page.body, deptNo);
+    if (depts.length && !depts.includes(String(deptNo))) throw new BotError('bot/bad-dept', `選課系統沒有系所 ${deptNo}。`);
+    const listed = await send(BOT_LIST_URL, jar, { method: 'POST', referer: BOT_LIST_URL, form: base });
+    if (!/CosListTable|DPL_DeptName/.test(listed.body)) throw new BotError('bot/bad-dept', `系所 ${deptNo} 查不到課程清單。`);
+    return { html: listed.body, base: { ...base, __EVENTTARGET: '' } };
   }
 
   /**
@@ -200,16 +218,26 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     for (const group of groups) {
       for (const course of group.courses) {
         if (Date.now() > deadline) return results;
-        const { html, base } = await departmentPage(jar, course.deptNo);
-        const button = parseCourseButtons(html)[course.key];
-        if (!button) {
-          results.push({ groupId: group.id, key: course.key, status: 'missing', message: '選課清單裡找不到這門課。' });
+        let html;
+        try {
+          ({ html } = await departmentPage(jar, course.deptNo));
+        } catch (error) {
+          // 系所代碼不對只影響這門課，其他課照常嘗試。
+          if (error?.code !== 'bot/bad-dept') throw error;
+          results.push({ groupId: group.id, key: course.key, status: 'missing', message: error.message });
           continue;
         }
-        const fields = formFields(html, ['__VIEWSTATE', '__VIEWSTATEGENERATOR', '__EVENTVALIDATION']);
+        const button = parseCourseButtons(html)[course.key];
+        if (!button) {
+          results.push({ groupId: group.id, key: course.key, status: 'missing', message: '選課系統的課程清單裡找不到這門課（課號或班別不對，或不開放給你的身分）。' });
+          continue;
+        }
+        // 用剛取回的清單頁的所有欄位（含最新的 __VIEWSTATE）模擬按下這門課的按鈕。
+        const { base: click } = listPayload(html, course.deptNo);
+        formFields(html, ['__VIEWSTATE']);
         await send(BOT_LIST_URL, jar, {
           method: 'POST', referer: BOT_LIST_URL,
-          form: { ...base, ...fields, __EVENTTARGET: '', [`${button}.x`]: '0', [`${button}.y`]: '0' },
+          form: { ...click, __EVENTTARGET: '', [`${button}.x`]: '0', [`${button}.y`]: '0' },
         });
         const page = await send(`${BOT_SELECT_URL}${button} ,B,`, jar, { referer: BOT_LIST_URL });
         const message = alertMessage(page.body);

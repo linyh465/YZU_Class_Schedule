@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, BellRing, BookOpenCheck, Bot, GraduationCap, History, LogIn, Palette, Users, LogOut, RefreshCw, School, Shield, User } from 'lucide-react';
 import { Dialog, DialogHead, initialOf, useToast } from './ui.jsx';
 import { hasVault, openVault } from './vault.js';
@@ -55,26 +55,56 @@ export function ThemeSwitch({ theme }) {
 export function AvatarMenu({ anchor, user, profile, departments, sync, theme, isAdmin, seats, courseBot = false, onClose, onProfile, onBot, onPortal = null, onCredits = null, onFriends = null, onReview = null, onColors = null, onSchool, onTrack, onNotify, onSignIn, onSignOut }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, right: 12, maxHeight: 400 });
+  const [closing, setClosing] = useState(false);
+  // 電腦版：從大頭貼右上角彈出的果凍選單；高度不超過視窗，內容可捲動，登出固定在最下面。
   useLayoutEffect(() => {
-    const rect = anchor?.getBoundingClientRect();
-    if (rect) setPosition({ top: rect.bottom + 8, left: Math.max(12, rect.right - 320) });
+    const place = () => {
+      const rect = anchor?.getBoundingClientRect();
+      if (!rect) return;
+      const top = rect.bottom + 8;
+      setPosition({ top, right: Math.max(12, window.innerWidth - rect.right), maxHeight: Math.max(240, window.innerHeight - top - 12) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, [anchor]);
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(onClose, reduce ? 0 : 160);
+  }, [closing, onClose]);
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     ref.current?.querySelector('button')?.focus();
-    const onKey = (event) => { if (event.key === 'Escape') onClose(); };
-    const onDown = (event) => { if (!ref.current?.contains(event.target) && !anchor?.contains(event.target)) onClose(); };
+    const onKey = (event) => { if (event.key === 'Escape') closeRef.current(); };
+    const onDown = (event) => { if (!ref.current?.contains(event.target) && !anchor?.contains(event.target)) closeRef.current(); };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown); };
-  }, [anchor, onClose]);
+  }, [anchor]);
   const deptInfo = departments.find((d) => d.no === profile.dept);
   const dept = deptInfo ? deptLabel(deptInfo.no, deptInfo.name, lang).replace(/^\S+\s*/, '') : '';
   const grade = profile.grade ? t('grades')[profile.grade] : '';
   const pick = (fn) => () => { onClose(); fn(); };
   const sep = lang === 'en' ? ' · ' : '・';
+  const items = [
+    [User, t('profileItem'), onProfile],
+    onPortal && [BookOpenCheck, t('portalTitle'), onPortal],
+    onCredits && [GraduationCap, t('creditsItem'), onCredits],
+    onFriends && [Users, t('friendsItem'), onFriends],
+    onReview && [History, t('reviewItem'), onReview],
+    onColors && [Palette, t('colorsItem'), onColors],
+    seats.enabled && onTrack && [BellRing, t('trackItem'), onTrack],
+    onNotify && [Bell, t('notifyItem'), onNotify],
+    courseBot && user && onBot && [Bot, t('botItem'), onBot],
+    seats.enabled && [School, `${t('schoolItem')}${seats.signedInSchool ? t('schoolSignedIn') : ''}`, onSchool],
+    sync.retry && [RefreshCw, t('syncNow'), sync.retry],
+  ].filter(Boolean);
   return (
-    <div ref={ref} className="menu" role="menu" style={position}>
+    <div ref={ref} className={`menu jelly-pop ${closing ? 'closing' : ''}`} role="menu" style={{ top: position.top, right: position.right, maxHeight: position.maxHeight }}>
       <div className="menu-head">
         <span className="avatar" aria-hidden="true">{initialOf(user, profile, t('guestInitial'))}</span>
         <div style={{ minWidth: 0 }}>
@@ -83,23 +113,23 @@ export function AvatarMenu({ anchor, user, profile, departments, sync, theme, is
           <div className="note" style={{ lineHeight: 1.4 }}><span className={`dot ${sync.tone}`} /> {sync.label}</div>
         </div>
       </div>
-      <button type="button" role="menuitem" className="menu-item" onClick={pick(onProfile)}><User size={16} />{t('profileItem')}</button>
-      {onPortal && <button type="button" role="menuitem" className="menu-item" onClick={pick(onPortal)}><BookOpenCheck size={16} />{t('portalTitle')}</button>}
-      {onCredits && <button type="button" role="menuitem" className="menu-item" onClick={pick(onCredits)}><GraduationCap size={16} />{t('creditsItem')}</button>}
-      {onFriends && <button type="button" role="menuitem" className="menu-item" onClick={pick(onFriends)}><Users size={16} />{t('friendsItem')}</button>}
-      {onReview && <button type="button" role="menuitem" className="menu-item" onClick={pick(onReview)}><History size={16} />{t('reviewItem')}</button>}
-      {onColors && <button type="button" role="menuitem" className="menu-item" onClick={pick(onColors)}><Palette size={16} />{t('colorsItem')}</button>}
-      {seats.enabled && onTrack && <button type="button" role="menuitem" className="menu-item" onClick={pick(onTrack)}><BellRing size={16} />{t('trackItem')}</button>}
-      {onNotify && <button type="button" role="menuitem" className="menu-item" onClick={pick(onNotify)}><Bell size={16} />{t('notifyItem')}</button>}
-      {courseBot && user && onBot && <button type="button" role="menuitem" className="menu-item" onClick={pick(onBot)}><Bot size={16} />{t('botItem')}</button>}
-      {seats.enabled && <button type="button" role="menuitem" className="menu-item" onClick={pick(onSchool)}><School size={16} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
-      {sync.retry && <button type="button" role="menuitem" className="menu-item" onClick={pick(sync.retry)}><RefreshCw size={16} />{t('syncNow')}</button>}
-      {isAdmin && <a role="menuitem" className="menu-item" href="/admin"><Shield size={16} />{t('adminItem')}</a>}
-      <div className="menu-row"><span>{t('language')}</span><LanguageSwitch /></div>
-      <div className="menu-row"><span>{t('theme')}</span><ThemeSwitch theme={theme} /></div>
-      {user
-        ? <button type="button" role="menuitem" className="menu-item danger" onClick={pick(onSignOut)}><LogOut size={16} />{t('signOut')}</button>
-        : onSignIn && <button type="button" role="menuitem" className="menu-item" onClick={pick(onSignIn)}><LogIn size={16} />{t('signInGoogleLong')}</button>}
+      <div className="menu-scroll">
+        <div className="jelly-grid">
+          {items.map(([Icon, label, fn], index) => (
+            <button key={label} type="button" role="menuitem" className="jelly-item" style={{ '--i': index }} onClick={pick(fn)}>
+              <Icon size={17} aria-hidden="true" /><span>{label}</span>
+            </button>
+          ))}
+          {isAdmin && <a role="menuitem" className="jelly-item" style={{ '--i': items.length, color: 'inherit', textDecoration: 'none' }} href="/admin"><Shield size={17} aria-hidden="true" /><span>{t('adminItem')}</span></a>}
+        </div>
+        <div className="menu-row"><span>{t('language')}</span><LanguageSwitch /></div>
+        <div className="menu-row"><span>{t('theme')}</span><ThemeSwitch theme={theme} /></div>
+      </div>
+      <div className="menu-foot">
+        {user
+          ? <button type="button" role="menuitem" className="menu-item danger" onClick={pick(onSignOut)}><LogOut size={16} />{t('signOut')}</button>
+          : onSignIn && <button type="button" role="menuitem" className="menu-item" onClick={pick(onSignIn)}><LogIn size={16} />{t('signInGoogleLong')}</button>}
+      </div>
     </div>
   );
 }

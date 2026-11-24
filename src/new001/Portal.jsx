@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, CalendarCheck, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
-import { courseName, parsePortalCourses } from './model.js';
+import { courseName, parsePortalCourses, parsePortalGrid } from './model.js';
 import { botApi } from './seats.js';
 import { bookmarkletSource, groupPortalPayload, parsePortalHash } from '../../shared/portalSchedule.js';
 import { termKey } from '../lib/termScheduleStore.js';
@@ -71,11 +71,13 @@ async function matchPayload(ws, payload) {
   const grouped = groupPortalPayload(payload, termKey(ws.term));
   const available = new Set(ws.terms.map(termKey));
   const results = [];
-  for (const [key, text] of Object.entries(grouped.terms).sort((a, b) => b[0].localeCompare(a[0]))) {
+  for (const [key, entry] of Object.entries(grouped.terms).sort((a, b) => b[0].localeCompare(a[0]))) {
     if (!available.has(key)) { results.push({ term: key, courses: [], available: false }); continue; }
     try {
       const catalog = await ws.loadTermCatalog(key);
-      results.push({ term: key, courses: parsePortalCourses(text, catalog).found, available: true });
+      // 課表格用星期與節次對班別；其他（歷年成績、清單）用純文字比對。
+      const parsed = (entry.rows && parsePortalGrid(entry.rows, catalog)) || parsePortalCourses(entry.text, catalog);
+      results.push({ term: key, courses: parsed.found, available: true });
     } catch {
       results.push({ term: key, courses: [], available: false });
     }

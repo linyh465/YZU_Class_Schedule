@@ -41,12 +41,12 @@
 .n1 .admin-who .note { line-height: 1.5; }
 .n1 .admin-effective { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; text-align: right; max-width: 320px; }
 .n1 .admin-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.n1 .admin-feature { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--raised); font-size: 14px; }
+.n1 .admin-feature { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--raised); font-size: 14px; }
 .n1 .admin-feature .seg button { padding: 4px 10px; font-size: 13px; }
 .n1 .admin-feature.locked { grid-column: 1 / -1; }
 .n1 .lock-badge { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 10px; }
 
-.n1 .admin-watch { border: 1px solid var(--line2); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
+.n1 .admin-watch { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
 .n1 .admin-watch legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .n1 .admin-watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; align-items: center; margin-top: 4px; }
 .n1 .admin-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -80,19 +80,19 @@
 .n1 .poll-facts div { min-width: 0; }
 .n1 .poll-facts dt { font-size: 12px; color: var(--muted); }
 .n1 .poll-facts dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
-.n1 .poll-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line2); }
+.n1 .poll-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .n1 .poll-controls .btn { height: 34px; }
 .n1 .poll-controls .btn svg { color: var(--accent); }
 .n1 .poll-until { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .n1 .poll-until .field { width: auto; }
 .n1 .poll-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .n1 .poll-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.n1 .poll-table td { padding: 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.n1 .poll-table td { padding: 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
 .n1 .poll-table td b { display: block; font-weight: 600; }
 .n1 .poll-table td .mono, .n1 .poll-table td.mono { font-size: 11px; color: var(--accent); }
 .n1 .audit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .n1 .audit-list li { display: grid; grid-template-columns: 110px 130px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; font-size: 13px; }
-.n1 .audit-list li + li { border-top: 1px solid var(--line2); }
+.n1 .audit-list li + li { border-top: 1px solid var(--line-soft); }
 .n1 .audit-list li.bad { background: var(--warnBg); }
 .n1 .audit-time { font-size: 11px; color: var(--muted); }
 .n1 .audit-system { font-size: 12px; color: var(--accent); }
@@ -106,7 +106,7 @@
   .n1 .audit-list li { grid-template-columns: 1fr auto; }
   .n1 .audit-list .audit-body { grid-column: 1 / -1; }
   .n1 .poll-table thead { display: none; }
-  .n1 .poll-table tr { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0; border-bottom: 1px solid var(--line2); }
+  .n1 .poll-table tr { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
   .n1 .poll-table td { border: none; padding: 2px 4px; }
   .n1 .poll-table td:first-child { grid-column: 1 / -1; }
 }
@@ -114,7 +114,7 @@
 /* 總覽、公告與維護、壓力報告 */
 .n1 .admin-tabs { flex-wrap: wrap; }
 .n1 .admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-.n1 .admin-stat { border: 1px solid var(--line2); border-radius: 10px; background: var(--raised); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.n1 .admin-stat { border: 1px solid var(--line-soft); border-radius: 10px; background: var(--raised); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .n1 .admin-stat b { font-family: var(--mono); font-size: 22px; font-weight: 500; }
 .n1 .admin-stat span { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .n1 .admin-stat.warn b { color: var(--warn); }
@@ -123,12 +123,12 @@
 .n1 .admin-bars { display: flex; flex-direction: column; gap: 6px; }
 .n1 .admin-bar { display: grid; grid-template-columns: minmax(120px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
 .n1 .admin-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.n1 .admin-bar-track { height: 8px; border-radius: 999px; background: var(--line2); overflow: hidden; }
+.n1 .admin-bar-track { height: 8px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
 .n1 .admin-bar-track i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .n1 .admin-bar-track i.ok { background: var(--ok); }
 .n1 .admin-bar-track i.bad { background: var(--warn); }
 .n1 .admin-bar-value { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
-.n1 .admin-spark { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 0; border-bottom: 1px solid var(--line2); }
+.n1 .admin-spark { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .n1 .admin-spark span { flex: 1; background: color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 3px 3px 0 0; min-height: 2px; }
 .n1 .admin-spark-axis { display: flex; justify-content: space-between; margin-top: -8px; }
 .n1 .admin-card.danger { border-color: var(--warn); }
@@ -141,3 +141,7 @@
 .n1 .admin-proposals small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 .n1 .admin-proposals small.ok { color: var(--ok); }
 .n1 .admin-proposals.plain li { padding-left: 2px; }
+.n1 .policy-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.n1 .policy-list li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--raised); }
+.n1 .policy-list small { display: block; color: var(--muted); font-size: 12px; }
+.n1 .admin-spark.ok span { background: color-mix(in srgb, var(--ok) 70%, transparent); }

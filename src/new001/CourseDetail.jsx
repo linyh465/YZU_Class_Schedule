@@ -6,6 +6,7 @@ import { seatState, seatText } from './seats.js';
 import { errorMessage, useI18n } from './i18n.js';
 import { Alternatives, Ratings, RoomLinks, SeatHistory } from './courseInsights.jsx';
 import { useFavorites } from './favorites.js';
+import { SUPER_ADMIN_EMAIL } from '../../shared/permissionRules.js';
 
 export default function CourseDetail({ course, ws, seatsCtx, user = null, onClose, onToggle }) {
   const toast = useToast();
@@ -96,7 +97,7 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, onClos
 
       {clashes.length > 0 && <div className="alert" style={{ marginTop: 16 }}>{t('clashList', clashes.map((item) => courseName(item, lang)))}</div>}
       {!added && <Alternatives course={source} ws={ws} onPick={(item) => { onClose(); onToggle(item); }} />}
-      <Ratings course={source} user={user} />
+      <Ratings course={source} user={user} isAdmin={user?.email === SUPER_ADMIN_EMAIL} />
 
       <div className="actions">
         <a className="btn" href={syllabusUrl(source, ws.term)} target="_blank" rel="noreferrer noopener"><ExternalLink size={15} /> {t('openSyllabus')}</a>

@@ -75,14 +75,19 @@ export function applyBotResults(bot, results, now) {
   const status = { ...(bot?.status || {}) };
   const doneGroups = new Set(bot?.doneGroups || []);
   const selected = [];
+  // 失敗訊息和上一次不同時才通知（同樣的「無法選擇」每 5 分鐘一次不會一直洗版）。
+  const failedChanged = [];
   for (const result of results) {
-    status[result.key] = { state: result.status, message: String(result.message || '').slice(0, 200), at: now.toISOString() };
+    const message = String(result.message || '').slice(0, 200);
+    const previous = bot?.status?.[result.key];
+    if ((result.status === 'failed' || result.status === 'missing') && (previous?.state !== result.status || previous?.message !== message)) failedChanged.push(result);
+    status[result.key] = { state: result.status, message, at: now.toISOString() };
     if (result.status === 'selected') {
       doneGroups.add(result.groupId);
       selected.push(result);
     }
   }
-  return { status, doneGroups: [...doneGroups], selected };
+  return { status, doneGroups: [...doneGroups], selected, failedChanged };
 }
 
 /**
@@ -136,16 +141,67 @@ export function isFresh(lastMs, now) {
  * 全校人數同步：決定這一輪要查哪些系所。
  * priority（有人追蹤或機器人目標的系所）先查，其餘依「最久沒同步」輪替；一分鐘內同步過的一律略過。
  */
-export function planCatalogSync({ depts, synced = {}, priority = [], now, max = SYNC_DEPTS_PER_TICK }) {
+/**
+ * 已核准的降載方案（S1 分層同步、S2 非選課期間降頻、S4 只替活躍的人保持登入、S5 機器人錯峰、S6 人數沒變不寫看板）。
+ * 有人追蹤或機器人目標的系所（熱門）在選課期間每 5 分鐘同步；其他系所依管理員設定（預設 15 分鐘）；
+ * 不在任何選課時段時全部改成每 60 分鐘。
+ */
+export const PRIORITY_SYNC_MIN = 5;
+export const OTHERS_SYNC_MIN = 15;
+export const OFF_PERIOD_SYNC_MIN = 60;
+
+/** 依選課時段與管理員設定，算出熱門與其他系所的同步間隔（分鐘）。 */
+export function syncIntervals(windowStateValue, adminIntervalMin) {
+  if (windowStateValue === 'closed') return { priorityMin: OFF_PERIOD_SYNC_MIN, othersMin: OFF_PERIOD_SYNC_MIN, offPeriod: true };
+  return { priorityMin: PRIORITY_SYNC_MIN, othersMin: Math.max(OTHERS_SYNC_MIN, Number(adminIntervalMin) || 0), offPeriod: false };
+}
+
+/** S6：同一個系所的人數和上次寫入的完全一樣，而且上次寫入不到 30 分鐘，就不必再寫看板。 */
+export function boardUnchanged(previous, seats, nowMs, refreshMs = 30 * 60_000) {
+  if (!previous || nowMs - previous.at >= refreshMs) return false;
+  return previous.signature === seatSignature(seats);
+}
+
+export function seatSignature(seats) {
+  return Object.keys(seats || {}).sort().map((key) => `${key}:${seats[key].enrolled}/${seats[key].limit}`).join('|');
+}
+
+/** S4：保持學校登入只給「有在追蹤課」或「24 小時內用過網站」的人；管理員（全校同步用）一律保持。 */
+export function shouldKeepAlive({ isAdmin = false, watchingCourses = 0, lastSeenMs = 0 }, now) {
+  if (isAdmin) return true;
+  if (watchingCourses > 0) return true;
+  return Boolean(lastSeenMs) && now.getTime() - lastSeenMs < 24 * 3_600_000;
+}
+
+/** 系統運行紀錄：每輪排程的摘要（壓縮成短欄位）與對學校請求數的估計。 */
+export function tickMetric(summary, atMs) {
+  const requests = (Number(summary.catalogDepts) || 0) * 3 + (Number(summary.watchDepts) || 0) * 3 + (Number(summary.kept) || 0) + (Number(summary.bots) || 0) * 6;
+  return {
+    t: Math.round(atMs / 1000), d: Math.round(Number(summary.durationMs) || 0), c: Number(summary.catalogDepts) || 0, w: Number(summary.watchDepts) || 0,
+    k: Number(summary.kept) || 0, b: Number(summary.bots) || 0, n: Number(summary.notified) || 0, r: requests, e: summary.emergency ? 1 : 0,
+  };
+}
+
+export function planCatalogSync({ depts, synced = {}, priority = [], now, max = SYNC_DEPTS_PER_TICK, priorityStaleMs = SEAT_SYNC_COOLDOWN_MS, othersStaleMs = SEAT_SYNC_COOLDOWN_MS }) {
   const all = [...new Set([...priority, ...depts].map(String))].filter((dept) => DEPT_NO.test(dept));
-  const stale = all.filter((dept) => !isFresh(toMs(synced[dept]), now));
   const urgent = new Set(priority.map(String));
+  // 預留 30 秒誤差：排程不一定剛好每 5 分鐘整。
+  const stale = all.filter((dept) => {
+    const age = now.getTime() - toMs(synced[dept]);
+    if (!toMs(synced[dept])) return true;
+    const limit = urgent.has(dept) ? priorityStaleMs : othersStaleMs;
+    return age >= Math.max(SEAT_SYNC_COOLDOWN_MS, limit - 30_000);
+  });
   stale.sort((a, b) => {
     const pa = urgent.has(a) ? 0 : 1;
     const pb = urgent.has(b) ? 0 : 1;
     return pa - pb || toMs(synced[a]) - toMs(synced[b]) || a.localeCompare(b);
   });
   return stale.slice(0, max);
+}
+
+export function formatBotFailure(result, course, term) {
+  return `【選課機器人】${course?.name || result.key}（${result.key.replace('_', ' ')}）・${term} 未選上\n系統訊息：${result.message || '（沒有訊息）'}\n機器人會依設定的間隔繼續嘗試。`;
 }
 
 export function formatBotMessage(result, course, term) {

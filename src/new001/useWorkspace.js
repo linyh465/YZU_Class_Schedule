@@ -14,7 +14,7 @@ import {
 } from '../lib/termScheduleStore.js';
 import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup.js';
 import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
-import { conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
+import { appendSheets, conflictsIn, conflictsWith, courseKey, courseName, credits, toScheduleEntry } from './model.js';
 import { translator } from './i18n.js';
 import { PORTAL_SHEET_ID, isPortalSheet } from '../../shared/portalSchedule.js';
 
@@ -321,16 +321,9 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     }
     if (sheets.length + imported.sheets.length > MAX_SHEETS) throw new Error(tr('sheetLimit', MAX_SHEETS));
     const stamp = Date.now();
-    const fresh = imported.sheets.map((sheet, index) => ({ ...sheet, id: `sheet-import-${stamp}-${index}` }));
-    updateSheets((list) => {
-      const names = new Set(list.map((sheet) => sheet.name));
-      return [...list, ...fresh.map((sheet) => {
-        let name = sheet.name;
-        for (let n = 2; names.has(name); n += 1) name = `${sheet.name} (${n})`.slice(0, 40);
-        names.add(name);
-        return { ...sheet, name };
-      })];
-    });
+    const fresh = appendSheets([], imported.sheets.filter((sheet) => !isPortalSheet(sheet)), stamp);
+    if (!fresh.length) throw new Error(tr('backupNoSheets'));
+    updateSheets((list) => appendSheets(list, imported.sheets.filter((sheet) => !isPortalSheet(sheet)), stamp));
     setActiveSheet(fresh[0].id);
     return tr('backupAppended', fresh.length);
   }, [setActiveSheet, setState, sheets.length, term, updateSheets]);
