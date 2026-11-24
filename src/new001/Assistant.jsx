@@ -1,0 +1,517 @@
+// src/new001/Assistant.jsx
+// 「選課助手」（工具頁）：合併原本的「學校登入（餘額）」與「選課機器人」。
+//  - 只有一個輸入學校帳密的地方；有「選課機器人」權限的人，帳密由伺服器加密保存，餘額查詢也直接用它連線（不必再輸入驗證碼）。
+//  - 依權限顯示分頁：學校帳號（任一權限）、自動加選（選課機器人）、餘額追蹤（餘額查詢）；兩個權限都沒有時工具頁不會出現這個入口。
+//  - 自動加選依衝堂自動分組：衝堂或同一門課不同班的課在同一組擇一，依清單順序優先；選上後該組停止，全部完成時自動停止。
+//  - 加選或換班成功後直接更新 Portal 課表（不再向學校多查一次）。
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, KeyRound, ListChecks, LogOut, Pause, Play, PlugZap, RefreshCw, School, Trash2, X } from 'lucide-react';
+import { Dialog, DialogHead, useToast } from './ui.jsx';
+import { courseKey, courseName } from './model.js';
+import { isPortalSheet } from '../../shared/portalSchedule.js';
+import { botApi } from './seats.js';
+import { clearVault, hasVault, openVault, saveVault } from './vault.js';
+import { termKey } from '../lib/termScheduleStore.js';
+import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
+import { errorMessage, useI18n } from './i18n.js';
+import { autoGroups, findCourseByCode, limitProblem, portalChangesFromBot, rowsFromBot, sheetRows } from './assistant.js';
+
+const STATUS_REFRESH_MS = 30_000;
+const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
+
+const when = (iso, lang) => (iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+
+function readApplied() {
+  try { return JSON.parse(localStorage.getItem(APPLIED_KEY) || '{}') || {}; } catch { return {}; }
+}
+
+/**
+ * 機器人選上（或換班退掉）的課寫進 Portal 課表。回傳變動的數量。
+ * 同一台裝置依帳號與學期記住已處理到的時間（同一個瀏覽器換帳號登入時不會互相影響）；在別台裝置再處理一次也不會重複加入。
+ */
+export async function syncPortalFromBot(ws, bot, uid) {
+  if (!bot?.term || !uid) return 0;
+  const applied = readApplied();
+  const mark = `${uid}|${bot.term}`;
+  const { add, drop, latest } = portalChangesFromBot(bot, applied[mark] || '');
+  if (!add.length && !drop.length) return 0;
+  const catalog = bot.term === termKey(ws.term) ? ws.catalog.courses : await ws.loadTermCatalog(bot.term);
+  const byKey = new Map((catalog || []).map((course) => [courseKey(course), course]));
+  const count = ws.applyPortalChanges(bot.term, { add: add.map((key) => byKey.get(key)).filter(Boolean), drop }, { via: 'bot' });
+  try { localStorage.setItem(APPLIED_KEY, JSON.stringify({ ...applied, [mark]: latest })); } catch { /* 只影響本機 */ }
+  return count;
+}
+
+function StatusPill({ ok, label, detail }) {
+  return (
+    <div className={`assist-pill ${ok ? 'ok' : ''}`}>
+      <span className={`dot ${ok ? 'ok' : 'warn'}`} aria-hidden="true" />
+      <span><b>{label}</b><small>{detail}</small></span>
+    </div>
+  );
+}
+
+/** 學校帳號：一個表單同時設定餘額查詢與自動加選。 */
+function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
+  const toast = useToast();
+  const { t, lang } = useI18n();
+  const credentialsSet = Boolean(bot?.credentialsSet);
+  const signedIn = Boolean(seats?.signedInSchool);
+  const [editing, setEditing] = useState(false);
+  const [store, setStore] = useState(canBot);
+  const [form, setForm] = useState({ account: '', password: '', code: '' });
+  const [challenge, setChallenge] = useState(null);
+  const [manual, setManual] = useState(false);
+  const [passphrase, setPassphrase] = useState('');
+  const [keepLocal, setKeepLocal] = useState(false);
+  const [localPass, setLocalPass] = useState('');
+  const [localSaved, setLocalSaved] = useState(() => hasVault());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const showForm = editing || (canBot ? !credentialsSet : !signedIn);
+  // 只連線餘額查詢、不儲存帳密時才需要驗證碼（自動辨識，失敗時手動輸入）。
+  const needCaptcha = canSeat && !(canBot && store);
+  const autoCode = Boolean(challenge?.autoCaptcha) && !manual;
+
+  const loadCaptcha = useCallback(async () => {
+    setError('');
+    try { setChallenge(await seats.startLogin()); setForm((f) => ({ ...f, code: '' })); } catch (e) { setError(errorMessage(e, lang)); }
+  }, [lang, seats]);
+  useEffect(() => { if (showForm && needCaptcha && !challenge) loadCaptcha(); }, [showForm, needCaptcha]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = async (task, success) => {
+    setBusy(true); setError('');
+    try { await task(); if (success) toast(success); return true; } catch (e) { setError(errorMessage(e, lang)); return false; } finally { setBusy(false); }
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const account = form.account.trim();
+    const ok = await act(async () => {
+      if (keepLocal) await saveVault({ account, password: form.password }, localPass).then(() => setLocalSaved(true));
+      if (canBot && store) {
+        setBot(await botApi.saveCredentials(user, account, form.password));
+        if (canSeat) {
+          try { await seats.storedLogin(); } catch (e) { toast(`${t('assistantSeatConnectFailed')} ${errorMessage(e, lang)}`, 'error'); }
+        }
+      } else {
+        await seats.finishLogin({ loginId: challenge?.loginId, account, password: form.password, code: autoCode ? '' : form.code });
+      }
+    }, canBot && store ? t('assistantSaved') : t('schoolSignedInToast'));
+    if (ok) {
+      setForm({ account: '', password: '', code: '' });
+      setEditing(false); setKeepLocal(false); setLocalPass(''); setChallenge(null);
+    } else if (needCaptcha) {
+      if (autoCode) setManual(true);
+      loadCaptcha();
+    }
+  };
+
+  const accountHint = bot?.accountHint || seats?.accountHint || '';
+  const expires = seats?.expiresAt ? seats.expiresAt.toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW') : '';
+  return (
+    <div className="assist-tab">
+      <div className="assist-status">
+        {canSeat && <StatusPill ok={signedIn} label={t('assistantSeatLabel')} detail={signedIn ? t('assistantSeatOn', seats.accountHint, expires) : t('assistantSeatOff')} />}
+        {canBot && <StatusPill ok={credentialsSet} label={t('assistantBotLabel')} detail={credentialsSet ? t('assistantBotOn', bot.accountHint) : t('assistantBotOff')} />}
+      </div>
+
+      {!showForm && (
+        <div className="assist-actions">
+          {canSeat && !signedIn && credentialsSet && (
+            <button type="button" className="btn primary" disabled={busy} onClick={() => act(() => seats.storedLogin(), t('schoolSignedInToast'))}><PlugZap size={15} />{t('assistantConnect')}</button>
+          )}
+          {canSeat && !signedIn && !credentialsSet && (
+            <button type="button" className="btn primary" onClick={() => setEditing(true)}><KeyRound size={15} />{t('assistantEnter')}</button>
+          )}
+          {canBot && credentialsSet && (
+            <button type="button" className="btn" disabled={busy} title={t('botTestLoginHint')} onClick={() => act(async () => {
+              const status = await botApi.testLogin(user);
+              setBot(status);
+              toast(status.test?.message || t('botRan'), status.test?.ok ? 'info' : 'error');
+            })}><KeyRound size={14} />{t('botTestLogin')}</button>
+          )}
+          <button type="button" className="btn" onClick={() => setEditing(true)}>{t('assistantReplace')}</button>
+          {canSeat && signedIn && (
+            <button type="button" className="btn" disabled={busy} onClick={() => act(() => seats.logout(), t('schoolLoggedOut'))}><LogOut size={14} />{t('assistantSeatLogout')}</button>
+          )}
+          {canBot && credentialsSet && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => {
+              if (window.confirm(t('botDeleteConfirm'))) act(async () => { setBot(await botApi.deleteCredentials(user)); }, t('botCredentialsDeleted'));
+            }}><Trash2 size={14} />{t('botDeleteCredentials')}</button>
+          )}
+        </div>
+      )}
+
+      {showForm && (
+        <form onSubmit={submit} className="assist-form">
+          <p className="note" style={{ marginTop: 0 }}>{canBot ? t('assistantFormNoteBot') : t('schoolNote')}</p>
+          <div className="grid2">
+            <div><label className="label" htmlFor="as-acc">{t('account')}</label><input id="as-acc" className="field" autoComplete="username" placeholder={t('accountHint')} value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value.trim() })} required /></div>
+            <div><label className="label" htmlFor="as-pwd">{t('password')}</label><input id="as-pwd" className="field" type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></div>
+          </div>
+          {localSaved && (
+            <div className="row">
+              <input className="field" style={{ flex: 1 }} type="password" aria-label={t('passphrase')} placeholder={t('vaultUse')} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+              <button type="button" className="btn" onClick={async () => {
+                try { const v = await openVault(passphrase); setForm((f) => ({ ...f, account: v.account, password: v.password })); setPassphrase(''); } catch (e) { toast(errorMessage(e, lang), 'error'); }
+              }}>{t('fillIn')}</button>
+            </div>
+          )}
+          {canBot && canSeat && (
+            <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={store} onChange={(e) => setStore(e.target.checked)} />
+              <span className="note" style={{ margin: 0 }}>{t('assistantStore')}</span>
+            </label>
+          )}
+          {needCaptcha && (autoCode ? (
+            <p className="note ok" style={{ marginTop: 10 }}>{t('captchaAuto')}{' '}<button type="button" className="btn ghost sm" onClick={() => setManual(true)}>{t('captchaManual')}</button></p>
+          ) : (
+            <>
+              <label className="label" htmlFor="as-code" style={{ marginTop: 10 }}>{t('captcha')}</label>
+              <div className="captcha">
+                {challenge ? <img src={challenge.captcha} alt={t('captchaAlt')} /> : <span className="note">{t('captchaLoading')}</span>}
+                <input id="as-code" className="field" style={{ width: 140 }} autoComplete="off" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.trim() })} required />
+                <button type="button" className="btn" onClick={loadCaptcha} disabled={busy}>{t('captchaNew')}</button>
+              </div>
+            </>
+          ))}
+          <details className="assist-more">
+            <summary>{t('assistantLocalVault')}</summary>
+            <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={keepLocal} onChange={(e) => setKeepLocal(e.target.checked)} />
+              <span className="note" style={{ margin: 0 }}>{t('botKeepLocal')}</span>
+            </label>
+            {keepLocal && <input className="field" type="password" autoComplete="new-password" aria-label={t('passphrase')} placeholder={t('passphraseHint')} value={localPass} onChange={(e) => setLocalPass(e.target.value)} required minLength={8} />}
+            {localSaved && <p className="note">{t('botLocalSaved')} <button type="button" className="btn ghost sm" onClick={() => { clearVault(); setLocalSaved(false); toast(t('vaultCleared')); }}>{t('vaultClear')}</button></p>}
+          </details>
+          <p className="note">{canBot && store ? t('botCredentialsNote') : t('assistantNoStoreNote')}</p>
+          <div className="actions">
+            {(editing || accountHint) && <button type="button" className="btn" onClick={() => { setEditing(false); setError(''); }}>{t('cancel')}</button>}
+            <button type="submit" className="btn primary" disabled={busy || (needCaptcha && !challenge)}><KeyRound size={15} />{busy ? t('working') : canBot && store ? t('assistantSaveConnect') : t('signInAction')}</button>
+          </div>
+        </form>
+      )}
+      {error && <div className="alert" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+      <p className="note assist-privacy">{t('assistantPrivacy')}</p>
+      {canBot && <button type="button" className="btn ghost sm" onClick={reloadBot}><RefreshCw size={13} />{t('statsReload')}</button>}
+    </div>
+  );
+}
+
+/** 已選的課（換班、退選用）：這學期的 Portal 課表；沒有的話用目前的工作表。 */
+function enrolledCourses(ws, lang) {
+  const portal = ws.sheets.find(isPortalSheet);
+  return (portal ? portal.courses || [] : ws.courses).map((course) => ({
+    key: courseKey(course), id: String(course.cos_id || course.baseId || ''), name: courseName(course, lang), deptNo: String(course.deptNo || course.dept_no || ''),
+  }));
+}
+
+/** 自動加選：清單（依優先順序）、依衝堂自動分組、設定與操作。 */
+function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
+  const toast = useToast();
+  const { t, lang } = useI18n();
+  const [intervalMin, setIntervalMin] = useState(bot.intervalMin || 5);
+  const [windowOnly, setWindowOnly] = useState(bot.windowOnly !== false);
+  const [quick, setQuick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [dropTarget, setDropTarget] = useState('');
+  const lookup = useCallback((key) => ws.catalogByKey.get(key), [ws.catalogByKey]);
+  const groups = useMemo(() => autoGroups(rows, lookup), [rows, lookup]);
+  const problem = limitProblem(groups, t);
+  const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
+  // 只比較組的內容（舊設定的組代碼和自動分組的代碼不同，不算變更）。
+  const signature = (list) => JSON.stringify(list.map((group) => group.courses.map((course) => `${course.key}>${course.dropKey || ''}`)));
+  const dirty = signature(groups) !== signature(bot.groups || []) || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false);
+  const done = new Set(bot.doneGroups || []);
+  const checked = useMemo(() => new Map((bot.check?.results || []).map((item) => [item.key, item])), [bot]);
+
+  const run = async (task, success) => {
+    setBusy(true);
+    try {
+      const status = await task();
+      if (status) { setBot(status); onPortal(status); }
+      if (success) toast(success);
+      return true;
+    } catch (e) { toast(errorMessage(e, lang), 'error'); return false; } finally { setBusy(false); }
+  };
+  const payload = (active) => ({ term: termKey(ws.term), intervalMin, groups: groups.map(({ id, courses }) => ({ id, courses })), active, windowOnly });
+  const save = (active) => {
+    if (problem) { toast(problem, 'error'); return; }
+    if (active && !groups.length) { toast(t('botNeedTargets'), 'error'); return; }
+    run(() => botApi.saveConfig(user, payload(active)), active ? t('botStarted') : t('botSaved'));
+  };
+  const runNow = () => run(async () => {
+    if (!groups.length) throw Object.assign(new Error(t('botNeedTargets')), { code: 'bot/no-targets' });
+    if (problem) throw Object.assign(new Error(problem), { code: 'bot/limit' });
+    if (dirty) await botApi.saveConfig(user, payload(Boolean(bot.active)));
+    return botApi.runNow(user);
+  }, t('botRan'));
+  const move = (index, step) => {
+    const group = groups.find((item) => item.courses.some((course) => course.key === rows[index].key));
+    const keys = group.courses.map((course) => course.key);
+    const position = keys.indexOf(rows[index].key) + step;
+    if (position < 0 || position >= keys.length) return;
+    const other = rows.findIndex((row) => row.key === keys[position]);
+    const next = [...rows];
+    [next[index], next[other]] = [next[other], next[index]];
+    setRows(next);
+  };
+  const addQuick = (event) => {
+    event.preventDefault();
+    const course = findCourseByCode(ws.catalog.courses, quick);
+    if (!course) { toast(t('botQuickMissing', quick.trim()), 'error'); return; }
+    const key = courseKey(course);
+    if (!rows.some((row) => row.key === key)) setRows([...rows, { key, deptNo: String(course.dept_no || course.deptNo || ''), name: courseName(course, lang), dropKey: '', dropDeptNo: '' }]);
+    setQuick('');
+    toast(t('botQuickAdded', courseName(course, lang)));
+  };
+
+  return (
+    <div className="assist-tab">
+      <p className="note assist-sub">{bot.active ? t('botSubActive', bot.intervalMin) : t('botSubPaused')}{bot.lastRunAt ? ` · ${t('botLastRun', when(bot.lastRunAt, lang))}` : ''}</p>
+      {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>}
+      {!bot.credentialsSet && <div className="banner info">{t('assistantNeedAccount')}</div>}
+
+      <section className="bot-section">
+        <div className="label">{t('assistantTargets')}</div>
+        <p className="note" style={{ margin: 0 }}>{t('assistantGroupsNote')}</p>
+        <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={addQuick}>
+          <input className="field sm" style={{ flex: '1 1 180px' }} aria-label={t('botQuickLabel')} placeholder={t('botQuickPlaceholder')} value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <button type="submit" className="btn sm" disabled={!quick.trim()}>{t('botQuickAdd')}</button>
+          {ws.courses.length > 0 && <button type="button" className="btn sm" onClick={() => {
+            const extra = sheetRows(ws, rows, (course) => courseName(course, lang));
+            setRows([...rows, ...extra]);
+            toast(t('botSheetAdded', extra.length));
+          }}><CalendarPlus size={14} />{t('botAddSheet')}</button>}
+          {rows.length > 0 && <button type="button" className="btn ghost sm" onClick={() => setRows([])}>{t('botClearAll')}</button>}
+        </form>
+        {!rows.length ? <p className="note">{t('botNoCourses')}</p> : (
+          <div className="assist-groups">
+            {groups.map((group, groupIndex) => (
+              <div key={group.id} className={`assist-group ${done.has(group.id) ? 'done' : ''}`}>
+                <div className="assist-group-head">
+                  <b>{t('assistantGroupN', groupIndex + 1)}</b>
+                  <small>{group.courses.length > 1 ? t('assistantPickOne', group.courses.length) : t('assistantSingle')}{done.has(group.id) ? ` · ${t('assistantGroupDone')}` : ''}</small>
+                </div>
+                {group.chained && <p className="note warn" style={{ margin: '0 0 6px' }}>{t('assistantChained')}</p>}
+                {group.courses.map((course, position) => {
+                  const index = rows.findIndex((row) => row.key === course.key);
+                  const row = rows[index];
+                  const state = bot.status?.[row.key];
+                  const check = checked.get(row.key);
+                  const stale = Boolean(check && state && bot.check?.at && new Date(bot.check.at) > new Date(state.at));
+                  return (
+                    <div key={row.key} className="bot-row on">
+                      {group.courses.length > 1 && <span className="assist-rank mono" aria-label={t('assistantRank', position + 1)}>{position + 1}</span>}
+                      <span className="bot-name">{row.name}<small className="mono">{row.key.replace('_', ' ')}{row.deptNo ? ` · ${row.deptNo}` : ''}</small>
+                        {state?.message && !stale && <small className={`bot-msg ${state.state}`}>{when(state.at, lang)} {state.message}</small>}
+                        {check && <small className={`bot-msg ${check.status === 'found' ? 'selected' : 'missing'}`}>{t('botCheckLine', when(bot.check.at, lang), check.message)}</small>}
+                      </span>
+                      {state && !stale && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || state.state}</span>}
+                      {group.courses.length > 1 && (
+                        <span className="assist-move">
+                          <button type="button" className="btn ghost sm icon" disabled={position === 0} aria-label={t('assistantUp')} title={t('assistantUp')} onClick={() => move(index, -1)}><ArrowUp size={13} /></button>
+                          <button type="button" className="btn ghost sm icon" disabled={position === group.courses.length - 1} aria-label={t('assistantDown')} title={t('assistantDown')} onClick={() => move(index, 1)}><ArrowDown size={13} /></button>
+                        </span>
+                      )}
+                      {enrolled.some((item) => item.key !== row.key) && (
+                        <label className="bot-group bot-swap" title={t('botSwapHint')}>
+                          <span>{t('botSwap')}</span>
+                          <select className="field sm" value={row.dropKey || ''} onChange={(e) => {
+                            const picked = enrolled.find((item) => item.key === e.target.value);
+                            setRows(rows.map((item, i) => (i === index ? { ...item, dropKey: picked?.key || '', dropDeptNo: picked?.deptNo || '' } : item)));
+                          }}>
+                            <option value="">{t('botSwapNone')}</option>
+                            {enrolled.filter((item) => item.key !== row.key)
+                              .sort((a, b) => Number(b.id === row.key.split('_')[0]) - Number(a.id === row.key.split('_')[0]))
+                              .map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <button type="button" className="btn ghost sm icon" aria-label={t('botRemove', row.name)} title={t('botRemove', row.name)} onClick={() => setRows(rows.filter((_, i) => i !== index))}><X size={14} /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
+        {problem && <p className="note warn" role="alert" style={{ margin: 0 }}>{problem}</p>}
+      </section>
+
+      <section className="bot-section">
+        <div className="assist-settings">
+          <label className="bot-group">
+            <span>{t('botInterval')}</span>
+            <select className="field sm" value={intervalMin} onChange={(e) => setIntervalMin(Number(e.target.value))}>
+              {INTERVAL_CHOICES.map((n) => <option key={n} value={n}>{t('everyMinutes', n)}</option>)}
+            </select>
+          </label>
+          <label className="row" style={{ gap: 8, cursor: 'pointer', flex: '1 1 240px' }}>
+            <input type="checkbox" checked={windowOnly} onChange={(e) => setWindowOnly(e.target.checked)} />
+            <span><b>{t('botWindowOnly')}</b><small className="note" style={{ display: 'block' }}>{t('botWindowOnlyNote')}</small></span>
+          </label>
+        </div>
+        {bot.window?.start && <p className={`note ${bot.window.state === 'open' ? 'ok' : ''}`} style={{ margin: 0 }}>{t('botWindowState', bot.window.state, when(bot.window.start, lang), bot.window.end ? when(bot.window.end, lang) : '')}</p>}
+        {bot.captchaFails > 0 && <p className="note warn" style={{ margin: 0 }}>{t('botCaptchaFails', bot.captchaFails)}</p>}
+        <p className="note" style={{ margin: 0 }}>{t('assistantStopRule')}</p>
+      </section>
+
+      {dirty && <p className="note warn" role="status" style={{ margin: 0 }}>{t('botDirty')}</p>}
+      <section className="bot-section bot-controls">
+        <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botCheckHint')} onClick={() => {
+          const courses = groups.flatMap((group) => group.courses);
+          if (!courses.length) { toast(t('botNeedTargets'), 'error'); return; }
+          run(() => botApi.check(user, courses.slice(0, 10)), t('botChecked'));
+        }}><ListChecks size={14} />{t('botCheck')}</button>
+        <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botRunNowHint')} onClick={runNow}><RefreshCw size={14} />{t('botRunNow')}</button>
+        <span className="spacer" />
+        {bot.active
+          ? <button type="button" className="btn" disabled={busy} onClick={() => save(false)}><Pause size={14} />{t('botPause')}</button>
+          : <button type="button" className="btn" disabled={busy} onClick={() => save(false)}>{t('botSave')}</button>}
+        <button type="button" className="btn primary" disabled={busy || !bot.credentialsSet} onClick={() => save(true)}><Play size={14} />{bot.active ? t('botUpdate') : t('botStart')}</button>
+      </section>
+
+      {enrolled.length > 0 && (
+        <details className="assist-more">
+          <summary>{t('botDropTitle')}</summary>
+          <p className="note" style={{ margin: 0 }}>{t('botDropNote')}</p>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <select className="field sm" style={{ flex: '1 1 220px' }} aria-label={t('botDropTitle')} value={dropTarget} onChange={(e) => setDropTarget(e.target.value)}>
+              <option value="">{t('botDropPick')}</option>
+              {enrolled.map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
+            </select>
+            <button type="button" className="btn sm danger" disabled={busy || !dropTarget || !bot.credentialsSet} onClick={() => {
+              const course = enrolled.find((item) => item.key === dropTarget);
+              if (!course || !window.confirm(t('botDropConfirm', `${course.name}（${course.key.replace('_', ' ')}）`))) return;
+              run(async () => {
+                const status = await botApi.drop(user, course.key);
+                const dropped = status.drop?.status === 'dropped';
+                toast(status.drop?.message || t('botRan'), dropped ? 'info' : 'error');
+                if (dropped && status.term && ws.applyPortalChanges(status.term, { drop: [course.key] }, { via: 'bot' })) toast(t('assistantPortalApplied', 1));
+                setDropTarget('');
+                return status;
+              });
+            }}><Trash2 size={14} />{t('botDropAction')}</button>
+          </div>
+        </details>
+      )}
+
+      <details className="assist-more">
+        <summary>{t('botLog')}</summary>
+        {bot.log?.length ? (
+          <ol className="bot-log">
+            {[...bot.log].reverse().slice(0, 15).map((entry, index) => <li key={`${entry.at}-${index}`}><span className="mono">{when(entry.at, lang)}</span>{entry.text}</li>)}
+          </ol>
+        ) : <p className="note" style={{ margin: 0 }}>{t('botLogEmpty')}</p>}
+      </details>
+    </div>
+  );
+}
+
+/** 餘額追蹤：正在追蹤的課與連結。 */
+function SeatTab({ seats, ws, onOpenCourse, onTrack, onNotify, goAccount }) {
+  const toast = useToast();
+  const { t, lang } = useI18n();
+  const watch = seats.permissions?.seatWatch || {};
+  return (
+    <div className="assist-tab">
+      {!seats.signedInSchool && (
+        <div className="banner info" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={{ flex: 1 }}>{t('trackNeedSchool')}</span>
+          <button type="button" className="btn sm" onClick={goAccount}>{t('assistantGoAccount')}</button>
+        </div>
+      )}
+      {!watch.activeNow && <p className="note warn">{t('trackPaused')}</p>}
+      <p className="note">{t('assistantSeatHow', watch.maxWatches || 0)}</p>
+      {!seats.watches.length ? <p className="note">{t('trackEmpty')}</p> : (
+        <ul className="track-list">
+          {seats.watches.map((item) => {
+            const course = ws.catalogByKey.get(item.key);
+            const last = item.lastSeat ? `${item.lastSeat.e}/${item.lastSeat.l}` : '';
+            const open = item.lastSeat && item.lastSeat.l > 0 && item.lastSeat.e < item.lastSeat.l;
+            return (
+              <li key={item.key} className="track-row">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="track-name">{course ? courseName(course, lang) : item.name} <span className="mono">{item.key.replace('_', ' ')}</span></div>
+                  <div className="note" style={{ margin: 0 }}>{t('trackEvery', item.intervalMin)}</div>
+                </div>
+                {last && <span className={`seat ${open ? 'open' : 'full'}`}>{last}</span>}
+                {course && <button type="button" className="btn sm" onClick={() => onOpenCourse(course)}>{t('trackOpen')}</button>}
+                <button type="button" className="btn sm" onClick={async () => { try { await seats.unwatch(item.key); toast(t('watchStopped')); } catch (e) { toast(errorMessage(e, lang), 'error'); } }}>{t('stop')}</button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="assist-actions">
+        <button type="button" className="btn" onClick={onTrack}><BellRing size={14} />{t('assistantTrackHistory')}</button>
+        {onNotify && <button type="button" className="btn" onClick={onNotify}>{t('notifyItem')}</button>}
+      </div>
+    </div>
+  );
+}
+
+export default function AssistantDialog({ user, ws, seats, canSeat, canBot, onOpenCourse, onTrack, onNotify, onClose }) {
+  const toast = useToast();
+  const { t, lang } = useI18n();
+  const [bot, setBotState] = useState(null);
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState(null);
+  const portalRef = useRef(null);
+  portalRef.current = async (status) => {
+    try {
+      const count = await syncPortalFromBot(ws, status, user?.uid);
+      if (count) toast(t('assistantPortalApplied', count));
+    } catch { /* Portal 課表更新失敗不影響機器人 */ }
+  };
+  const setBot = useCallback((status) => { setBotState(status); portalRef.current?.(status); }, []);
+  const loadBot = useCallback(async ({ reset = false } = {}) => {
+    if (!canBot) return;
+    try {
+      const status = await botApi.status(user);
+      setBot(status);
+      setError('');
+      if (reset) setRows(rowsFromBot(status));
+    } catch (e) { setError(errorMessage(e, lang)); }
+  }, [canBot, lang, setBot, user]);
+
+  useEffect(() => {
+    loadBot({ reset: true });
+    if (!canBot) return undefined;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') loadBot(); }, STATUS_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 預設分頁：帳號還沒設定好時先到「學校帳號」。
+  useEffect(() => {
+    if (tab || (canBot && !bot && !error)) return;
+    const accountReady = canBot ? Boolean(bot?.credentialsSet) : Boolean(seats?.signedInSchool);
+    setTab(!accountReady ? 'account' : canBot ? 'bot' : 'seat');
+  }, [bot, canBot, error, seats?.signedInSchool, tab]);
+
+  const tabs = [['account', School, t('assistantTabAccount')], canBot && ['bot', Bot, t('assistantTabBot')], canSeat && ['seat', BellRing, t('assistantTabSeat')]].filter(Boolean);
+  return (
+    <Dialog label={t('assistantName')} onClose={onClose} wide>
+      <DialogHead kicker={t('assistantKicker')} title={t('assistantName')} sub={t('assistantSub')} onClose={onClose}
+        lead={<span className="avatar assist-lead" aria-hidden="true"><Bot size={22} /></span>} />
+      {error && <div className="alert" role="alert">{error}</div>}
+      {!tab ? <p className="muted" role="status">{t('botLoading')}</p> : (
+        <>
+          {tabs.length > 1 && (
+            <div className="seg assist-tabs" role="tablist" aria-label={t('assistantName')}>
+              {tabs.map(([id, Icon, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon size={14} aria-hidden="true" />{label}</button>
+              ))}
+            </div>
+          )}
+          {tab === 'account' && <AccountTab user={user} seats={seats} bot={bot} canSeat={canSeat} canBot={canBot} setBot={setBot} reloadBot={() => loadBot()} />}
+          {tab === 'bot' && canBot && bot && rows && <BotTab user={user} ws={ws} bot={bot} setBot={setBotState} rows={rows} setRows={setRows} onPortal={(status) => portalRef.current?.(status)} />}
+          {tab === 'seat' && canSeat && <SeatTab seats={seats} ws={ws} onOpenCourse={onOpenCourse} onTrack={onTrack} onNotify={onNotify} goAccount={() => setTab('account')} />}
+        </>
+      )}
+    </Dialog>
+  );
+}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { BellRing, ExternalLink, Star } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
-import { categoryLabel, conflictsWith, courseCategory, courseKey, courseName, courseTypeLabel, credits, deptLabel, formatTimes, selectionMessage, syllabusUrl, teacherName } from './model.js';
+import { categoryLabel, conflictsWith, courseCategory, courseKey, courseName, courseTypeLabel, credits, dayLabel, deptLabel, formatTimes, roomLabel, roomSchedule, selectionMessage, syllabusUrl, teacherName } from './model.js';
 import { seatState, seatText } from './seats.js';
 import { errorMessage, useI18n } from './i18n.js';
 import { Alternatives, Ratings, RoomLinks, SeatHistory } from './courseInsights.jsx';
@@ -57,6 +57,7 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, onClos
         <div><small>{t('time')}</small><b>{formatTimes(source, lang)}</b></div>
         <div><small>{t('creditsCategory')}</small><b>{credits(source)}{lang === 'en' ? ' · ' : '・'}{categoryLabel(courseCategory(source), lang)}</b></div>
       </div>
+      <RoomFacts course={source} />
       <RoomLinks course={source} />
 
       {message && (
@@ -107,5 +108,27 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, onClos
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/** 每段上課時間的教室（例：週二 3–4　R7205）；全部未定時只顯示一次「地點未定」。 */
+function RoomFacts({ course }) {
+  const { t, lang } = useI18n();
+  const segments = roomSchedule(course);
+  const known = segments.some((segment) => segment.room && segment.room !== '地點未定');
+  return (
+    <div className="room-facts">
+      <small>{t('roomFact')}</small>
+      {!known ? <b>{roomLabel('', lang)}</b> : (
+        <ul>
+          {segments.map((segment) => (
+            <li key={`${segment.day}-${segment.start}`}>
+              <span className="mono">{dayLabel(segment.day, lang)} {segment.start}{segment.end > segment.start ? `–${segment.end}` : ''}</span>
+              <b>{roomLabel(segment.room, lang)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

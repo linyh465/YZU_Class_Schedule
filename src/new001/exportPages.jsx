@@ -6,7 +6,7 @@ import { translator } from './i18n.js';
 import { courseKey, courseName, courseTypeLabel, credits, deptLabel, formatTimes, roomLabel, roomsByCode, teacherName, termLabel } from './model.js';
 import { termKey } from '../lib/termScheduleStore.js';
 
-import { PAGE_STYLE } from './exportLayout.js';
+import { PAGE_STYLE, PAGE_WIDTH } from './exportLayout.js';
 
 
 function Head({ ws, lang, title, right = null }) {

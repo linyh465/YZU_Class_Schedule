@@ -49,9 +49,14 @@ export function useSeats({ user, db, permissions, term }) {
     signedInSchool,
     accountHint: mine?.accountHint || '',
     expiresAt,
-    telegramLinked: Boolean(mine?.telegramLinked),
     reload: () => Promise.all([reloadBoard(), reloadMine()]),
     startLogin: () => seatApi(user, 'POST', 'login/start'),
+    /** 選課助手：用伺服器加密保存的帳密連線（不必輸入驗證碼）。 */
+    storedLogin: async () => {
+      const result = await seatApi(user, 'POST', 'login/stored');
+      await reloadMine();
+      return result;
+    },
     finishLogin: async (payload) => {
       const result = await seatApi(user, 'POST', 'login/finish', payload);
       await reloadMine();
@@ -71,6 +76,5 @@ export function useSeats({ user, db, permissions, term }) {
     },
     watch: (course) => putWatches([...watches.filter((item) => item.key !== course.key), course]),
     unwatch: (courseKey) => putWatches(watches.filter((item) => item.key !== courseKey)),
-    telegramLink: () => seatApi(user, 'POST', 'telegram/link'),
   };
 }

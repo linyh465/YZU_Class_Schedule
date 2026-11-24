@@ -5,6 +5,7 @@ import { enExtra, zhExtra } from './i18nExtra.js';
 import { enV3, zhV3 } from './i18nV3.js';
 import { enV4, zhV4 } from './i18nV4.js';
 import { enV5, zhV5 } from './i18nV5.js';
+import { enV6, zhV6 } from './i18nV6.js';
 import { HTML_LANG, MORE_LANG_NAMES, MORE_STRINGS } from './i18nMore.js';
 
 const LANG_KEY = 'yzu_new001_lang';
@@ -399,9 +400,6 @@ const zh = {
   signInAction: '登入',
   watchNone: (adminOff) => `目前沒有追蹤的課。到課程詳情按「開始追蹤」${adminOff ? '（管理員尚未開放定時查詢）' : ''}。`,
   watchMeta: (key, n, last) => `${key}・每 ${n} 分鐘${last ? `・最近 ${last}` : ''}`,
-  telegramLinked: 'Telegram 通知已連結。',
-  telegramOffer: '有名額時用 Telegram 通知我',
-  telegramLink: '連結 Telegram',
 
   // 同步狀態（Root）
   syncGuest: ['課表存在這台裝置', '本機'],
@@ -806,9 +804,6 @@ const en = {
   signInAction: 'Sign in',
   watchNone: (adminOff) => `No watched courses. Open a course and choose "Start watching"${adminOff ? ' (scheduled checks are not enabled by the admin yet)' : ''}.`,
   watchMeta: (key, n, last) => `${key} · every ${n} min${last ? ` · last ${last}` : ''}`,
-  telegramLinked: 'Telegram alerts are linked.',
-  telegramOffer: 'Notify me on Telegram when a seat opens',
-  telegramLink: 'Link Telegram',
 
   syncGuest: ['Your schedule is saved on this device', 'Local'],
   syncLoading: ['Loading your cloud schedule', 'Loading'],
@@ -866,7 +861,6 @@ const en = {
     'seats/not-found': 'Not found.',
     'seats/portal-unavailable': 'The school system is unavailable right now.',
     'seats/session-expired': 'Your school session expired. Please sign in again.',
-    'seats/telegram-unavailable': 'Telegram alerts are not available yet.',
     'seats/too-large': 'The request is too large.',
     'seats/too-many': 'Too many courses watched.',
     'seats/too-many-attempts': 'Too many attempts. Please wait and try again.',
@@ -877,7 +871,7 @@ const en = {
 };
 
 // 新功能的文字（i18nExtra.js）覆蓋或補上同名的項目；錯誤代碼逐筆合併。
-for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4], [zh, zhV5], [en, enV5]]) {
+for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4], [zh, zhV5], [en, enV5], [zh, zhV6], [en, enV6]]) {
   const { errors, ...rest } = extra;
   Object.assign(table, rest);
   Object.assign(table.errors, errors);

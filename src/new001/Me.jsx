@@ -1,12 +1,13 @@
 // src/new001/Me.jsx
 // 「我的」的功能：課程追蹤（正在追蹤、追蹤歷史、追蹤設定）、email 通知設定、匯入 Portal 課表。
 import React, { useEffect, useState } from 'react';
-import { Bell, Mail, Send } from 'lucide-react';
+import { Bell, BellRing, Inbox, Mail } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseName } from './model.js';
 import { notifyApi } from './seats.js';
 import { NOTIFY_KINDS } from '../../shared/notifyKinds.js';
 import { errorMessage, useI18n } from './i18n.js';
+import { currentPushSubscription, pushSupported, sendTestPush, subscribePush, unsubscribePush } from '../lib/webPush.js';
 
 
 const toDate = (value) => (value?.toDate ? value.toDate() : value ? new Date(value) : null);
@@ -102,18 +103,9 @@ export function TrackingDialog({ seats, ws, onOpenCourse, onSchool, onNotify, on
           {!seats.permissions?.notify && <p className="note warn">{t('trackNotifyOff')}</p>}
           <div className="label" style={{ marginTop: 14 }}>{t('trackChannels')}</div>
           <div className="list">
-            {seats.permissions?.notify && (
-              <div className="row">
-                <Send size={16} aria-hidden="true" style={{ color: 'var(--accent)' }} />
-                <span style={{ flex: 1 }}>{seats.telegramLinked ? t('telegramLinked') : t('telegramOffer')}</span>
-                {!seats.telegramLinked && <button type="button" className="btn" onClick={async () => {
-                  try { const { url } = await seats.telegramLink(); window.open(url, '_blank', 'noopener'); } catch (error) { toast(errorMessage(error, lang), 'error'); }
-                }}>{t('telegramLink')}</button>}
-              </div>
-            )}
             <div className="row">
               <Mail size={16} aria-hidden="true" style={{ color: 'var(--accent)' }} />
-              <span style={{ flex: 1 }}>{t('notifyKicker')}</span>
+              <span style={{ flex: 1 }}>{t('trackChannelsNote')}</span>
               <button type="button" className="btn" onClick={onNotify}><Bell size={14} />{t('notifyItem')}</button>
             </div>
           </div>
@@ -124,6 +116,39 @@ export function TrackingDialog({ seats, ws, onOpenCourse, onSchool, onNotify, on
 }
 
 // ---------- 通知設定 ----------
+
+/** 網頁通知（這台裝置的瀏覽器推播）：開啟、關閉、測試。 */
+function PushRow({ user, available }) {
+  const toast = useToast();
+  const { t, lang } = useI18n();
+  const supported = pushSupported();
+  const [on, setOn] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    currentPushSubscription().then((sub) => { if (alive) setOn(Boolean(sub)); }).catch(() => { if (alive) setOn(false); });
+    return () => { alive = false; };
+  }, []);
+  const act = async (task, success) => {
+    setBusy(true);
+    try { await task(); if (success) toast(success); } catch (error) { toast(errorMessage(error, lang), 'error'); } finally { setBusy(false); }
+  };
+  if (!available) return <p className="note">{t('pushUnavailable')}</p>;
+  if (!supported) return <p className="note">{t('pushUnsupported')}</p>;
+  return (
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <span style={{ flex: '1 1 200px' }}>{on ? t('pushOn') : t('pushOff')}</span>
+      {on ? (
+        <>
+          <button type="button" className="btn sm" disabled={busy} onClick={() => act(() => sendTestPush(user), t('pushTestSent'))}>{t('pushTest')}</button>
+          <button type="button" className="btn sm" disabled={busy} onClick={() => act(async () => { await unsubscribePush(user); setOn(false); }, t('pushDisabled'))}>{t('pushDisable')}</button>
+        </>
+      ) : (
+        <button type="button" className="btn sm primary" disabled={busy || on === null} onClick={() => act(async () => { await subscribePush(user); setOn(true); }, t('pushEnabled'))}><BellRing size={14} />{t('pushEnable')}</button>
+      )}
+    </div>
+  );
+}
 
 export function NotifyDialog({ user, onClose }) {
   const toast = useToast();
@@ -154,44 +179,56 @@ export function NotifyDialog({ user, onClose }) {
     } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
   };
 
-  // 只列出有權限的通知種類，沒有權限的隱藏。
+  // Email：只有管理員開放「Email 通知」權限的人看得到；種類也只列出有權限的。
   const allowed = data ? NOTIFY_KINDS.filter(({ key }) => data.allowed.includes(key)) : [];
+  const emailAllowed = Boolean(data?.emailAllowed);
   return (
     <Dialog label={t('notifyTitle')} onClose={onClose}>
-      <DialogHead kicker={t('notifyKicker')} title={t('notifyTitle')} sub={data ? t('notifyEmailTo', data.email) : ''} onClose={onClose} />
+      <DialogHead kicker={t('notifyKicker')} title={t('notifyTitle')} sub={t('notifySubV6')} onClose={onClose} />
       {error && <div className="alert" role="alert">{error}</div>}
       {!data && !error && <p className="note">{t('notifyLoading')}</p>}
       {data && form && (
         <>
-          {!data.emailAvailable && <p className="note warn">{t('notifyEmailOff')}</p>}
-          {!allowed.length ? <p className="note">{t('notifyNone')}</p> : (
-            <>
-              <label className="choice on" style={{ marginBottom: 10 }}>
-                <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-                <span><b>{t('notifyMaster')}</b></span>
-              </label>
-              <div className="choice-list" aria-disabled={!form.enabled}>
-                {allowed.map(({ key }) => (
-                  <label key={key} className={`choice ${form.kinds[key] ? 'on' : ''}`} style={{ opacity: form.enabled ? 1 : 0.5 }}>
-                    <input type="checkbox" disabled={!form.enabled} checked={Boolean(form.kinds[key])}
-                      onChange={(e) => setForm({ ...form, kinds: { ...form.kinds, [key]: e.target.checked } })} />
-                    <span><b>{kinds[key][0]}</b><small>{kinds[key][1]}</small></span>
+          <section className="notify-section">
+            <div className="label"><Inbox size={14} aria-hidden="true" /> {t('notifyInboxTitle')}</div>
+            <p className="note" style={{ margin: 0 }}>{t('notifyInboxNote')}</p>
+          </section>
+          <section className="notify-section">
+            <div className="label"><BellRing size={14} aria-hidden="true" /> {t('pushTitle')}</div>
+            <p className="note" style={{ margin: '0 0 6px' }}>{t('pushNote')}</p>
+            <PushRow user={user} available={data.pushAvailable !== false} />
+          </section>
+          {emailAllowed && (
+            <section className="notify-section">
+              <div className="label"><Mail size={14} aria-hidden="true" /> {t('notifyEmailTitle')}</div>
+              <p className="note" style={{ margin: '0 0 8px' }}>{t('notifyEmailTo', data.email)}</p>
+              {!data.emailAvailable && <p className="note warn">{t('notifyEmailOff')}</p>}
+              {!allowed.length ? <p className="note">{t('notifyNone')}</p> : (
+                <>
+                  <label className="choice on" style={{ marginBottom: 10 }}>
+                    <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+                    <span><b>{t('notifyMaster')}</b></span>
                   </label>
-                ))}
+                  <div className="choice-list" aria-disabled={!form.enabled}>
+                    {allowed.map(({ key }) => (
+                      <label key={key} className={`choice ${form.kinds[key] ? 'on' : ''}`} style={{ opacity: form.enabled ? 1 : 0.5 }}>
+                        <input type="checkbox" disabled={!form.enabled} checked={Boolean(form.kinds[key])}
+                          onChange={(e) => setForm({ ...form, kinds: { ...form.kinds, [key]: e.target.checked } })} />
+                        <span><b>{kinds[key][0]}</b><small>{kinds[key][1]}</small></span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+              <div className="actions">
+                {data.emailAvailable && allowed.length > 0 && <button type="button" className="btn" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try { await notifyApi.test(user); toast(t('notifyTestSent')); } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
+                }}><Mail size={14} />{t('notifyTest')}</button>}
+                {allowed.length > 0 && <button type="button" className="btn primary" disabled={busy} onClick={save}>{busy ? t('working') : t('save')}</button>}
               </div>
-            </>
+            </section>
           )}
-          <dl className="data-rows" style={{ marginTop: 14 }}>
-            <dt>{t('notifyTelegram')}</dt><dd>{data.telegramLinked ? t('notifyTelegramOn') : '—'}</dd>
-            <dt>{t('notifyPush')}</dt><dd>{t('notifyPushCount', data.pushCount)}</dd>
-          </dl>
-          <div className="actions">
-            {data.emailAvailable && allowed.length > 0 && <button type="button" className="btn" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await notifyApi.test(user); toast(t('notifyTestSent')); } catch (e) { toast(errorMessage(e, lang), 'error'); } finally { setBusy(false); }
-            }}><Mail size={14} />{t('notifyTest')}</button>}
-            {allowed.length > 0 && <button type="button" className="btn primary" disabled={busy} onClick={save}>{busy ? t('working') : t('save')}</button>}
-          </div>
         </>
       )}
     </Dialog>

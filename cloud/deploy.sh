@@ -6,6 +6,7 @@ region='asia-east1'
 repo='yzu-class'
 web='yzu-catalog'
 crawler='yzu-catalog-refresh'
+syllabi='yzu-syllabus-refresh'
 schedule='yzu-catalog-weekly'
 bucket="${project}-yzu-catalog"
 image="${region}-docker.pkg.dev/${project}/${repo}/catalog:$(date -u +%Y%m%d-%H%M%S)"
@@ -57,6 +58,19 @@ gcp run jobs deploy "$crawler" --region="$region" --image="$image" --service-acc
   --command=node --args=cloud/refreshCatalog.js --tasks=1 --parallelism=1 --max-retries=0 --memory=512Mi --task-timeout=75m
 gcp run jobs add-iam-policy-binding "$crawler" --region="$region" \
   --member="serviceAccount:$(identity yzu-catalog-timer)" --role=roles/run.invoker >/dev/null
+# 課綱重抓：同一個映像檔，只重抓還沒有每週進度的課綱（每次最多 SYLLABUS_MAX_REFRESH 門）。
+gcp run jobs deploy "$syllabi" --region="$region" --image="$image" --service-account="$(identity yzu-catalog-write)" \
+  --set-env-vars="CATALOG_BUCKET=$bucket,YZU_YEAR=$year,YZU_SEMESTER=$semester,SYLLABUS_MAX_REFRESH=${SYLLABUS_MAX_REFRESH:-500}" \
+  --command=node --args=cloud/refreshCatalog.js,--syllabi --tasks=1 --parallelism=1 --max-retries=0 --memory=512Mi --task-timeout=60m
+# 排程改由 yzu-seats 依 /admin「資料排程」的設定觸發（選課期間／非選課期間的間隔、暫停、立即抓取）。
+seats_run="$(identity yzu-seats-run)"
+if gcp iam service-accounts describe "$seats_run" >/dev/null 2>&1; then
+  for job in "$crawler" "$syllabi"; do
+    for role in roles/run.invoker roles/run.viewer; do
+      gcp run jobs add-iam-policy-binding "$job" --region="$region" --member="serviceAccount:${seats_run}" --role="$role" >/dev/null
+    done
+  done
+fi
 
 job_uri="https://run.googleapis.com/v2/projects/$project/locations/$region/jobs/$crawler:run"
 scheduler_options=(--location="$region" --schedule='30 3 * * 1' --time-zone='Asia/Taipei'
@@ -67,6 +81,11 @@ if gcp scheduler jobs describe "$schedule" --location="$region" >/dev/null 2>&1;
   gcp scheduler jobs update http "$schedule" "${scheduler_options[@]}" --update-headers='Content-Type=application/json'
 else
   gcp scheduler jobs create http "$schedule" "${scheduler_options[@]}" --headers='Content-Type=application/json'
+fi
+# 每週的固定排程保留為備援但預設暫停（避免與 /admin 的排程同時抓取）；要改回固定每週一次：
+#   gcloud scheduler jobs resume yzu-catalog-weekly --location=asia-east1
+if [[ "${KEEP_WEEKLY_SCHEDULE:-0}" != 1 ]]; then
+  gcp scheduler jobs pause "$schedule" --location="$region" >/dev/null 2>&1 || true
 fi
 
 printf '\nRun first refresh and inspect its logs:\n'

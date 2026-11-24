@@ -171,8 +171,6 @@ export const zhExtra = {
   notifySaved: '通知設定已儲存。',
   notifyTest: '寄測試信',
   notifyTestSent: '測試信已寄出。',
-  notifyTelegram: 'Telegram',
-  notifyTelegramOn: '已連結',
   notifyPush: '網頁推播',
   notifyPushCount: (n) => (n ? `${n} 台裝置` : '未開啟'),
 
@@ -346,8 +344,6 @@ export const enExtra = {
   notifySaved: 'Notification settings saved.',
   notifyTest: 'Send test email',
   notifyTestSent: 'Test email sent.',
-  notifyTelegram: 'Telegram',
-  notifyTelegramOn: 'Linked',
   notifyPush: 'Web push',
   notifyPushCount: (n) => (n ? `${n} ${n === 1 ? 'device' : 'devices'}` : 'Off'),
 

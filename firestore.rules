@@ -59,13 +59,14 @@ service cloud.firestore {
     }
 
     function validGrant(d) {
-      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'courseBot', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['schedule', 'sync', 'seatQuery', 'notify', 'courseBot', 'email', 'seatWatch', 'note', 'updatedAt', 'updatedBy'])
         && d.keys().hasAll(['updatedAt', 'updatedBy'])
         && optionalBool(d, 'schedule')
         && optionalBool(d, 'sync')
         && optionalBool(d, 'seatQuery')
         && optionalBool(d, 'notify')
         && optionalBool(d, 'courseBot')
+        && optionalBool(d, 'email')
         && (!('seatWatch' in d) || validSeatWatch(d.seatWatch))
         && (!('note' in d) || (d.note is string && d.note.size() <= 200))
         && d.updatedAt == request.time
@@ -180,6 +181,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 站內通知（右上角鈴鐺）：只由伺服器建立；本人可以讀、標為已讀、刪除（移到「我的 → 通知記錄」）或永久刪除。
+    // 120 天後由 TTL（expireAt）自動刪除。
+    match /inbox/{uid}/items/{itemId} {
+      allow get, list: if signedInGoogle() && request.auth.uid == uid;
+      allow update: if signedInGoogle() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'deleted', 'deletedAt'])
+        && request.resource.data.read is bool
+        && request.resource.data.deleted is bool
+        && (request.resource.data.get('deletedAt', null) == null || request.resource.data.deletedAt == request.time);
+      allow delete: if signedInGoogle() && request.auth.uid == uid;
+      allow create: if false;
+    }
+
     // ---------- 分享工作表給他人 ----------
     // sheetInvites/{id}：寄件人建立，收件人（已驗證的 email 相符）讀取後接受或拒絕（刪除）。
     // 內容只有一張工作表的課程清單；不能修改，只能由寄件人或收件人刪除。
@@ -264,9 +278,21 @@ service cloud.firestore {
         && d.updatedBy == verifiedEmail();
     }
 
+    // siteConfig/manual：使用說明書是否開放、開放哪些筆記（筆記代碼清單）。
+    function validManualConfig(d) {
+      return d.keys().hasOnly(['enabled', 'notes', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['enabled', 'notes', 'updatedAt', 'updatedBy'])
+        && d.enabled is bool
+        && d.notes is list && d.notes.size() <= 300
+        && d.updatedAt == request.time
+        && d.updatedBy == verifiedEmail();
+    }
+
     match /siteConfig/{id} {
-      allow get: if id == 'public';
-      allow create, update: if isSuperAdmin() && id == 'public' && validSiteConfig(request.resource.data);
+      allow get: if id == 'public' || id == 'manual';
+      allow create, update: if isSuperAdmin()
+        && ((id == 'public' && validSiteConfig(request.resource.data))
+          || (id == 'manual' && validManualConfig(request.resource.data)));
       allow list, delete: if false;
     }
 

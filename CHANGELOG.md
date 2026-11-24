@@ -2,6 +2,18 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.6.0 — 2026-11-24 — Registration assistant, in-site notifications, catalog schedule, star-map manual
+
+- Export: image and PDF export failed with a ReferenceError (`PAGE_WIDTH` was not imported after the page components were split out). Both work again, including timetables with conflicts (the toast now says the export continues and conflicts are hatched).
+- Rooms: the course dialog lists every session's room (「地點」), timetable blocks show the room before the teacher (one-period blocks show the room too, conflict blocks show it after 「衝堂」), and courses already in a worksheet pick up the latest rooms from the catalog instead of the 「地點未定」 saved when they were added.
+- Registration assistant (工具 → 選課助手) replaces 「學校登入（餘額）」 and 「選課機器人」: one place for school credentials, tabs shown by permission (school account / auto-enroll / seat tracking), hidden when the user has neither permission. With saved credentials, seat checks connect without a captcha (`POST /api/seats/login/stored`) and expired sessions reconnect automatically (at most every 30 minutes). Auto-enroll groups courses by time conflicts and sections of the same course (pick one, in priority order) instead of manual groups 1–10; server limits raised to 20 groups, 8 per group, 30 courses.
+- Successful adds, section switches and drops update the Portal worksheet directly (no extra request to the school); synced on load, when the assistant opens and when a 「選課成功」 notification arrives.
+- In-site notifications (`inbox/{uid}/items`, 120-day TTL): every personal notification goes to the bell — read, mark all read, delete (moves to 我的 → 通知記錄, restore or delete permanently). Browser push can be turned on per device by any signed-in user. Email is a new permission (`email`, off by default). Telegram is no longer used for users and removed from the user interface (the admin alert channel stays).
+- Admin 資料排程: course list / registration messages every 2–24 h during registration and 1–30 days otherwise, syllabus refresh (re-fetches syllabi without weekly content, up to 500 per run) every 1–30 days, pause all, forced mode with an end time or no end, run now, and the published data and last Cloud Run execution. The seat service triggers two Cloud Run jobs (`yzu-catalog-refresh`, new `yzu-syllabus-refresh`); the weekly Cloud Scheduler job is paused.
+- Usage stats redesigned (grouped tiles, 7-day activity and seat-count coverage).
+- User manual as an Obsidian-style star map (72 linked notes, search, list view), in the admin console first; the admin chooses whether and which notes users see (`siteConfig/manual`, 工具 → 使用說明書).
+- nodemailer 7 → 10 (high-severity advisories); `npm audit` reports 0 vulnerabilities.
+
 ## 1.5.0 — 2026-11-24 — Portal bookmarklet on portalfun, bot department lists, 1-minute intervals
 
 - Portal timetable: the timetable lives in a cross-origin portalfun frame (`My_Schedule_XP.aspx`). The bookmarklet no longer grabs the page's layout table on portalx; it opens the frame's page (click again there) and reads each course link's `y/s/id/c` parameters, so terms and sections are exact. It reads every semester in the drop-down (one request per extra semester, 300 ms apart). Verified on a real account: 115-2 (10 courses) and 115-1 (11 courses).

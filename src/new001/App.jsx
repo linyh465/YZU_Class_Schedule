@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, BellRing, Bot, CalendarRange, ChevronDown, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench, X, Palette, BookOpenCheck, GraduationCap, History, Lock, Users as UsersIcon } from 'lucide-react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, BellRing, CalendarRange, ChevronDown, Clock, Download, LayoutGrid, Menu, Moon, MoreHorizontal, Plus, Search as SearchIcon, Sun, User, Wrench, X, Palette, BookOpenCheck, GraduationCap, History, Lock, Users as UsersIcon } from 'lucide-react';
 import { termKey } from '../lib/termScheduleStore.js';
 import { useWorkspace } from './useWorkspace.js';
 import { useSeats } from './useSeats.js';
@@ -10,9 +10,15 @@ import SearchPanel from './Search.jsx';
 import CourseDetail from './CourseDetail.jsx';
 import { DataUpdateDialog, ExportDialog, ImportDialog, ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
 import { NotifyDialog, TrackingDialog } from './Me.jsx';
-import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, SchoolLoginDialog, ThemeSwitch, Welcome, useProfile } from './Account.jsx';
+import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, ThemeSwitch, Welcome, useProfile } from './Account.jsx';
 import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
-import CourseBotDialog from './CourseBot.jsx';
+import AssistantDialog, { syncPortalFromBot } from './Assistant.jsx';
+import { InboxHistoryDialog, NoticeCenter } from './Inbox.jsx';
+import { useInbox } from './inbox.js';
+import { botApi } from './seats.js';
+import { useManualConfig } from '../manual/manualConfig.js';
+
+const ManualDialog = lazy(() => import('../manual/ManualDialog.jsx'));
 import { useInvites } from './invites.js';
 import { announcementId, linkifyAnnouncement, liveAnnouncements, maintenanceActive, siteFlag, useSiteConfig } from '../lib/siteConfig.js';
 import { PortalDialog, PortalImportConfirm, takePortalHash, usePortal } from './Portal.jsx';
@@ -81,9 +87,26 @@ function Inner({ account }) {
   const seats = useMemo(() => (seatsAllowed ? seatsRaw : { ...seatsRaw, enabled: false }), [seatsAllowed, seatsRaw]);
   const [hiddenNotices, setHiddenNotices] = useState(() => { try { return JSON.parse(localStorage.getItem(NOTICE_KEY) || '[]'); } catch { return []; } });
   const portal = usePortal({ ws, user, canQuery: courseBot && Boolean(user) });
+  const canAssistant = Boolean(user) && (seats.enabled || courseBot);
+  // 使用說明書：管理員開放後才出現在工具頁。
+  const manual = useManualConfig(db).config;
+  // 選課助手加退選成功後直接更新 Portal 課表：開站時同步一次，之後收到「選課成功」通知時再同步。
+  const portalSync = useRef(null);
+  portalSync.current = async () => {
+    if (!user || !courseBot) return;
+    try {
+      const count = await syncPortalFromBot(ws, await botApi.status(user), user.uid);
+      if (count) toast(t('assistantPortalApplied', count));
+    } catch { /* 不影響其他功能 */ }
+  };
+  useEffect(() => { if (ws.ready && ws.catalog.status === 'ready' && user && courseBot) portalSync.current?.(); }, [ws.ready, ws.catalog.status, user, courseBot]);
+  const inbox = useInbox({ user, db, onArrive: (fresh) => {
+    toast(t('inboxArrived', fresh[0].title, fresh.length));
+    if (fresh.some((item) => item.kind === 'botSelected')) portalSync.current?.();
+  } });
   // 公告：按 × 收進右上角的鈴鐺，鈴鐺裡可以再看或放回頂端。
   const liveNotices = liveAnnouncements(site);
-  const bellCount = liveNotices.filter((item) => hiddenNotices.includes(announcementId(item))).length;
+  const tuckedCount = liveNotices.filter((item) => hiddenNotices.includes(announcementId(item))).length;
   const saveHiddenNotices = useCallback((list) => {
     const next = [...new Set(list)].slice(-30);
     setHiddenNotices(next);
@@ -199,6 +222,9 @@ function Inner({ account }) {
     onFeedback: () => setDialog('feedback'),
     onStats: () => setDialog('stats'),
     onShortcuts: () => setDialog('shortcuts'),
+    onAssistant: canAssistant ? () => setDialog('assistant') : null,
+    onManual: manual.enabled && manual.notes.length ? () => setDialog('manual') : null,
+    assistantEnd: seats.signedInSchool ? t('assistantConnectedShort') : '',
   };
   // 電腦版果凍選單的工具放在這一層。
   const desktopTools = useToolGroups(toolProps);
@@ -349,9 +375,9 @@ function Inner({ account }) {
             <GoogleMark /> {phone ? t('signIn') : t('signInGoogle')}
           </button>
         )}
-        {liveNotices.length > 0 && (
-          <button type="button" className={`pill icon-pill bell-btn ${bellCount ? 'has' : ''}`} aria-label={t('noticeBell', bellCount)} title={t('noticeBell', bellCount)} onClick={() => setDialog('notices')}>
-            <Bell size={16} aria-hidden="true" />{bellCount > 0 && <span key={bellCount} className="bell-badge">{bellCount}</span>}
+        {(user || liveNotices.length > 0) && (
+          <button type="button" className={`pill icon-pill bell-btn ${inbox.unread || tuckedCount ? 'has' : ''}`} aria-label={t('inboxBell', inbox.unread, tuckedCount)} title={t('inboxBell', inbox.unread, tuckedCount)} onClick={() => setDialog('notices')}>
+            <Bell size={16} aria-hidden="true" />{inbox.unread > 0 && <span key={inbox.unread} className="bell-badge">{inbox.unread > 99 ? '99+' : inbox.unread}</span>}
           </button>
         )}
         {(user || !phone) && <Avatar user={user} profile={profile} onClick={(event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)} />}
@@ -449,8 +475,7 @@ function Inner({ account }) {
           <button type="button" className="tool" onClick={() => setDialog('colors')}><Palette size={17} />{t('colorsItem')}</button>
           {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('track')}><BellRing size={17} />{t('trackItem')}{seats.watches.length ? <span className="end">{seats.watches.length}</span> : null}</button>}
           {user && db && notifyOn && <button type="button" className="tool" onClick={() => setDialog('notify')}><Bell size={17} />{t('notifyItem')}</button>}
-          {courseBot && user && <button type="button" className="tool" onClick={() => setDialog('bot')}><Bot size={17} />{t('botItem')}</button>}
-          {seats.enabled && <button type="button" className="tool" onClick={() => setDialog('school')}><Clock size={17} />{t('schoolItem')}{seats.signedInSchool ? t('schoolSignedIn') : ''}</button>}
+          {user && db && <button type="button" className="tool" onClick={() => setDialog('inboxHistory')}><History size={17} />{t('inboxHistory')}{inbox.history.length ? <span className="end">{inbox.history.length}</span> : null}</button>}
           {isAdmin && <a className="tool" href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}><Wrench size={17} />{t('adminItem')}</a>}
         </div>
       </div>
@@ -545,7 +570,7 @@ function Inner({ account }) {
 
       {menuAnchor && (
         <AvatarMenu anchor={menuAnchor} user={user} profile={profile} departments={ws.catalog.departments} sync={sync} theme={theme} isAdmin={isAdmin} seats={seats} courseBot={courseBot}
-          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onPortal={() => setDialog('portal')} onCredits={() => setDialog('credits')} onFriends={() => setDialog('friends')} onReview={() => setDialog('review')} onColors={() => setDialog('colors')} onBot={() => setDialog('bot')} onSchool={() => setDialog('school')}
+          onClose={() => setMenuAnchor(null)} onProfile={() => setDialog('profile')} onPortal={() => setDialog('portal')} onCredits={() => setDialog('credits')} onFriends={() => setDialog('friends')} onReview={() => setDialog('review')} onColors={() => setDialog('colors')} onHistory={user && db ? () => setDialog('inboxHistory') : null}
           onTrack={() => setDialog('track')} onNotify={user && db && notifyOn ? () => setDialog('notify') : null}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
@@ -562,51 +587,33 @@ function Inner({ account }) {
       {dialog === 'import' && <ImportDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'portal' && <PortalDialog portal={portal} onClose={() => setDialog(null)} />}
       {dialog === 'notices' && (
-        <Dialog label={t('noticeTitle')} onClose={() => setDialog(null)}>
-          <DialogHead kicker={t('noticeKicker')} title={t('noticeTitle')} sub={t('noticeSub')} onClose={() => setDialog(null)} />
-          <div className="list">
-            {liveNotices.map((item) => {
-              const id = announcementId(item);
-              const tucked = hiddenNotices.includes(id);
-              return (
-                <div key={id} className={`banner announce ${item.level === 'warn' ? '' : 'info'}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                  <span style={{ whiteSpace: 'pre-line', flex: 1 }}>
-                    {linkifyAnnouncement(item.text).map((part, index) => (part.href
-                      ? <a key={index} href={part.href} target="_blank" rel="noreferrer noopener">{part.text}</a>
-                      : <React.Fragment key={index}>{part.text}</React.Fragment>))}
-                  </span>
-                  {tucked
-                    ? <button type="button" className="btn sm" onClick={() => saveHiddenNotices(hiddenNotices.filter((value) => value !== id))}>{t('noticePin')}</button>
-                    : <span className="note">{t('noticeShown')}</span>}
-                </div>
-              );
-            })}
-          </div>
-          {bellCount > 0 && (
-            <div className="actions">
-              <button type="button" className="btn" onClick={() => saveHiddenNotices(hiddenNotices.filter((value) => !liveNotices.some((item) => announcementId(item) === value)))}>{t('noticePinAll')}</button>
-            </div>
-          )}
-        </Dialog>
+        <NoticeCenter inbox={inbox} notices={liveNotices} hiddenNotices={hiddenNotices} saveHiddenNotices={saveHiddenNotices}
+          signedIn={Boolean(user && db)} onSignIn={onSignIn} onHistory={() => setDialog('inboxHistory')}
+          onSettings={user && db && notifyOn ? () => setDialog('notify') : null} onClose={() => setDialog(null)} />
       )}
+      {dialog === 'inboxHistory' && user && db && <InboxHistoryDialog inbox={inbox} onClose={() => setDialog(null)} />}
+      {dialog === 'manual' && manual.enabled && <Suspense fallback={null}><ManualDialog published={manual.notes} onClose={() => setDialog(null)} /></Suspense>}
       {dialog === 'credits' && <CreditsDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'friends' && <FriendsDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'review' && <ReviewDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'colors' && <ColorsDialog colors={courseColors} onClose={() => setDialog(null)} />}
       {dialog === 'gcal' && user && <GoogleCalendarDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'feedback' && <FeedbackDialog user={user} onClose={() => setDialog(null)} />}
-      {dialog === 'stats' && <StatsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'stats' && <StatsDialog courseCount={ws.catalog.courses.length} onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {portalPayload && <PortalImportConfirm ws={ws} portal={portal} payload={portalPayload} onClose={() => setPortalPayload(null)} />}
       {dialog === 'track' && seats.enabled && (
         <TrackingDialog seats={seats} ws={ws} onClose={() => setDialog(null)}
           onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }}
-          onSchool={() => setDialog('school')} onNotify={() => setDialog('notify')} />
+          onSchool={() => setDialog('assistant')} onNotify={() => setDialog('notify')} />
       )}
       {dialog === 'notify' && user && db && notifyOn && <NotifyDialog user={user} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
-      {dialog === 'bot' && courseBot && user && <CourseBotDialog user={user} ws={ws} onClose={() => setDialog(null)} />}
-      {dialog === 'school' && seats.enabled && <SchoolLoginDialog seats={seats} onClose={() => setDialog(null)} />}
+      {dialog === 'assistant' && canAssistant && (
+        <AssistantDialog user={user} ws={ws} seats={seats} canSeat={seats.enabled} canBot={courseBot}
+          onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }} onTrack={() => setDialog('track')}
+          onNotify={user && db && notifyOn ? () => setDialog('notify') : null} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'guide' && (
         <Dialog label={t('guideLabel')} onClose={() => setDialog(null)}>
           <DialogHead kicker={t('guideKicker')} title={t('guideTitle')} onClose={() => setDialog(null)} />

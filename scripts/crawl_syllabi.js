@@ -26,6 +26,10 @@ const dataDir = path.resolve(getOption('data-dir', path.join(__dirname, '..', 'p
 const cacheDir = path.resolve(getOption('cache-dir', dataDir));
 const htmlCacheOption = getOption('html-cache-dir', '');
 const htmlCacheDir = htmlCacheOption ? path.resolve(htmlCacheOption) : '';
+// 定期更新（雲端排程）：重抓「還沒有每週進度」的課綱（老師陸續填寫），每次最多 --max-refresh 門，最久沒抓的優先。
+const REFRESH_INCOMPLETE = process.argv.includes('--refresh-incomplete');
+const requestedMaxRefresh = Number.parseInt(getOption('max-refresh', '400'), 10);
+const MAX_REFRESH = Number.isFinite(requestedMaxRefresh) ? Math.min(2000, Math.max(0, requestedMaxRefresh)) : 400;
 let officialRequestCount = 0;
 let htmlCacheHitCount = 0;
 const coursesPath = path.join(dataDir, `courses_${suffix}.json`);
@@ -39,7 +43,7 @@ function getSyllabusLink(baseId, classCode) {
   return `https://portalfun.yzu.edu.tw/cosSelect/Cos_Plan.aspx?y=${YEAR}&s=${SMTR}&id=${baseId}&c=${c}`;
 }
 
-async function crawlCourse(course) {
+async function crawlCourse(course, { fresh = false } = {}) {
   const baseId = course.cos_id || course.baseId;
   const classCode = course.cos_class || course.classCode || 'A';
   const courseId = `${baseId}_${classCode}`;
@@ -48,7 +52,7 @@ async function crawlCourse(course) {
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      let html = readSyllabusHtml(htmlCacheDir, url);
+      let html = fresh ? '' : readSyllabusHtml(htmlCacheDir, url);
       if (html) htmlCacheHitCount += 1;
       else {
         await delay(REQUEST_DELAY_MS);
@@ -128,7 +132,8 @@ async function crawlCourse(course) {
         deptClass,
         schedule,
         fixedGrading,
-        customGrading
+        customGrading,
+        fetchedAt: new Date().toISOString()
       };
     } catch (error) {
       lastError = error;
@@ -179,6 +184,27 @@ async function main() {
     console.log(`[${index + 1}/${toFetch.length}] ${result.id} 課綱完成。`);
   }
 
+  let refreshedCount = 0;
+  if (REFRESH_INCOMPLETE && MAX_REFRESH > 0) {
+    const hasContent = (detail) => (detail?.schedule || []).some((item) => String(item?.content || '').trim());
+    const stale = uniqueCourses
+      .map((course) => ({ course, detail: results[`${course.cos_id || course.baseId}_${course.cos_class || course.classCode || 'A'}`] }))
+      .filter(({ detail }) => detail && !hasContent(detail))
+      .sort((a, b) => String(a.detail.fetchedAt || '').localeCompare(String(b.detail.fetchedAt || '')))
+      .slice(0, MAX_REFRESH);
+    console.log(`Refreshing ${stale.length} syllabi without weekly content (max ${MAX_REFRESH}).`);
+    for (let index = 0; index < stale.length; index += 1) {
+      try {
+        const result = await crawlCourse(stale[index].course, { fresh: true });
+        results[result.id] = result;
+        refreshedCount += 1;
+      } catch (error) {
+        // 重抓失敗時保留舊的課綱，不讓整批失敗。
+        console.warn(`${stale[index].detail.id} 重抓失敗，保留舊資料：${error.message}`);
+      }
+    }
+  }
+
   let synchronizedHeaderCount = 0;
   let synchronizedDeptClassCount = 0;
   courses.forEach((course) => {
@@ -217,7 +243,8 @@ async function main() {
       ...previousSource,
       officialRequestCount: Number(previousSource.officialRequestCount || 0) + officialRequestCount,
       syllabusBaseUrl: 'https://portalfun.yzu.edu.tw/cosSelect/',
-      syllabusFetchedAt: toFetch.length > 0 ? generatedAt : previousSource.syllabusFetchedAt,
+      syllabusFetchedAt: toFetch.length > 0 || refreshedCount > 0 ? generatedAt : previousSource.syllabusFetchedAt,
+      syllabusRefreshedCount: refreshedCount,
       syllabusRequestCount: Number(previousSource.syllabusRequestCount || 0) + officialRequestCount,
       syllabusHtmlCacheHitCount: htmlCacheHitCount,
       syllabusRequestDelayMs: REQUEST_DELAY_MS,
