@@ -90,23 +90,27 @@ export function rowsFromBot(bot) {
 
 /**
  * 機器人狀態裡、在 since（ISO 字串）之後選上的課：要加入 Portal 課表的課號，以及換班退掉的課號。
+ * 依時間順序套用：先選上 B、之後用 C 換掉 B 時，結果是加入 C、移除 B（不會兩班都留著）。
  * 回傳 { add: [課號], drop: [課號], latest: 最新的時間 }。
  */
 export function portalChangesFromBot(bot, since = '') {
   const sinceMs = Date.parse(since || '') || 0;
   const targets = new Map((bot?.groups || []).flatMap((group) => group.courses).map((course) => [course.key, course]));
-  const add = [];
-  const drop = [];
+  const events = Object.entries(bot?.status || {})
+    .map(([key, state]) => ({ key, state: state?.state, at: Date.parse(state?.at || '') || 0 }))
+    .filter((event) => event.state === 'selected' && event.at > sinceMs)
+    .sort((a, b) => a.at - b.at);
+  const add = new Set();
+  const drop = new Set();
   let latest = sinceMs;
-  for (const [key, state] of Object.entries(bot?.status || {})) {
-    const at = Date.parse(state?.at || '') || 0;
-    if (state?.state !== 'selected' || at <= sinceMs) continue;
-    add.push(key);
-    const swap = targets.get(key)?.dropKey;
-    if (swap) drop.push(swap);
-    latest = Math.max(latest, at);
+  for (const event of events) {
+    add.add(event.key);
+    drop.delete(event.key);
+    const swap = targets.get(event.key)?.dropKey;
+    if (swap) { add.delete(swap); drop.add(swap); }
+    latest = Math.max(latest, event.at);
   }
-  return { add, drop: drop.filter((key) => !add.includes(key)), latest: latest ? new Date(latest).toISOString() : since || '' };
+  return { add: [...add], drop: [...drop], latest: latest ? new Date(latest).toISOString() : since || '' };
 }
 
 /** 目前工作表上、還不在清單裡的課（「加入目前課表的課」用）。 */

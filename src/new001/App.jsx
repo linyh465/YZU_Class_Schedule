@@ -95,7 +95,7 @@ function Inner({ account }) {
   portalSync.current = async () => {
     if (!user || !courseBot) return;
     try {
-      const count = await syncPortalFromBot(ws, await botApi.status(user));
+      const count = await syncPortalFromBot(ws, await botApi.status(user), user.uid);
       if (count) toast(t('assistantPortalApplied', count));
     } catch { /* 不影響其他功能 */ }
   };

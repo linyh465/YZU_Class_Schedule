@@ -115,6 +115,21 @@ describe('選課助手：依衝堂自動分組', () => {
     assert.deepEqual(portalChangesFromBot(bot, ''), { add: ['EEA305_B'], drop: ['EEA305_A'], latest: '2026-11-24T01:00:00.000Z' });
     assert.deepEqual(portalChangesFromBot(bot, '2026-11-24T01:00:00.000Z').add, []);
   });
+
+  it('依時間順序套用：先選上 B、之後用 C 換掉 B，只留下 C', () => {
+    const bot = {
+      groups: [
+        { id: 'g1', courses: [{ key: 'EEA305_B', deptNo: '311', name: 'b' }] },
+        { id: 'g2', courses: [{ key: 'EEA305_C', deptNo: '311', name: 'c', dropKey: 'EEA305_B', dropDeptNo: '311' }] },
+      ],
+      status: { EEA305_C: { state: 'selected', at: '2026-11-24T03:00:00Z' }, EEA305_B: { state: 'selected', at: '2026-11-24T01:00:00Z' } },
+    };
+    assert.deepEqual(portalChangesFromBot(bot, ''), { add: ['EEA305_C'], drop: ['EEA305_B'], latest: '2026-11-24T03:00:00.000Z' });
+    // 換班之後又選回 B（較晚）：B 留著。
+    const back = { ...bot, groups: [...bot.groups, { id: 'g3', courses: [{ key: 'EEA305_B2', deptNo: '311', name: 'x' }] }],
+      status: { ...bot.status, EEA305_B: { state: 'selected', at: '2026-11-24T05:00:00Z' } } };
+    assert.deepEqual(portalChangesFromBot(back, '').add.sort(), ['EEA305_B', 'EEA305_C']);
+  });
 });
 
 describe('課程地點', () => {

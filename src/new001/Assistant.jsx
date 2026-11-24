@@ -17,7 +17,7 @@ import { errorMessage, useI18n } from './i18n.js';
 import { autoGroups, findCourseByCode, limitProblem, portalChangesFromBot, rowsFromBot, sheetRows } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
-const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v1';
+const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
 
 const when = (iso, lang) => (iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -27,17 +27,18 @@ function readApplied() {
 
 /**
  * 機器人選上（或換班退掉）的課寫進 Portal 課表。回傳變動的數量。
- * 同一台裝置記住已處理到的時間；在別台裝置再處理一次也不會重複加入。
+ * 同一台裝置依帳號與學期記住已處理到的時間（同一個瀏覽器換帳號登入時不會互相影響）；在別台裝置再處理一次也不會重複加入。
  */
-export async function syncPortalFromBot(ws, bot) {
-  if (!bot?.term) return 0;
+export async function syncPortalFromBot(ws, bot, uid) {
+  if (!bot?.term || !uid) return 0;
   const applied = readApplied();
-  const { add, drop, latest } = portalChangesFromBot(bot, applied[bot.term] || '');
+  const mark = `${uid}|${bot.term}`;
+  const { add, drop, latest } = portalChangesFromBot(bot, applied[mark] || '');
   if (!add.length && !drop.length) return 0;
   const catalog = bot.term === termKey(ws.term) ? ws.catalog.courses : await ws.loadTermCatalog(bot.term);
   const byKey = new Map((catalog || []).map((course) => [courseKey(course), course]));
   const count = ws.applyPortalChanges(bot.term, { add: add.map((key) => byKey.get(key)).filter(Boolean), drop }, { via: 'bot' });
-  try { localStorage.setItem(APPLIED_KEY, JSON.stringify({ ...applied, [bot.term]: latest })); } catch { /* 只影響本機 */ }
+  try { localStorage.setItem(APPLIED_KEY, JSON.stringify({ ...applied, [mark]: latest })); } catch { /* 只影響本機 */ }
   return count;
 }
 
@@ -462,7 +463,7 @@ export default function AssistantDialog({ user, ws, seats, canSeat, canBot, onOp
   const portalRef = useRef(null);
   portalRef.current = async (status) => {
     try {
-      const count = await syncPortalFromBot(ws, status);
+      const count = await syncPortalFromBot(ws, status, user?.uid);
       if (count) toast(t('assistantPortalApplied', count));
     } catch { /* Portal 課表更新失敗不影響機器人 */ }
   };
