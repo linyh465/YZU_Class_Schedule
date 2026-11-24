@@ -38,8 +38,9 @@ describe('課綱頁解析（全部重抓用）', () => {
   });
 
   it('沒設定 Office hour 時聯絡方式是空的', () => {
-    const empty = parseSyllabusHtml('<div id="Office_hour">本授課教師未設定 Office HourThis teacher did not setup his/her office hour</div>');
+    const empty = parseSyllabusHtml('<div id="Office_hour">本授課教師未設定 Office HourThis teacher did not setup his/her office hour</div><table id="Table8"><tr><td>1</td><td>Reference Book</td><td>中文</td><td>Book</td><td>無</td><td></td></tr></table>');
     assert.deepEqual(empty.contacts, []);
+    assert.deepEqual(empty.books, []);
   });
 
   it('課程清單上的教師介紹頁連結（只留元智網域，逗號串接的網址取第一個）', () => {

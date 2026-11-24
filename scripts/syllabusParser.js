@@ -79,7 +79,8 @@ export function parseBooks($) {
     const cells = $(row).children('td');
     if (cells.length < 5 || /^NO$/i.test(clean($(cells[0]).text()))) return;
     const title = clip($(cells[4]).text(), 300);
-    if (!title) return;
+    // 老師在書名欄填「無」或「None」時不算一本書。
+    if (!title || /^(無|没有|沒有|none|n\/?a|-+)$/i.test(title)) return;
     const href = String($(cells[5]).find('a').attr('href') || '');
     let link = '';
     try {
