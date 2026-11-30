@@ -122,3 +122,20 @@ describe('seatConfig.alertPolicy', () => {
     await assertFails(setDoc(doc(adminDb(), 'seatConfig/main'), config({ mode: 'always', levels: [], quietStart: '25:00', quietEnd: '07:00', quietLevels: [] })));
   });
 });
+
+describe('FEATURE-001 選課公告與時程版本', () => {
+  it('發布的時程任何人可讀單一學期，前端不能寫入或列出', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'registrationPublished/115-2'), { term: '115-2', version: 1, data: { term: '115-2', events: [] } }); });
+    await assertSucceeds(getDoc(doc(guestDb(), 'registrationPublished/115-2')));
+    await assertFails(getDocs(collection(guestDb(), 'registrationPublished')));
+    await assertFails(setDoc(doc(adminDb(), 'registrationPublished/115-2'), { term: '115-2', version: 9 }));
+    await assertFails(setDoc(doc(userDb(), 'registrationPublished/115-2'), { term: '115-2', version: 9 }));
+  });
+  it('公告來源、快照、版本與日誌只能由伺服器存取（連最高管理員的前端也不行）', async () => {
+    for (const path of ['announceSources/a', 'announceItems/a', 'announceSnapshots/a', 'announceRuns/a', 'registrationVersions/115-2_0001', 'registrationTerms/115-2']) {
+      await assertFails(getDoc(doc(adminDb(), path)));
+      await assertFails(setDoc(doc(adminDb(), path), { x: 1 }));
+      await assertFails(getDoc(doc(guestDb(), path)));
+    }
+  });
+});

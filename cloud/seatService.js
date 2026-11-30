@@ -30,6 +30,7 @@ import {
   boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
 } from './botLogic.js';
 import { getRegistrationInfo } from '../shared/registrationInfo.js';
+import { createAnnounceService } from './announceService.js';
 import { alertLevelOf, allowAlert } from '../shared/alertPolicy.js';
 import {
   auditRecord, extendUntil, isEmergencyStopped, isExpired, isIntervalDue, nextRunAt, normalizeEmergency, normalizePollerAction,
@@ -126,12 +127,12 @@ class HttpError extends Error {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = MAX_BODY) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new HttpError(413, 'seats/too-large');
+    if (size > limit) throw new HttpError(413, 'seats/too-large');
     chunks.push(chunk);
   }
   if (!size) return {};
@@ -263,6 +264,11 @@ async function audit(entry) {
 }
 
 const controlRef = () => db.doc('seatControl/config');
+// FEATURE-001：選課公告來源、爬蟲與時程版本管理（cloud/announceService.js）。第一次用到時才建立。
+let announceService = null;
+const announceApi = () => (announceService ??= createAnnounceService({
+  db, Timestamp, FieldValue, HttpError, audit, log, controlRef, loadControl, notifyAdmin: (text, level) => notifyAdmin(text, level),
+}));
 async function loadControl() {
   return (await controlRef().get()).data() || {};
 }
@@ -830,6 +836,8 @@ async function getAdminUid() {
 
 async function botStatus(user) {
   await requireCourseBot(user);
+  // 選課時段依管理員發布的時程判斷（每 5 分鐘最多讀一次）。
+  await announceApi().loadPublished(SYNC_TERM).catch(() => null);
   const admin = user.email === SUPER_ADMIN_EMAIL;
   const bot = (await botRef(user.uid).get()).data() || {};
   const term = SYNC_TERM;
@@ -1896,6 +1904,8 @@ async function tickLocked() {
   }
   const site = await loadSite();
   const grantCache = new Map();
+  // FEATURE-001：選課時段與截止提醒依管理員發布的時程（每 5 分鐘最多讀一次）。
+  await announceApi().loadPublished(SYNC_TERM).catch(() => null);
   // F3：選課清單確認截止提醒。
   await remindDeadlines(now, control).catch((error) => log('WARNING', 'Deadline reminder failed', { code: error?.code ?? null }));
   // 全校課程與課綱的定期抓取（管理員在 /admin「資料排程」設定）。
@@ -2009,6 +2019,11 @@ async function tickLocked() {
   const keepalive = site.flags.seatWatch
     ? await keepSessionsAlive(now, touched, started + TICK_BUDGET_MS, grantCache)
     : { kept: 0, expired: 0, removed: 0 };
+  // FEATURE-001：時間還夠時，爬一個到期的公告來源（只連元智大學官方網站的公開公告，不連選課系統）。
+  if (Date.now() < started + TICK_BUDGET_MS - 25_000) {
+    await announceApi().tick(now, started + TICK_BUDGET_MS - 5_000)
+      .catch((error) => log('WARNING', 'Announcement crawl failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) }));
+  }
   const summary = { checked: fetched.size, notified, bots: botsRan, catalogDepts, watchDepts: watchQueried.length, watchers: entries.length, ...keepalive };
   const durationMs = Date.now() - started;
   const [tickYear, tickSemester] = String(SYNC_TERM || '').split('-');
@@ -2510,6 +2525,19 @@ const routes = {
   'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request), await readJson(request)),
   'POST /api/seats/admin/emergency': async (request) => adminEmergency(await authenticate(request), await readJson(request)),
   'GET /api/seats/admin/catalog': async (request) => adminCatalog(await authenticate(request)),
+  'GET /api/seats/admin/announce': async (request) => {
+    const user = await authenticate(request);
+    requireAdmin(user);
+    const term = new URL(String(request.url || ''), 'http://local').searchParams.get('term') || SYNC_TERM;
+    if (!TERM_KEY.test(term)) throw new HttpError(400, 'announce/bad-request', '學期格式錯誤。');
+    return announceApi().dashboard(term);
+  },
+  'POST /api/seats/admin/announce': async (request) => {
+    const user = await authenticate(request);
+    requireAdmin(user);
+    // 一份完整的選課時程與規則（中文）約 20 KB；只有最高管理員可以送，上限放寬到 64 KB。
+    return announceApi().action(user, await readJson(request, 64 * 1024), SYNC_TERM);
+  },
   'POST /api/seats/admin/catalog': async (request) => adminCatalogAction(await authenticate(request), await readJson(request)),
   'POST /api/seats/tick': async (request) => { await verifyScheduler(request); return tick(); },
 };

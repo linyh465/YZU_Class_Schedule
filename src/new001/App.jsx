@@ -28,6 +28,7 @@ import { ColorsDialog, FeedbackDialog, GoogleCalendarDialog, ShortcutsDialog, St
 import { useCourseColors } from './colors.js';
 import { isPortalSheet } from './useWorkspace.js';
 import { getRegistrationInfo } from '../lib/registrationInfo.js';
+import { usePublishedRegistration } from '../lib/publishedRegistration.js';
 import { useI18n } from './i18n.js';
 import './new001.css';
 
@@ -82,6 +83,8 @@ function Inner({ account }) {
   const toast = useToast();
   const theme = useTheme();
   const ws = useWorkspace({ controller, t });
+  // FEATURE-001：管理員審核發布的選課時程與規則覆蓋內建資料（改變時重新繪製）。
+  usePublishedRegistration(ws.term);
   const seatsRaw = useSeats({ user, db, permissions, term: ws.term });
   const seatsAllowed = siteFlag(site, 'seatWatch');
   const seats = useMemo(() => (seatsAllowed ? seatsRaw : { ...seatsRaw, enabled: false }), [seatsAllowed, seatsRaw]);

@@ -107,6 +107,14 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // FEATURE-001：管理員審核發布的選課時程與規則。任何人可讀單一學期的文件；只有伺服器（Admin SDK）寫入。
+    // 公告來源、公告快照、爬蟲日誌與待審核版本（announce*、registrationVersions、registrationTerms）不開放給前端，
+    // 由下方「預設拒絕」擋下，只能透過 /api/seats/admin/announce（最高管理員）存取。
+    match /registrationPublished/{term} {
+      allow get: if term.matches('^[0-9]{3}-[1-3]$');
+      allow list, write: if false;
+    }
+
     // 選課人數歷史（F8）：每個系所一份 seatHistory/{學期}_{系所}，只有伺服器寫入。
     match /seatHistory/{id} {
       allow get: if signedInGoogle() && featureOn('seatQuery', false);
