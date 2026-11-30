@@ -2,6 +2,16 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.7.0 — 2026-11-30 — Export pagination, bot enrollment sync, announcement crawler, security hardening
+
+- Export (BUG-001): timetable row heights are computed per period from what each block needs, so course names and teachers wrap in full instead of being cut; export type is larger (course name 15→17 px, teacher 12→13.5 px), captures are always 2× and wait for web fonts. The on-screen week grid grows the periods that need it (up to 120 px).
+- Export (BUG-002): the course-type pill on the course list page has a fixed height and line height, so html2canvas no longer draws its text low.
+- Export (BUG-003): the course list and syllabus pages are measured block by block and packed into pages (`exportPaginate.packBlocks`) instead of slicing one tall image every A4 height; cards, text lines and table rows are never split, tables repeat their header with 「續上頁」, and every page shows 「第 n／N 頁」. A block taller than a page gets its own page and is scaled into A4 rather than cut.
+- Export: the detailed PDF's 「課程進度」 heading showed 「產生中 undefined/undefined」 (an i18n key was overridden by a function); a test now checks that keys keep the same type across dictionary layers. Exports no longer stall in a background tab.
+- Course bot (BUG-004): a course selected by the bot and later dropped in the official system stayed 「已選上」 forever and 「立即執行」 refused with 「所有組都已完成」. Each round now reads the official course list first; dropped courses are marked 「已退選」 (history kept), wait for 「重新排程」 (or are retried automatically with the new 「被退選時自動重新加選」 option), and courses added outside the bot are recognised without sending another add. New `POST /api/seats/bot/sync | reschedule | cancel`; the assistant shows actual enrollment, schedule state, next run, attempts, last result and history, and syncs on open. Read failures show 「無法確認」 and never count as a drop. Saving, rescheduling and cancelling share the bot lock with a running round.
+- Admin 選課公告 (FEATURE-001): announcement sources, a scheduled crawler with backoff and logs, change detection with snapshots, structured extraction into pending versions, diff/edit/approve/reject, and rollback; published versions (`registrationPublished/{term}`) override the built-in registration data on the site and in Cloud Run. The crawler only fetches `https://*.yzu.edu.tw` with SSRF protection.
+- Security: bot cooldowns are re-checked inside the lock, the crawler also rejects 6to4/Teredo/100::/64/192.88.99.0/24, all responses send `nosniff` and HSTS `includeSubDomains`, CSP `frame-src` is limited to this project, and super-admin requests check token revocation.
+
 ## 1.6.1 — 2026-11-24 — Full syllabus refresh with contacts, office hours and textbooks
 
 - Syllabus job now re-fetches every course's syllabus (about 1,600 requests, 45 minutes, 1.5 s apart) instead of only those without weekly content, since syllabi, grading, textbooks and office hours can change. Failed fetches keep the previous data. Job timeout 120 minutes, 1 GiB.
