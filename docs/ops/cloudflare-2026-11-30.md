@@ -31,6 +31,45 @@ Zone：`piyou.me`（Free 方案，Zone ID `7425ea527772ff317eab7b0c9fccc07d`）�
 - Cloud Scheduler 呼叫的是 Cloud Run 網址（OIDC），不經過 Cloudflare。
 - 速率限制（Free 方案 1 條）：同一 IP 每 10 秒對 `/api/` 超過 60 個請求即封鎖 10 秒。
 
+## 實際套用的設定（2026-11-30 20:36–20:38 台北時間）
+
+| 項目 | 新值 | ID |
+|---|---|---|
+| DNS `yzu-class` | `proxied: true`（橘雲） | record `4b34dc3553e8e617015edad80c4f0077` |
+| WAF 自訂規則「YZU Classes managed challenge (page navigations only)」 | Managed Challenge | ruleset `134064ee284c4528832587364109e225`、rule `893c012c747e4ff1af4d74ca262202d4` |
+| Rate limiting「YZU Classes API rate limit」 | `/api/` 同 IP 每 10 秒 60 次，超過封鎖 10 秒 | ruleset `fc48c2d21328402a865702dba72734dd`、rule `bcdef5d6bf5a4384bc0820d56de78ebc` |
+| Telegram webhook | `https://yzu-seats-jpq5lzun4q-de.a.run.app/api/seats/telegram/webhook` | `cloud/deploy_seats.sh` |
+
+WAF 規則運算式：
+
+```
+(http.host eq "yzu-class.piyou.me" and http.request.method eq "GET" and not cf.client.bot
+ and any(http.request.headers["sec-fetch-dest"][*] eq "document")
+ and not starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/__/")
+ and not starts_with(http.request.uri.path, "/.well-known/") and not starts_with(http.request.uri.path, "/catalog/")
+ and not starts_with(http.request.uri.path, "/data/") and not starts_with(http.request.uri.path, "/assets/")
+ and not starts_with(http.request.uri.path, "/icons/")
+ and not http.request.uri.path in {"/sw.js" "/version.json" "/manifest.webmanifest" "/robots.txt" "/favicon.svg"})
+```
+
+SSL 模式（full）、Security Level（medium）、Bot Fight Mode（開）、最低 TLS 版本等整個 zone 的設定沒有更動（會影響 gugugu.piyou.me）。
+
+## 驗證結果
+
+| 測試 | 結果 |
+|---|---|
+| 瀏覽器開啟 `/`、`/admin`、`/classic`（Sec-Fetch-Dest: document） | 403＋`cf-mitigated: challenge`，顯示「正在執行安全驗證」 |
+| 一般請求（非頁面導覽） | 200，不 Challenge |
+| `/api/seats/*`（未登入 401、public-stats 200）、`/__/auth/handler`、`/__/firebase/init.json`、`/.well-known/acme-challenge/*`、`/data/*`、`/version.json`、`/sw.js`、`/manifest.webmanifest` | 都沒有 Challenge |
+| 網頁內的 fetch 呼叫 API（經 Cloudflare） | 200，`server: cloudflare` |
+| http → https | 一次 301，沒有轉址迴圈 |
+| 安全標頭（CSP、HSTS includeSubDomains、nosniff） | 經 Cloudflare 後保留 |
+| Telegram webhook（getWebhookInfo） | 指向 Cloud Run，pending 0、沒有錯誤 |
+| Cloud Scheduler → `/api/seats/tick` | 每分鐘 200（直接呼叫 Cloud Run） |
+| Cloudflare 安全事件 | 記錄到 `managed_challenge`（firewallCustom） |
+
+未能代為完成：自動化瀏覽器被要求勾選「驗證您是人類」，依安全規範不能代為完成驗證碼。一般使用者以平常的瀏覽器開啟，通常會自動通過或勾選一次即可，請實際確認一次。
+
 ## 回復方法
 
 1. Cloudflare Dashboard → DNS → `yzu-class` 改回「DNS only」（灰雲）：流量立即回到直連 Firebase，WAF 與 Challenge 都不再作用。
