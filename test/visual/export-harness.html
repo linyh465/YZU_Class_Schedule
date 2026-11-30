@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <title>匯出視覺測試（僅開發環境）</title>
+  </head>
+  <body style="margin:0">
+    <!-- 只在 vite dev 使用，不在正式建置的 input 裡。window.runExport(scenario) 由 exportHarness.js 提供。 -->
+    <div id="out" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px"></div>
+    <script type="module" src="./exportHarness.js"></script>
+  </body>
+</html>
