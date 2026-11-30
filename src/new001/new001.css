@@ -289,6 +289,10 @@
 /* BUG-002：修別標籤固定高度與行高，html2canvas 截圖時文字不會往下偏、也和課名第一行對齊。 */
 .n1 .export-tag { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 26px; line-height: 1; font-size: 13px; padding: 0 11px; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
 .n1 .export-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* 圓角標籤文字的截圖校正（exportCapture.calibratePills 量出 --pill-shift）。 */
+.n1 .export-tag .pill-text, .n1 .export-cont .pill-text { position: relative; top: var(--pill-shift, 0px); }
+.n1.n1-pill-calibrate { background: #fff; }
+.n1.n1-pill-calibrate .export-tag { color: #000; border-color: #000; }
 /* BUG-003：分頁後的內容區（區塊之間的間距與分頁演算法共用 row-gap）。 */
 .n1 .export-flow { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .n1 .export-page.measuring .export-flow { overflow: visible; }
