@@ -127,6 +127,15 @@ export function reconcileEnrollment(bot, enrolled, now) {
         entries.push({ at, key: hit.key, event: 'external' });
         changes.push({ key: hit.key, groupId: group.id, from: previous?.state || 'pending', to: 'selected' });
       }
+      // 同一組換成另一班（例如在學校系統把 A 班換成 B 班）：之前選上、但已不在清單裡的班也要標示已退選，
+      // 否則 Portal 課表會兩班都留著。
+      for (const course of group.courses) {
+        if (course.key === hit.key || keys.has(course.key) || status[course.key]?.state !== 'selected') continue;
+        const old = status[course.key];
+        status[course.key] = { ...old, state: 'dropped', message: '選課清單裡已經找不到這一班（可能已在學校選課系統換班或退選）。', at, lastSelectedAt: old.at || null };
+        entries.push({ at, key: course.key, event: 'dropped' });
+        changes.push({ key: course.key, groupId: group.id, from: 'selected', to: 'dropped' });
+      }
       done.add(group.id);
       held.delete(group.id);
       continue;
