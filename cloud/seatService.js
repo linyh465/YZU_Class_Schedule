@@ -143,11 +143,9 @@ async function authenticate(request) {
   const match = String(request.headers.authorization || '').match(/^Bearer (.+)$/);
   if (!match) throw new HttpError(401, 'seats/unauthenticated');
   let token;
+  // 只驗證 token 的簽章與效期。不使用 verifyIdToken(token, true)（撤銷檢查）：它要呼叫 Firebase Auth API，
+  // 服務帳戶 yzu-seats-run 只有 Firestore 權限，呼叫會失敗，1.7.0 曾因此讓最高管理員的每個請求都回 401。
   try { token = await auth.verifyIdToken(match[1]); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
-  // 最高管理員的請求另外確認 token 沒有被撤銷（登出或停用後立即失效；一般使用者不多花這一次查詢）。
-  if (normalizeEmail(token.email) === SUPER_ADMIN_EMAIL) {
-    try { await auth.verifyIdToken(match[1], true); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
-  }
   if (token.firebase?.sign_in_provider !== 'google.com' || !token.email_verified) throw new HttpError(403, 'seats/forbidden');
   return { uid: token.uid, email: normalizeEmail(token.email) };
 }
