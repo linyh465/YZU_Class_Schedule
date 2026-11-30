@@ -264,7 +264,8 @@ export function createAnnounceService(deps) {
       sources.limit(MAX_SOURCES).get(),
       items.orderBy('changedAt', 'desc').limit(20).get(),
       runs.orderBy('at', 'desc').limit(30).get(),
-      versions.where('term', '==', term).limit(60).get(),
+      // 不加排序（避免需要複合索引），一學期最多讀 300 個版本後在記憶體排序。
+      versions.where('term', '==', term).limit(300).get(),
       versions.where('status', '==', 'pending').limit(30).get(),
     ]);
     const published = await loadPublished(term, { force: true });

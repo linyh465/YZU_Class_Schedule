@@ -953,7 +953,8 @@ async function putBotConfig(user, body) {
   await botRef(user.uid).set({
     ...config, active, doneGroups, heldGroups, email: user.email, windowOnly: body.windowOnly !== false, rearmOnDrop: body.rearmOnDrop === true,
     // 使用者按「暫停」或只儲存：記為 paused（不會被自動恢復）；啟動時清掉停止原因。
-    stopReason: active ? FieldValue.delete() : 'paused',
+    // 已經全部完成而停止的機器人只是儲存設定時保留 completed（之後偵測到退選或重新排程才能自動恢復）。
+    stopReason: active ? FieldValue.delete() : previous.stopReason === 'completed' && !previous.active ? 'completed' : 'paused',
     // 設定改了就從第一組重新輪；換學期時上學期的結果也一併清掉。
     resumeGroupId: FieldValue.delete(),
     // 儲存或啟動後，第一次失敗一定通知（之前通知過同樣的失敗也一樣）。
@@ -1007,7 +1008,7 @@ function botHttpError(error, label) {
 async function syncBotEnrollment(user, body) {
   await requireCourseBot(user);
   await requireRunning();
-  const bot = (await botRef(user.uid).get()).data() || {};
+  let bot = (await botRef(user.uid).get()).data() || {};
   if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
   const now = new Date();
   if (now.getTime() - (bot.lastSyncAt?.toMillis?.() || 0) < ENROLL_SYNC_COOLDOWN_MS) {
@@ -1023,6 +1024,7 @@ async function syncBotEnrollment(user, body) {
   try {
     // 取得鎖之後再檢查一次冷卻：兩個同時送出的請求不會都連到學校系統。
     const locked = (await botRef(user.uid).get()).data() || bot;
+    bot = locked;
     if (now.getTime() - (locked.lastSyncAt?.toMillis?.() || 0) < ENROLL_SYNC_COOLDOWN_MS) {
       if (body?.auto === true) return botStatus(user);
       throw new HttpError(429, 'bot/too-soon', '一分鐘內只能同步一次。');
@@ -1075,8 +1077,12 @@ async function rescheduleBotGroup(user, body) {
     const next = rescheduleGroup(bot, groupId, now);
     if (!next) throw new HttpError(404, 'bot/no-targets', '找不到這一組，請重新整理後再試。');
     const resume = bot.stopReason === 'completed' && Boolean(bot.sealedCredentials);
+    // set(merge) 會深度合併 map：被移除的已通知紀錄要明確寫 FieldValue.delete() 才會刪掉。
+    const removedNotices = Object.keys(bot.failureNotices || {}).filter((key) => !(key in next.failureNotices));
     await botRef(user.uid).set({
-      ...next, resumeGroupId: FieldValue.delete(),
+      ...next,
+      failureNotices: Object.fromEntries(removedNotices.map((key) => [key, FieldValue.delete()])),
+      resumeGroupId: FieldValue.delete(),
       ...(resume ? { active: true, stopReason: FieldValue.delete() } : {}),
       log: appendLog(bot.log, `已重新排程：${(bot.groups.find((group) => group.id === groupId)?.courses || []).map((course) => course.key.replace('_', ' ')).join('、')}${resume ? '，機器人恢復執行' : ''}。`, now),
       updatedAt: FieldValue.serverTimestamp(),
@@ -1294,7 +1300,7 @@ async function dropBotCourse(user, body) {
   if (!COURSE_KEY.test(target)) throw new HttpError(400, 'bot/bad-request', '課號格式錯誤。');
   if (body?.confirm !== true) throw new HttpError(400, 'bot/bad-request', '請先確認要退選。');
   const snap = await botRef(user.uid).get();
-  const bot = snap.data() || {};
+  let bot = snap.data() || {};
   if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
   const now = new Date();
   if (now.getTime() - (bot.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
@@ -1303,7 +1309,9 @@ async function dropBotCourse(user, body) {
   const name = target.replace('_', ' ');
   try {
     // 取得鎖之後再檢查一次冷卻（兩個同時送出的退選請求只會執行一個）。
-    const locked = (await botRef(user.uid).get()).data() || {};
+    // 之後的帳密、cookie、紀錄與狀態都用鎖內讀到的最新資料，不會蓋掉同時完成的一輪結果。
+    bot = (await botRef(user.uid).get()).data() || bot;
+    const locked = bot;
     if (now.getTime() - (locked.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
     await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now) }, { merge: true });
     let credentials;
@@ -1465,7 +1473,9 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
         if (state.rearmOnDrop !== true || !(state.doneGroups || []).length) {
           update.active = false;
           update.stopReason = 'completed';
-          note('所有組都已完成，機器人停止。');
+          note((state.heldGroups || []).length
+            ? '沒有等待加選的組（已退選的組按「重新排程」才會再加選），機器人停止。'
+            : '所有組都已完成，機器人停止。');
         }
         throw Object.assign(new Error('nothing-to-do'), { code: 'bot/nothing-to-do' });
       }

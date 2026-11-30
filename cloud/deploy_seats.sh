@@ -118,11 +118,12 @@ else
   gcp scheduler jobs create http "$schedule" "${scheduler_options[@]}" --headers='Content-Type=application/json'
 fi
 
+# Telegram webhook 直接指向 Cloud Run 網址（以 secret token 驗證），不經過網站網域前面的 Cloudflare 安全驗證與 Bot Fight Mode。
 if has_secret telegram-bot-token && has_secret telegram-webhook-secret; then
   token="$(gcp secrets versions access latest --secret=telegram-bot-token)"
   hook_secret="$(gcp secrets versions access latest --secret=telegram-webhook-secret)"
   curl -sS --max-time 15 "https://api.telegram.org/bot${token}/setWebhook" \
-    --data-urlencode "url=https://yzu-class.piyou.me/api/seats/telegram/webhook" \
+    --data-urlencode "url=${url}/api/seats/telegram/webhook" \
     --data-urlencode "secret_token=${hook_secret}" --data-urlencode 'allowed_updates=["message"]' >/dev/null
   unset token hook_secret
   printf 'Telegram webhook set.\n'
