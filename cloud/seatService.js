@@ -24,11 +24,13 @@ import { createCaptchaReader } from './captchaOcr.js';
 import { createMailer } from './mailer.js';
 import { NOTIFY_KIND_KEYS, allowedNotifyKinds, normalizeNotifyPrefs, wantsEmail } from '../shared/notifyKinds.js';
 import {
-  BOT_MIN_INTERVAL_MIN, CAPTCHA_FAIL_LIMIT, appendLog, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
+  BOT_MIN_INTERVAL_MIN, CAPTCHA_FAIL_LIMIT, ENROLL_SYNC_COOLDOWN_MS, appendHistory, appendLog, markDropped, nextBotRunMs, reconcileEnrollment,
+  rescheduleGroup, scheduleState, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
   nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
   boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
 } from './botLogic.js';
 import { getRegistrationInfo } from '../shared/registrationInfo.js';
+import { createAnnounceService } from './announceService.js';
 import { alertLevelOf, allowAlert } from '../shared/alertPolicy.js';
 import {
   auditRecord, extendUntil, isEmergencyStopped, isExpired, isIntervalDue, nextRunAt, normalizeEmergency, normalizePollerAction,
@@ -125,12 +127,12 @@ class HttpError extends Error {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = MAX_BODY) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new HttpError(413, 'seats/too-large');
+    if (size > limit) throw new HttpError(413, 'seats/too-large');
     chunks.push(chunk);
   }
   if (!size) return {};
@@ -142,6 +144,10 @@ async function authenticate(request) {
   if (!match) throw new HttpError(401, 'seats/unauthenticated');
   let token;
   try { token = await auth.verifyIdToken(match[1]); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
+  // 最高管理員的請求另外確認 token 沒有被撤銷（登出或停用後立即失效；一般使用者不多花這一次查詢）。
+  if (normalizeEmail(token.email) === SUPER_ADMIN_EMAIL) {
+    try { await auth.verifyIdToken(match[1], true); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
+  }
   if (token.firebase?.sign_in_provider !== 'google.com' || !token.email_verified) throw new HttpError(403, 'seats/forbidden');
   return { uid: token.uid, email: normalizeEmail(token.email) };
 }
@@ -262,6 +268,11 @@ async function audit(entry) {
 }
 
 const controlRef = () => db.doc('seatControl/config');
+// FEATURE-001：選課公告來源、爬蟲與時程版本管理（cloud/announceService.js）。第一次用到時才建立。
+let announceService = null;
+const announceApi = () => (announceService ??= createAnnounceService({
+  db, Timestamp, FieldValue, HttpError, audit, log, controlRef, loadControl, notifyAdmin: (text, level) => notifyAdmin(text, level),
+}));
 async function loadControl() {
   return (await controlRef().get()).data() || {};
 }
@@ -829,12 +840,20 @@ async function getAdminUid() {
 
 async function botStatus(user) {
   await requireCourseBot(user);
+  // 選課時段依管理員發布的時程判斷（每 5 分鐘最多讀一次）。
+  await announceApi().loadPublished(SYNC_TERM).catch(() => null);
   const admin = user.email === SUPER_ADMIN_EMAIL;
   const bot = (await botRef(user.uid).get()).data() || {};
   const term = SYNC_TERM;
   const sync = term ? (await db.doc(`seatSync/${term}`).get()).data() || {} : {};
   const synced = Object.values(sync.synced || {}).map((value) => value.toMillis());
   const session = await loadSession(user.uid);
+  const window = (() => {
+    const [academicYear, semester] = String(bot.term || term || '').split('-');
+    const windows = selectionWindows(getRegistrationInfo({ academicYear, semester }));
+    const next = nextWindow(windows, new Date());
+    return { state: windowState(windows, new Date()), start: next ? new Date(next.start).toISOString() : null, end: next?.end ? new Date(next.end).toISOString() : null };
+  })();
   return {
     credentialsSet: Boolean(bot.sealedCredentials),
     accountHint: bot.accountHint || '',
@@ -848,14 +867,21 @@ async function botStatus(user) {
     lastRunAt: toIso(bot.lastRunAt),
     pausedUntil: toIso(bot.pausedUntil),
     windowOnly: bot.windowOnly !== false,
-    window: (() => {
-      const [academicYear, semester] = String(bot.term || term || '').split('-');
-      const windows = selectionWindows(getRegistrationInfo({ academicYear, semester }));
-      const next = nextWindow(windows, new Date());
-      return { state: windowState(windows, new Date()), start: next ? new Date(next.start).toISOString() : null, end: next?.end ? new Date(next.end).toISOString() : null };
+    window,
+    nextRunAt: (() => {
+      const next = nextBotRunMs(bot, Date.now(), window);
+      return next ? new Date(next).toISOString() : null;
     })(),
     captchaFails: Number(bot.captchaFails) || 0,
     check: bot.check || null,
+    // BUG-004：實際選課狀態（課程清單）、排程狀態與歷史紀錄。
+    heldGroups: bot.heldGroups || [],
+    rearmOnDrop: bot.rearmOnDrop === true,
+    stopReason: bot.stopReason || null,
+    scheduleState: scheduleState(bot),
+    enrollment: bot.enrollment || null,
+    lastSyncAt: toIso(bot.lastSyncAt),
+    history: (bot.history || []).slice(-30),
     // 全校人數同步用的是最高管理員的學校登入，只顯示給最高管理員。
     sync: !admin ? null : {
       term,
@@ -907,8 +933,12 @@ async function putBotConfig(user, body) {
   await requireCourseBot(user);
   let config;
   try { config = normalizeBotConfig(body); } catch (error) { throw new HttpError(400, error.code, error.message); }
-  const previous = (await botRef(user.uid).get()).data() || {};
   const active = body.active === true;
+  // R2／BUG-004：和執行中的一輪共用鎖，避免這一輪用舊的設定寫回狀態、蓋掉剛儲存的設定。
+  const release = await acquireBotLock(user.uid, 30_000);
+  if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再儲存。');
+  try {
+  const previous = (await botRef(user.uid).get()).data() || {};
   if (active && !previous.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
   // 同一學期、組的內容沒變才保留「已完成」；換學期或改過的組重新嘗試（課號不含學期，跨學期會撞號）。
   const sameTerm = previous.term === config.term;
@@ -916,10 +946,15 @@ async function putBotConfig(user, body) {
     const old = (previous.groups || []).find((item) => item.id === group.id);
     return old && old.courses.map((c) => c.key).join('|') === group.courses.map((c) => c.key).join('|');
   };
-  const doneGroups = sameTerm ? (previous.doneGroups || []).filter((id) => config.groups.some((group) => group.id === id && sameGroup(group))) : [];
+  const keep = (list) => (sameTerm ? (list || []).filter((id) => config.groups.some((group) => group.id === id && sameGroup(group))) : []);
+  const doneGroups = keep(previous.doneGroups);
+  const heldGroups = keep(previous.heldGroups);
   const now = new Date();
   await botRef(user.uid).set({
-    ...config, active, doneGroups, email: user.email, windowOnly: body.windowOnly !== false,
+    ...config, active, doneGroups, heldGroups, email: user.email, windowOnly: body.windowOnly !== false, rearmOnDrop: body.rearmOnDrop === true,
+    // 使用者按「暫停」或只儲存：記為 paused（不會被自動恢復）；啟動時清掉停止原因。
+    // 已經全部完成而停止的機器人只是儲存設定時保留 completed（之後偵測到退選或重新排程才能自動恢復）。
+    stopReason: active ? FieldValue.delete() : previous.stopReason === 'completed' && !previous.active ? 'completed' : 'paused',
     // 設定改了就從第一組重新輪；換學期時上學期的結果也一併清掉。
     resumeGroupId: FieldValue.delete(),
     // 儲存或啟動後，第一次失敗一定通知（之前通知過同樣的失敗也一樣）。
@@ -929,6 +964,153 @@ async function putBotConfig(user, body) {
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   if (active && config.intervalMin < 5) await controlRef().set({ fastTick: true }, { merge: true });
+  } finally {
+    await release();
+  }
+  return botStatus(user);
+}
+
+/** 解密帳密與 cookie，登入失效時自動重新登入一次後執行 fn(client, jar)。回傳 { result, jar }。 */
+async function withBotSession(uid, bot, fn) {
+  let credentials;
+  try { credentials = openJson(bot.sealedCredentials, key, credentialContext(uid)); } catch {
+    throw new HttpError(409, 'bot/no-credentials', '帳密無法解密，請重新設定帳密。');
+  }
+  let jar = null;
+  try { jar = bot.sealedJar ? openJson(bot.sealedJar, key, jarContext(uid)) : null; } catch { jar = null; }
+  const client = getBotClient();
+  try {
+    if (!jar) jar = await client.login(credentials);
+    return { result: await fn(client, jar), jar };
+  } catch (error) {
+    if (error?.code !== 'bot/session-expired') throw error;
+    jar = await client.login(credentials);
+    return { result: await fn(client, jar), jar };
+  }
+}
+
+function botHttpError(error, label) {
+  if (error instanceof HttpError) return error;
+  if (error instanceof BotError) {
+    const status = ['bot/credentials', 'bot/closed', 'bot/out-of-period'].includes(error.code) ? 409 : 502;
+    return new HttpError(status, error.code, error.message);
+  }
+  log('ERROR', `Bot ${label} failed`, { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) });
+  return new HttpError(502, 'bot/error', `${label === 'sync' ? '同步選課狀態' : label}失敗：${String(error?.message || '未知錯誤').slice(0, 120)}`);
+}
+
+/**
+ * BUG-004：同步實際選課狀態。登入選課系統、只讀取「課程清單」，以它為準更新機器人的狀態：
+ * 曾經選上但已退選的課標示為「已退選」、所屬的組移出已完成（不會再擋住重新加選）；在學校系統自己選上的課標示為已選上。
+ * 讀不到課程清單（網路、登入、系統關閉）時不改任何選課狀態，只記錄錯誤，畫面顯示「無法確認」。
+ * body.auto：使用者進入頁面時自動同步，冷卻中直接回傳目前狀態而不報錯。
+ */
+async function syncBotEnrollment(user, body) {
+  await requireCourseBot(user);
+  await requireRunning();
+  let bot = (await botRef(user.uid).get()).data() || {};
+  if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
+  const now = new Date();
+  if (now.getTime() - (bot.lastSyncAt?.toMillis?.() || 0) < ENROLL_SYNC_COOLDOWN_MS) {
+    if (body?.auto === true) return botStatus(user);
+    throw new HttpError(429, 'bot/too-soon', '一分鐘內只能同步一次。');
+  }
+  const release = await acquireBotLock(user.uid);
+  if (!release) {
+    if (body?.auto === true) return botStatus(user);
+    throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
+  }
+  const started = Date.now();
+  try {
+    // 取得鎖之後再檢查一次冷卻：兩個同時送出的請求不會都連到學校系統。
+    const locked = (await botRef(user.uid).get()).data() || bot;
+    bot = locked;
+    if (now.getTime() - (locked.lastSyncAt?.toMillis?.() || 0) < ENROLL_SYNC_COOLDOWN_MS) {
+      if (body?.auto === true) return botStatus(user);
+      throw new HttpError(429, 'bot/too-soon', '一分鐘內只能同步一次。');
+    }
+    await botRef(user.uid).set({ lastSyncAt: Timestamp.fromDate(now) }, { merge: true });
+    const { result: enrolled, jar } = await withBotSession(user.uid, locked, (client, session) => client.readEnrollment(session));
+    // 在鎖裡重新讀一次，確保用最新的設定比對。
+    const fresh = (await botRef(user.uid).get()).data() || locked;
+    const applied = reconcileEnrollment(fresh, enrolled, now);
+    const dropped = applied.changes.filter((change) => change.to === 'dropped');
+    let logEntries = appendLog(fresh.log, `同步實際選課狀態：${applied.changes.length ? applied.changes.map((change) => `${change.key.replace('_', ' ')} ${change.to === 'dropped' ? '已退選' : '已選上'}`).join('、') : '沒有變動'}。`, now);
+    const update = {
+      lastSyncAt: Timestamp.fromDate(now), sealedJar: sealJson(jar, key, jarContext(user.uid)),
+      enrollment: { at: now.toISOString(), ok: true, keys: applied.enrolledTargets, lastError: null },
+      status: applied.status, doneGroups: applied.doneGroups, heldGroups: applied.heldGroups, history: applied.history,
+    };
+    // 使用者開啟「被退選時自動重新加選」、且機器人是因為全部完成才停止的：恢復排程（使用者暫停或取消的不會被恢復）。
+    if (dropped.length && fresh.rearmOnDrop === true && fresh.stopReason === 'completed' && !fresh.active) {
+      update.active = true;
+      update.stopReason = FieldValue.delete();
+      logEntries = appendLog(logEntries, '偵測到已退選，依設定恢復加選排程。', now);
+    }
+    update.log = logEntries;
+    await botRef(user.uid).set(update, { merge: true });
+    await audit({ kind: 'bot-sync', system: 'isdna1', uid: user.uid, email: user.email, term: fresh.term || '', trigger: body?.auto ? 'page' : 'user', count: applied.changes.length, detail: '只讀課程清單、不加選或退選', durationMs: Date.now() - started });
+    return { ...(await botStatus(user)), sync: { changes: applied.changes.length, dropped: dropped.map((change) => change.key) } };
+  } catch (error) {
+    const mapped = botHttpError(error, 'sync');
+    await botRef(user.uid).set({
+      lastSyncAt: Timestamp.fromDate(now),
+      enrollment: { ...(bot.enrollment || {}), lastError: { at: now.toISOString(), code: mapped.code, message: String(mapped.message || '').slice(0, 160) } },
+    }, { merge: true });
+    await audit({ kind: 'bot-sync', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: body?.auto ? 'page' : 'user', ok: false, code: mapped.code });
+    throw mapped;
+  } finally {
+    await release();
+  }
+}
+
+/** BUG-004：使用者按「重新排程」：這一組重新加入加選排程。機器人是因為全部完成才停止的，會一併恢復執行。 */
+async function rescheduleBotGroup(user, body) {
+  await requireCourseBot(user);
+  const groupId = String(body?.groupId || '');
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(groupId)) throw new HttpError(400, 'bot/bad-request', '組的代碼錯誤。');
+  const release = await acquireBotLock(user.uid, 30_000);
+  if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
+  try {
+    const bot = (await botRef(user.uid).get()).data() || {};
+    const now = new Date();
+    const next = rescheduleGroup(bot, groupId, now);
+    if (!next) throw new HttpError(404, 'bot/no-targets', '找不到這一組，請重新整理後再試。');
+    const resume = bot.stopReason === 'completed' && Boolean(bot.sealedCredentials);
+    // set(merge) 會深度合併 map：被移除的已通知紀錄要明確寫 FieldValue.delete() 才會刪掉。
+    const removedNotices = Object.keys(bot.failureNotices || {}).filter((key) => !(key in next.failureNotices));
+    await botRef(user.uid).set({
+      ...next,
+      failureNotices: Object.fromEntries(removedNotices.map((key) => [key, FieldValue.delete()])),
+      resumeGroupId: FieldValue.delete(),
+      ...(resume ? { active: true, stopReason: FieldValue.delete() } : {}),
+      log: appendLog(bot.log, `已重新排程：${(bot.groups.find((group) => group.id === groupId)?.courses || []).map((course) => course.key.replace('_', ' ')).join('、')}${resume ? '，機器人恢復執行' : ''}。`, now),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    await audit({ kind: 'bot-reschedule', system: 'yzu', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user', detail: groupId });
+  } finally {
+    await release();
+  }
+  return botStatus(user);
+}
+
+/** BUG-004：取消加選排程：停止機器人並清除要加選的課與結果（歷史紀錄保留）。帳密不受影響。 */
+async function cancelBot(user) {
+  await requireCourseBot(user);
+  const release = await acquireBotLock(user.uid, 30_000);
+  if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
+  try {
+    const bot = (await botRef(user.uid).get()).data() || {};
+    const now = new Date();
+    await botRef(user.uid).set({
+      active: false, stopReason: 'cancelled', groups: [], doneGroups: [], heldGroups: [], status: FieldValue.delete(), failureNotices: {},
+      resumeGroupId: FieldValue.delete(), history: appendHistory(bot.history, [{ at: now.toISOString(), key: '', event: 'cancelled' }]),
+      log: appendLog(bot.log, '已取消加選排程。', now), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    await audit({ kind: 'bot-cancel', system: 'yzu', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user' });
+  } finally {
+    await release();
+  }
   return botStatus(user);
 }
 
@@ -938,7 +1120,9 @@ async function runBotNow(user) {
   const snap = await botRef(user.uid).get();
   const bot = snap.data() || {};
   if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
-  if (!pendingGroups(bot).length) throw new HttpError(409, 'bot/no-targets', (bot.groups || []).length ? '所有組都已完成。' : '還沒有要加選的課：請先勾選課程並按「儲存」或「啟動」。');
+  // BUG-004：所有組都完成時仍可執行（這一輪會先讀課程清單，發現已退選的課就不再擋住）；只有完全沒有目標才拒絕。
+  if (!(bot.groups || []).length) throw new HttpError(409, 'bot/no-targets', '還沒有要加選的課：請先勾選課程並按「儲存」或「啟動」。');
+  if (!pendingGroups(bot).length && !(bot.doneGroups || []).length) throw new HttpError(409, 'bot/no-targets', '沒有等待加選的組：已退選的組請先按「重新排程」。');
   const last = bot.lastRunAt?.toMillis?.() || 0;
   if (Date.now() - last < BOT_MIN_INTERVAL_MIN * 60_000) {
     throw new HttpError(429, 'bot/too-soon', `距離上次執行不到 ${BOT_MIN_INTERVAL_MIN} 分鐘。`);
@@ -1116,7 +1300,7 @@ async function dropBotCourse(user, body) {
   if (!COURSE_KEY.test(target)) throw new HttpError(400, 'bot/bad-request', '課號格式錯誤。');
   if (body?.confirm !== true) throw new HttpError(400, 'bot/bad-request', '請先確認要退選。');
   const snap = await botRef(user.uid).get();
-  const bot = snap.data() || {};
+  let bot = snap.data() || {};
   if (!bot.sealedCredentials) throw new HttpError(409, 'bot/no-credentials', '請先設定選課系統帳密。');
   const now = new Date();
   if (now.getTime() - (bot.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
@@ -1124,6 +1308,12 @@ async function dropBotCourse(user, body) {
   if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
   const name = target.replace('_', ' ');
   try {
+    // 取得鎖之後再檢查一次冷卻（兩個同時送出的退選請求只會執行一個）。
+    // 之後的帳密、cookie、紀錄與狀態都用鎖內讀到的最新資料，不會蓋掉同時完成的一輪結果。
+    bot = (await botRef(user.uid).get()).data() || bot;
+    const locked = bot;
+    if (now.getTime() - (locked.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
+    await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now) }, { merge: true });
     let credentials;
     try { credentials = openJson(bot.sealedCredentials, key, credentialContext(user.uid)); } catch {
       throw new HttpError(409, 'bot/no-credentials', '帳密無法解密，請重新設定帳密。');
@@ -1143,7 +1333,11 @@ async function dropBotCourse(user, body) {
     const text = result.status === 'dropped' ? `已退選 ${name}（${result.message}）。`
       : result.status === 'not-enrolled' ? `${name} 不在選課清單裡（可能已經退選）。`
         : `退選 ${name} 沒有成功：${result.message}`;
-    await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now), sealedJar: sealJson(jar, key, jarContext(user.uid)), log: appendLog(bot.log, text, now) }, { merge: true });
+    // BUG-004：退選成功（或清單裡本來就沒有）時，機器人不再把這門課當成已選上；使用者自己退的，不會自動加回。
+    const marked = result.status === 'dropped' || result.status === 'not-enrolled' ? markDropped(bot, target, now) : null;
+    await botRef(user.uid).set({
+      lastDropAt: Timestamp.fromDate(now), sealedJar: sealJson(jar, key, jarContext(user.uid)), log: appendLog(bot.log, text, now), ...(marked || {}),
+    }, { merge: true });
     await audit({ kind: 'bot-drop', system: 'isdna1', uid: user.uid, email: user.email, term: bot.term || '', trigger: 'user', ok: result.status === 'dropped', code: result.status, detail: name });
     await notifyBotOwner(user.uid, { ...bot, email: user.email }, result.status === 'dropped' ? 'botSelected' : 'botFailed', `退選：${name}`, `【選課機器人】${text}`);
     return { ...(await botStatus(user)), drop: { key: target, status: result.status, message: text } };
@@ -1230,16 +1424,64 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
   }
   let jar = null;
   try { jar = bot.sealedJar ? openJson(bot.sealedJar, key, jarContext(uid)) : null; } catch { jar = null; }
-  const groups = rotateGroups(pendingGroups(bot), bot.resumeGroupId);
+  let state = bot;
+  let groups = [];
   try {
-    if (!groups.length) {
+    if (!(bot.groups || []).length) {
       update.active = false;
-      note((bot.groups || []).length ? '所有組都已完成，機器人停止。' : '還沒有勾選要加選的課，機器人停止。請在清單勾選課程後按「啟動」。');
+      note('還沒有勾選要加選的課，機器人停止。請在清單勾選課程後按「啟動」。');
     } else {
       if (!jar) { jar = await login(); note('已登入選課系統。'); }
+      // BUG-004：加選前先讀課程清單（學校系統的實際結果為準）。曾經選上但已退選的課不再被當成完成；
+      // 讀不到（網路錯誤等）時沿用上次的狀態，不會把課誤判成已退選。
+      let enrolled = null;
+      try {
+        enrolled = await client.readEnrollment(jar);
+      } catch (error) {
+        if (error?.code === 'bot/session-expired') {
+          jar = await login();
+          note('登入逾時，已重新登入。');
+          enrolled = await client.readEnrollment(jar);
+        } else if (error instanceof BotError && error.code !== 'bot/error') {
+          throw error;
+        } else {
+          note('無法讀取課程清單，本輪沿用上次的選課狀態。');
+          update.enrollment = { ...(bot.enrollment || {}), lastError: { at: now.toISOString(), code: 'bot/error', message: String(error?.message || '').slice(0, 160) } };
+        }
+      }
+      if (enrolled) {
+        const reconciled = reconcileEnrollment(state, enrolled, now);
+        state = { ...state, status: reconciled.status, doneGroups: reconciled.doneGroups, heldGroups: reconciled.heldGroups, history: reconciled.history };
+        Object.assign(update, {
+          status: reconciled.status, doneGroups: reconciled.doneGroups, heldGroups: reconciled.heldGroups, history: reconciled.history,
+          enrollment: { at: now.toISOString(), ok: true, keys: reconciled.enrolledTargets, lastError: null }, lastSyncAt: Timestamp.fromDate(now),
+        });
+        for (const change of reconciled.changes) {
+          const course = (state.groups || []).flatMap((group) => group.courses).find((item) => item.key === change.key);
+          if (change.to === 'dropped') {
+            const text = `${change.key.replace('_', ' ')}：課程清單裡已經找不到（可能已在學校系統退選）${state.rearmOnDrop === true ? '，依設定重新嘗試加選' : '，按「重新排程」才會再加選'}。`;
+            note(text);
+            await notifyBotOwner(uid, bot, 'botFailed', `已退選：${course?.name || change.key}`, `【選課機器人】${course?.name || change.key}（${text}）`);
+          } else {
+            note(`${change.key.replace('_', ' ')}：已在課程清單中。`);
+          }
+        }
+      }
+      groups = rotateGroups(pendingGroups(state), state.resumeGroupId);
+      if (!groups.length) {
+        // 全部完成：開啟「被退選時自動重新加選」時繼續監看（每 15 分鐘讀一次清單），否則停止。
+        if (state.rearmOnDrop !== true || !(state.doneGroups || []).length) {
+          update.active = false;
+          update.stopReason = 'completed';
+          note((state.heldGroups || []).length
+            ? '沒有等待加選的組（已退選的組按「重新排程」才會再加選），機器人停止。'
+            : '所有組都已完成，機器人停止。');
+        }
+        throw Object.assign(new Error('nothing-to-do'), { code: 'bot/nothing-to-do' });
+      }
       let results;
       try {
-        results = await client.selectCourses(jar, groups, { deadline });
+        results = await client.selectCourses(jar, groups, { deadline, enrolled });
       } catch (error) {
         if (error?.code !== 'bot/session-expired') throw error;
         results = [{ status: 'relogin' }];
@@ -1250,10 +1492,11 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
         results = await client.selectCourses(jar, groups, { deadline });
       }
       attempted = results.filter((result) => result.key).map((result) => `${result.key}:${result.status}`);
-      const applied = applyBotResults(bot, results.filter((result) => result.status !== 'relogin'), now, { force: trigger === 'user' });
+      const applied = applyBotResults(state, results.filter((result) => result.status !== 'relogin'), now, { force: trigger === 'user' });
       update.status = applied.status;
       update.doneGroups = applied.doneGroups;
       update.failureNotices = applied.failureNotices;
+      update.history = appendHistory(state.history, applied.history);
       // 下一輪從這輪沒試到（或試到一半）的組開始。
       update.resumeGroupId = nextResumeGroup(groups, results) || FieldValue.delete();
       for (const result of results) if (result.key) note(`${result.key.replace('_', ' ')}：${result.message || result.status}`);
@@ -1275,15 +1518,18 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
         update.active = false;
         note('換班時原本的課沒能加回，機器人已停止，請立刻到選課系統確認。');
       }
-      if (applied.doneGroups.length >= (bot.groups || []).length) {
+      if (!pendingGroups({ ...state, doneGroups: applied.doneGroups }).length && state.rearmOnDrop !== true) {
         update.active = false;
+        update.stopReason = 'completed';
         note('所有組都已完成，機器人停止。');
       }
     }
   } catch (error) {
-    const code = error instanceof BotError ? error.code : 'bot/error';
+    const code = error instanceof BotError ? error.code : error?.code === 'bot/nothing-to-do' ? null : 'bot/error';
     failure = code;
-    if (code === 'bot/captcha') {
+    if (code === null) {
+      // 沒有要加選的組（全部完成或等使用者重新排程）：不是錯誤，上面已經記錄。
+    } else if (code === 'bot/captcha') {
       // R1：驗證碼連續辨識失敗達上限就暫停，避免一直送錯碼被學校鎖帳號。
       const fails = (Number(bot.captchaFails) || 0) + 1;
       update.captchaFails = fails;
@@ -1683,6 +1929,8 @@ async function tickLocked() {
   }
   const site = await loadSite();
   const grantCache = new Map();
+  // FEATURE-001：選課時段與截止提醒依管理員發布的時程（每 5 分鐘最多讀一次）。
+  await announceApi().loadPublished(SYNC_TERM).catch(() => null);
   // F3：選課清單確認截止提醒。
   await remindDeadlines(now, control).catch((error) => log('WARNING', 'Deadline reminder failed', { code: error?.code ?? null }));
   // 全校課程與課綱的定期抓取（管理員在 /admin「資料排程」設定）。
@@ -1796,6 +2044,11 @@ async function tickLocked() {
   const keepalive = site.flags.seatWatch
     ? await keepSessionsAlive(now, touched, started + TICK_BUDGET_MS, grantCache)
     : { kept: 0, expired: 0, removed: 0 };
+  // FEATURE-001：時間還夠時，爬一個到期的公告來源（只連元智大學官方網站的公開公告，不連選課系統）。
+  if (Date.now() < started + TICK_BUDGET_MS - 25_000) {
+    await announceApi().tick(now, started + TICK_BUDGET_MS - 5_000)
+      .catch((error) => log('WARNING', 'Announcement crawl failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) }));
+  }
   const summary = { checked: fetched.size, notified, bots: botsRan, catalogDepts, watchDepts: watchQueried.length, watchers: entries.length, ...keepalive };
   const durationMs = Date.now() - started;
   const [tickYear, tickSemester] = String(SYNC_TERM || '').split('-');
@@ -2289,11 +2542,27 @@ const routes = {
   'POST /api/seats/bot/schedule': async (request) => botSchedule(await authenticate(request)),
   'POST /api/seats/bot/check': async (request) => checkBotCourses(await authenticate(request), await readJson(request)),
   'POST /api/seats/bot/drop': async (request) => dropBotCourse(await authenticate(request), await readJson(request)),
+  'POST /api/seats/bot/sync': async (request) => syncBotEnrollment(await authenticate(request), await readJson(request)),
+  'POST /api/seats/bot/reschedule': async (request) => rescheduleBotGroup(await authenticate(request), await readJson(request)),
+  'POST /api/seats/bot/cancel': async (request) => cancelBot(await authenticate(request)),
   'GET /api/seats/admin/overview': async (request) => adminOverview(await authenticate(request)),
   'GET /api/seats/admin/audit': async (request) => adminAudit(await authenticate(request), request),
   'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request), await readJson(request)),
   'POST /api/seats/admin/emergency': async (request) => adminEmergency(await authenticate(request), await readJson(request)),
   'GET /api/seats/admin/catalog': async (request) => adminCatalog(await authenticate(request)),
+  'GET /api/seats/admin/announce': async (request) => {
+    const user = await authenticate(request);
+    requireAdmin(user);
+    const term = new URL(String(request.url || ''), 'http://local').searchParams.get('term') || SYNC_TERM;
+    if (!TERM_KEY.test(term)) throw new HttpError(400, 'announce/bad-request', '學期格式錯誤。');
+    return announceApi().dashboard(term);
+  },
+  'POST /api/seats/admin/announce': async (request) => {
+    const user = await authenticate(request);
+    requireAdmin(user);
+    // 一份完整的選課時程與規則（中文）約 20 KB；只有最高管理員可以送，上限放寬到 64 KB。
+    return announceApi().action(user, await readJson(request, 64 * 1024), SYNC_TERM);
+  },
   'POST /api/seats/admin/catalog': async (request) => adminCatalogAction(await authenticate(request), await readJson(request)),
   'POST /api/seats/tick': async (request) => { await verifyScheduler(request); return tick(); },
 };

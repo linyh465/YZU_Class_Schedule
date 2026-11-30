@@ -53,8 +53,32 @@ export const REGISTRATION_115_2 = {
   ],
 };
 
+// FEATURE-001：管理員在 /admin「選課公告」審核發布的版本（registrationPublished/{學期}）優先於程式內建的資料。
+// 網站與 Cloud Run 讀到已發布的版本後呼叫 setPublishedRegistration；沒有發布版本的學期沿用內建資料。
+const BUILTIN = { [REGISTRATION_115_2.term]: REGISTRATION_115_2 };
+const published = new Map();
+const listeners = new Set();
+
+/** 設定（或以 null 清除）某學期已發布的版本；data 必須已經過 shared/registrationSchema.js 的 normalizeRegistration 驗證。 */
+export function setPublishedRegistration(termKey, data, meta = {}) {
+  if (data) published.set(termKey, { ...data, publishedVersion: meta.version ?? null, publishedAt: meta.publishedAt ?? null });
+  else published.delete(termKey);
+  for (const listener of listeners) listener(termKey);
+}
+
+/** 已發布版本改變時通知（網站用來重新繪製畫面）。回傳取消訂閱的函式。 */
+export function onRegistrationChange(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function builtinRegistration(termKey) {
+  return BUILTIN[termKey] || null;
+}
+
 export function getRegistrationInfo(term) {
-  return `${term?.academicYear}-${term?.semester}` === REGISTRATION_115_2.term ? REGISTRATION_115_2 : null;
+  const key = `${term?.academicYear}-${term?.semester}`;
+  return published.get(key) || BUILTIN[key] || null;
 }
 
 export function formatRegistrationDate(value) {

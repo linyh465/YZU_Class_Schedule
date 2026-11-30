@@ -1,9 +1,31 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PERIOD_TIMES, blocksFor, courseCategory, courseKey, courseName, courseTypeLabel, credits, dayLabel, roomLabel, roomsByCode, teacherName } from './model.js';
 import { useI18n } from './i18n.js';
+import { fitRows, rowOffsets } from './gridRows.js';
 
 const ROW = 58;
 const HEADER = 48;
+// 畫面上的列高最多自動撐到這麼高（課名很長時），再長就用 title 提示完整名稱。
+const MAX_AUTO_ROW = 120;
+// 每個區塊上下的外距（.block 的 margin 3px × 2）。
+const BLOCK_GAP = 6;
+
+/**
+ * BUG-001：量出每個區塊的內容實際需要多高（課名、地點・教師、課號完整顯示）。
+ * 內容高度用最後一個子元素的位置計算，不受區塊目前的高度影響（寬度改變後重算也正確）。
+ * 回傳 [{ start, end, need }]，need 含上下外距，交給 gridRows.fitRows 算每一節的列高。
+ */
+export function blockNeeds(root) {
+  const needs = [];
+  for (const el of root?.querySelectorAll?.('.block[data-start]') || []) {
+    const last = el.lastElementChild;
+    if (!last) continue;
+    const style = getComputedStyle(el);
+    const content = last.offsetTop + last.offsetHeight + (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    needs.push({ start: Number(el.dataset.start), end: Number(el.dataset.end), need: Math.ceil(content + BLOCK_GAP) });
+  }
+  return needs;
+}
 
 function layout(courses, conflicts) {
   const clashKeys = new Set(conflicts.flatMap((item) => item.courses.map(courseKey)));
@@ -35,17 +57,18 @@ function roomOf(block, lang) {
   return roomLabel(roomsByCode(block.course)[block.day * 100 + block.start], lang);
 }
 
-function BlockButton({ block, onOpen, style }) {
+function BlockButton({ block, onOpen, style, full = false }) {
   const { t, lang } = useI18n();
   const { course } = block;
   const name = courseName(course, lang);
   const category = block.clash ? 'clash' : courseCategory(course);
-  const tall = block.end - block.start >= 1;
+  // 匯出（full）時每個區塊都列出教師與課號；畫面上單節課的區塊較矮，只列地點。
+  const tall = full || block.end - block.start >= 1;
   const room = roomOf(block, lang);
   const sep = lang === 'en' ? ' · ' : '・';
   // 地點放在教師前面：格子太小被截斷時，先被截掉的是教師而不是地點。
   return (
-    <button type="button" className={`block ${category} ${tall ? '' : 'short'}`} style={style} onClick={() => onOpen(course)}
+    <button type="button" className={`block ${category} ${tall ? '' : 'short'}`} data-start={block.start} data-end={block.end} style={style} onClick={() => onOpen(course)}
       aria-label={`${t('blockAria', name, dayLabel(block.day, lang, 'long'), block.start, block.end, block.clash)}${sep}${room}`} title={`${name}${sep}${room}`}>
       <span className="name">{name}</span>
       {block.clash ? <span className="flag">{t('clash')}{sep}{room}</span> : (
@@ -58,14 +81,38 @@ function BlockButton({ block, onOpen, style }) {
   );
 }
 
-export function WeekGrid({ courses, conflicts, onOpen, compact = false, rowHeight = ROW }) {
+/**
+ * 週課表。rowHeight：每節的最小列高；autoFit（畫面上預設開啟）時，課名較長的那幾節會自動加高（每節最多 MAX_AUTO_ROW）。
+ * rowHeights：匯出用，每一節的列高由呼叫端算好傳進來；full：每個區塊都列出完整資訊。
+ */
+export function WeekGrid({ courses, conflicts, onOpen, compact = false, rowHeight = ROW, rowHeights = null, autoFit = true, full = false }) {
   const { t, lang } = useI18n();
   const { blocks, days, lastPeriod } = useMemo(() => layout(courses, conflicts), [courses, conflicts]);
+  const gridRef = useRef(null);
+  const [fit, setFit] = useState(null);
+  useLayoutEffect(() => {
+    if (!autoFit || rowHeights) return undefined;
+    const grid = gridRef.current;
+    const measure = () => {
+      const next = fitRows(blockNeeds(grid), lastPeriod, rowHeight, MAX_AUTO_ROW);
+      setFit((previous) => (previous && previous.join() === next.join() ? previous : next));
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    // 寬度改變（視窗縮放、側欄開合）時重算；只看寬度，避免列高改變又觸發自己。
+    let width = grid.clientWidth;
+    const observer = new ResizeObserver(() => { if (grid.clientWidth !== width) { width = grid.clientWidth; measure(); } });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [autoFit, rowHeights, rowHeight, blocks, lastPeriod, lang]);
+  const rows = rowHeights?.length === lastPeriod ? rowHeights
+    : autoFit && fit?.length === lastPeriod ? fit : Array.from({ length: lastPeriod }, () => rowHeight);
+  const offsets = rowOffsets(rows);
   const periods = Array.from({ length: lastPeriod }, (_, index) => index + 1);
   const columns = `${compact ? 64 : 76}px repeat(${days}, minmax(${compact ? 90 : 110}px, 1fr))`;
   return (
     <div className="grid-wrap">
-      <div className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px repeat(${periods.length}, ${rowHeight}px)` }} role="table" aria-label={t('weekGrid')}>
+      <div ref={gridRef} className="grid" style={{ gridTemplateColumns: columns, gridTemplateRows: `${HEADER}px ${rows.map((value) => `${value}px`).join(' ')}` }} role="table" aria-label={t('weekGrid')}>
         <div className="corner" role="columnheader" style={{ gridColumn: 1, gridRow: 1 }} />
         {Array.from({ length: days }, (_, index) => (
           <div key={index} className="dayh" role="columnheader" style={{ gridColumn: index + 2, gridRow: 1 }}>{dayLabel(index + 1, lang)}</div>
@@ -79,10 +126,10 @@ export function WeekGrid({ courses, conflicts, onOpen, compact = false, rowHeigh
         {Array.from({ length: days }, (_, dayIndex) => (
           <div key={`col-${dayIndex}`} style={{ gridColumn: dayIndex + 2, gridRow: `2 / ${periods.length + 2}`, position: 'relative' }}>
             {blocks.filter((block) => block.day === dayIndex + 1).map((block) => (
-              <BlockButton key={`${courseKey(block.course)}-${block.day}-${block.start}`} block={block} onOpen={onOpen} style={{
+              <BlockButton key={`${courseKey(block.course)}-${block.day}-${block.start}`} block={block} onOpen={onOpen} full={full} style={{
                 position: 'absolute',
-                top: (block.start - 1) * rowHeight,
-                height: (block.end - block.start + 1) * rowHeight - 6,
+                top: offsets[block.start - 1],
+                height: offsets[Math.min(block.end, lastPeriod)] - offsets[block.start - 1] - BLOCK_GAP,
                 left: `calc(${(100 / block.lanes) * block.lane}% )`,
                 width: `calc(${100 / block.lanes}% - 6px)`,
               }} />

@@ -5,7 +5,7 @@ import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { buildIcs, shareUrl } from './model.js';
 import { createShortLink } from './shortLinks.js';
 import { getRegistrationInfo as registrationFor } from '../lib/registrationInfo.js';
-import { canvasBlob, capturePdfPages, captureSchedule, captureStory, saveFile } from './exportCapture.js';
+import { buildPdf, canvasBlob, captureSchedule, captureStory, saveFile } from './exportCapture.js';
 import { currentAppVersion } from '../lib/appVersion.js';
 import { formatRegistrationDate, getRegistrationInfo, registrationEventStatus } from '../lib/registrationInfo.js';
 import { termKey } from '../lib/termScheduleStore.js';
@@ -54,24 +54,7 @@ export function useExports(ws) {
         toast(t('exportLoadingDetails'));
         try { details = await ws.loadDetails(); } catch { throw Object.assign(new Error('details'), { code: 'details' }); }
       }
-      const { jsPDF } = await import('jspdf');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      let count = 0;
-      // R9：逐頁截圖、逐頁加入 PDF 並釋放畫布，詳細 PDF 頁數多時手機也不會一次佔用大量記憶體。
-      await capturePdfPages(ws, theme, lang, mode, details, (page, done, total) => {
-        if (count > 0) pdf.addPage('a4', 'portrait');
-        // 滿版：圖片蓋滿整頁，不留邊。
-        pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
-        page.width = 0; page.height = 0;
-        count += 1;
-        onProgress?.(done, total);
-      });
-      pdf.setProperties({ title: name });
-      // 與舊版相同：在 PDF 結尾附上課表資料，之後可用「匯入課表備份」從 PDF 還原。
-      const data = JSON.stringify(ws.exportBackup());
-      const blob = new Blob([pdf.output('blob'), '\n###YZU_SCHEDULE_DATA###\n', data, '\n###YZU_SCHEDULE_DATA_END###\n'], { type: 'application/pdf' });
+      const blob = await buildPdf(ws, theme, lang, mode, details, { onProgress, title: name });
       const suffix = mode === 'detailed' ? (lang === 'en' || ascii ? '_detailed' : '_詳細') : '';
       report(await saveFile(`${fileName(ascii)}${suffix}.pdf`, blob, download), 'pdfSaved');
     }, 'pdfFailed'),

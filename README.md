@@ -39,8 +39,22 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 | 權限設定 | 表格與卡片檢視、批次套用、每個帳號的功能與餘額追蹤設定 |
 | 輪詢狀態 | 全校同步、選課機器人、每位使用者的追蹤；暫停、改間隔、設定結束時間；餘額服務設定與管理員通知分級 |
 | 系統紀錄 | 永久保存的查詢與登入紀錄，可搜尋、往前翻頁、下載 CSV |
+| 選課公告 | 官方公告來源（網址、學年度學期、類別、類型、啟用、自動監控、排程）、爬蟲執行日誌與歷史快照；擷取結果成為「待審核」版本，比較差異、編輯、核准發布、拒絕，所有版本保留可回復 |
 | 回饋 | 使用者回報的問題與建議，可標記狀態與回信 |
 | 系統運行 | 目前的同步模式（選課時段、熱門／其他系所間隔）、已套用的降載方案、最近 24 小時與 30 天的實際排程資料、資源用量 |
+
+### 選課公告與時程（不必改程式就能更新每學期的選課規則）
+
+流程：官方公告擷取 → 異動偵測（內容雜湊）→ 結構化（各階段日期、學分上下限）→ 新舊版本比較 → 管理員審核 → 發布 → 歷史版本保存。
+
+- 爬蟲由 `yzu-seats` 的每輪排程執行（每輪最多一個到期來源，Asia/Taipei 每天／每週／每隔幾小時／指定時間），失敗以 5 分鐘起的指數退避重試，連續 3 次失敗通知管理員。
+- 只連 `https://*.yzu.edu.tw` 的公開頁面：連線時檢查解析出的位址（擋內網、雲端 Metadata、CGNAT、IPv6 私有與轉換位址，防 DNS rebinding），每次轉址重新檢查，3 MB、15 秒、每次 8 個請求、同主機間隔 3 秒，遵守 robots.txt，不登入、不繞過驗證碼。PDF 只做異動偵測，不解析內容。
+- 公告文字只以純文字保存與顯示；擷取只用正規表示式，不使用 AI、不執行公告中的任何文字。發布前以 `shared/registrationSchema.js` 驗證（官方網址、日期、長度，移除控制與雙向文字字元）。
+- 發布的版本存在 `registrationPublished/{學期}`（任何人可讀），網站與 Cloud Run 會以它覆蓋程式內建的時程；沒有發布版本時沿用內建資料。
+
+### 選課機器人的實際選課狀態
+
+以學校選課系統的「課程清單」為準：每一輪加選前、進入選課機器人時（10 分鐘內最多一次）與按「同步實際選課狀態」時讀取課程清單，曾經選上但已退選的課標示為「已退選」並保留歷史紀錄。預設等使用者按「重新排程」才再加選；可開啟「被退選時自動重新加選」。網路錯誤、登入逾時或系統關閉時顯示「無法確認」，不會把課當成已退選。
 
 ## ✨ 核心特色 (Key Features)
 
@@ -131,6 +145,14 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 
 ```text
 http://localhost:5173/YZU_Class_Schedule/guide.html
+```
+
+匯出與管理畫面的視覺測試工具（只在 `npm run dev` 使用，不會進入正式建置）：
+
+```text
+http://localhost:5173/YZU_Class_Schedule/test/visual/export-harness.html     # window.runExport({ scenario, kind, theme, lang, mode })
+http://localhost:5173/YZU_Class_Schedule/test/visual/bot-harness.html        # 選課機器人（模擬 API，不連學校）
+http://localhost:5173/YZU_Class_Schedule/test/visual/announce-harness.html   # /admin「選課公告」（模擬資料）
 ```
 
 指南已納入正式多頁面建置；若只需獨立驗證指南，可執行 `npm run build:guide`。

@@ -1,0 +1,778 @@
+{
+ "term": "115-2",
+ "settings": {
+  "paused": false
+ },
+ "choices": {
+  "categories": {
+   "timetable": "選課時程",
+   "rules": "選課規則",
+   "lottery": "抽籤",
+   "priority": "優選資格",
+   "news": "一般公告",
+   "other": "其他"
+  },
+  "types": {
+   "page": "公告詳細頁面",
+   "list": "公告列表",
+   "pdf": "PDF 附件"
+  },
+  "modes": {
+   "manual": "只手動執行",
+   "interval": "每隔幾小時",
+   "daily": "每天",
+   "weekly": "每週",
+   "once": "指定日期時間"
+  }
+ },
+ "counts": {
+  "sources": 2,
+  "enabled": 2,
+  "monitored": 2,
+  "pending": 1,
+  "failing": 1
+ },
+ "lastRunAt": "2026-11-30T12:06:04.492Z",
+ "nextRunAt": "2026-11-30T12:16:04.492Z",
+ "sources": [
+  {
+   "id": "a1",
+   "name": "教務處 115-2 選課注意事項",
+   "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/2349",
+   "year": "115",
+   "semester": "2",
+   "category": "rules",
+   "type": "page",
+   "enabled": true,
+   "autoMonitor": true,
+   "archived": false,
+   "schedule": {
+    "mode": "daily",
+    "time": "08:00",
+    "weekday": 1,
+    "intervalHours": 24,
+    "at": null
+   },
+   "notes": "每學期更新",
+   "lastCrawlAt": "2026-11-30T12:05:58.457Z",
+   "lastSuccessAt": "2026-11-30T12:05:58.457Z",
+   "lastResult": "成功：新增 1、異動 0、重複 0、待審核版本 1",
+   "error": null,
+   "failCount": 0,
+   "nextCrawlAt": "2026-12-01T00:00:00.000Z",
+   "createdAt": "2026-11-30T12:05:58.441Z",
+   "updatedAt": "2026-11-30T12:05:58.441Z"
+  },
+  {
+   "id": "a2",
+   "name": "教務處最新消息列表",
+   "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw",
+   "year": "115",
+   "semester": "2",
+   "category": "news",
+   "type": "list",
+   "enabled": true,
+   "autoMonitor": true,
+   "archived": false,
+   "schedule": {
+    "mode": "weekly",
+    "time": "09:30",
+    "weekday": 1,
+    "intervalHours": 24,
+    "at": null
+   },
+   "notes": "",
+   "lastCrawlAt": "2026-11-30T12:06:04.492Z",
+   "lastSuccessAt": null,
+   "lastResult": "失敗：連線逾時。",
+   "error": {
+    "code": "fetch/timeout",
+    "message": "連線逾時。"
+   },
+   "failCount": 2,
+   "nextCrawlAt": "2026-11-30T12:16:04.492Z",
+   "createdAt": "2026-11-30T12:05:58.445Z",
+   "updatedAt": "2026-11-30T12:05:58.445Z"
+  }
+ ],
+ "items": [
+  {
+   "id": "b65f4193e7faadd48ceb72a3c823ef8d",
+   "sourceId": "a1",
+   "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/2349",
+   "title": "教務處 115-2 選課注意事項",
+   "kind": "html",
+   "hash": "8d7fc89fda7b9469a1a1fa796a615f516915b5958f1a748835b5965ad6ddcc84",
+   "size": 0,
+   "term": "115-2",
+   "publishedAt": null,
+   "firstSeenAt": "2026-11-30T12:05:58.457Z",
+   "lastSeenAt": "2026-11-30T12:05:58.457Z",
+   "changedAt": "2026-11-30T12:05:58.457Z",
+   "versions": 1,
+   "duplicateOf": null
+  }
+ ],
+ "runs": [
+  {
+   "id": "a6",
+   "sourceId": "a2",
+   "sourceName": "教務處最新消息列表",
+   "at": "2026-11-30T12:06:04.492Z",
+   "trigger": "schedule",
+   "ok": false,
+   "durationMs": 3012,
+   "requests": 2,
+   "newItems": 0,
+   "changedItems": 0,
+   "duplicates": 0,
+   "drafts": 0,
+   "warnings": [],
+   "error": {
+    "code": "fetch/timeout",
+    "message": "連線逾時。"
+   }
+  },
+  {
+   "id": "a5",
+   "sourceId": "a2",
+   "sourceName": "教務處最新消息列表",
+   "at": "2026-11-30T12:06:01.487Z",
+   "trigger": "schedule",
+   "ok": false,
+   "durationMs": 3005,
+   "requests": 2,
+   "newItems": 0,
+   "changedItems": 0,
+   "duplicates": 0,
+   "drafts": 0,
+   "warnings": [],
+   "error": {
+    "code": "fetch/timeout",
+    "message": "連線逾時。"
+   }
+  },
+  {
+   "id": "a4",
+   "sourceId": "a1",
+   "sourceName": "教務處 115-2 選課注意事項",
+   "at": "2026-11-30T12:05:58.457Z",
+   "trigger": "schedule",
+   "ok": true,
+   "durationMs": 3030,
+   "requests": 2,
+   "newItems": 1,
+   "changedItems": 0,
+   "duplicates": 0,
+   "drafts": 1,
+   "warnings": [],
+   "error": null
+  }
+ ],
+ "published": {
+  "version": 0,
+  "data": {
+   "term": "115-2",
+   "checkedAt": "2026-11-04",
+   "sources": {
+    "timetable": {
+     "title": "115-2 官方選課時間表",
+     "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課時間表.pdf"
+    },
+    "rules": {
+     "title": "115-2 官方選課注意事項",
+     "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課注意事項.pdf"
+    },
+    "lottery": {
+     "title": "115-2 官方電腦抽籤規則",
+     "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課電腦抽籤網頁中.pdf"
+    },
+    "priority": {
+     "title": "115-2 優選資格公告",
+     "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/2349-2026-10-22-10-05-01"
+    },
+    "priorityList": {
+     "title": "115-2 官方優選資格名單",
+     "url": "https://www.yzu.edu.tw/admin/aa/files/1152優選資格名單20261021.pdf"
+    }
+   },
+   "priority": {
+    "requirements": [
+     "114-2 期末所有課程學習問卷",
+     "115-1 期初所有課程學習問卷"
+    ],
+    "queryPath": "個人 Portal → 學習檔案 → 優選資格 → 學期（1152）",
+    "deadline": "2026-11-05",
+    "contact": "教務處教學服務組呂小姐・分機 2256・一館七樓 1713 室"
+   },
+   "holidays": [
+    "2027-03-01",
+    "2027-04-05",
+    "2027-06-09"
+   ],
+   "events": [
+    {
+     "id": "priority-review",
+     "title": "優選資格疑義反映截止",
+     "startDate": "2026-11-05",
+     "audience": "對資格名單有疑義者，請於 115/11/05 前聯繫教學服務組；公告未列截止時刻。",
+     "source": "priority"
+    },
+    {
+     "id": "selection-1",
+     "title": "第一階段選課",
+     "startDate": "2026-11-19",
+     "endDate": "2026-11-25",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "全校學生；本階段各課程不設人數上限，超額課程另依抽籤結果處理。",
+     "source": "timetable"
+    },
+    {
+     "id": "lottery-1-announcement",
+     "title": "第一階段抽籤課程公告",
+     "startDate": "2026-11-26",
+     "audience": "公布優選生須抽籤的超額課程；公告未列發布時刻。",
+     "source": "lottery"
+    },
+    {
+     "id": "lottery-1",
+     "title": "第一階段電腦抽籤",
+     "startDate": "2026-11-27",
+     "endDate": "2026-11-30",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "僅具優先選課資格學生，且須符合該科目抽籤資格。",
+     "source": "lottery"
+    },
+    {
+     "id": "lottery-2-announcement",
+     "title": "第二階段抽籤課程公告",
+     "startDate": "2026-12-04",
+     "audience": "公布全校學生須抽籤之課程；公告未列發布時刻。",
+     "source": "lottery"
+    },
+    {
+     "id": "lottery-2",
+     "title": "第二階段電腦抽籤",
+     "startDate": "2026-12-07",
+     "endDate": "2026-12-10",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "全校學生，包含第一階段未抽中的優選生。",
+     "source": "lottery"
+    },
+    {
+     "id": "selection-2-senior",
+     "title": "第二階段優先選課開放",
+     "startDate": "2026-12-17",
+     "startTime": "12:00",
+     "audience": "首日僅大四、大五、延修生、研究所及研修生。",
+     "source": "rules"
+    },
+    {
+     "id": "selection-2-all",
+     "title": "第二階段全校選課",
+     "startDate": "2026-12-18",
+     "endDate": "2026-12-23",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "大三以下自 12/18 中午起加入；恢復課程人數上限。",
+     "source": "timetable"
+    },
+    {
+     "id": "reduced-load",
+     "title": "減修申請",
+     "startDate": "2027-02-01",
+     "endDate": "2027-03-02",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "Portal 申請，經學系主任核准後，仍須自行在選課系統退選。",
+     "source": "timetable"
+    },
+    {
+     "id": "selection-3-senior",
+     "title": "第三階段優先選課開放",
+     "startDate": "2027-02-18",
+     "startTime": "12:00",
+     "audience": "首日僅大四、大五、延修生、研究所及研修生；同步確認選課清單。",
+     "source": "rules"
+    },
+    {
+     "id": "selection-3-all",
+     "title": "第三階段全校選課",
+     "startDate": "2027-02-19",
+     "endDate": "2027-03-02",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "大三以下自 2/19 中午起加入；跨系開放條件請查看各課程選課訊息。",
+     "source": "timetable"
+    },
+    {
+     "id": "course-problems",
+     "title": "選課問題處理申請",
+     "startDate": "2027-02-18",
+     "endDate": "2027-03-09",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "第三階段結束後，僅受理公告所列五種特殊身分或情形。",
+     "source": "rules"
+    },
+    {
+     "id": "classes-start",
+     "title": "開始上課",
+     "startDate": "2027-02-22",
+     "audience": "自開學第一天起全程參與課程；未完成加選不構成缺課理由。",
+     "source": "timetable"
+    },
+    {
+     "id": "confirmation",
+     "title": "選課清單確認截止",
+     "startDate": "2027-03-16",
+     "startTime": "16:00",
+     "audience": "個人 Portal → 教學務 → 選課系統 → 選課清單；有疑問須於截止前洽課務組。",
+     "source": "timetable"
+    },
+    {
+     "id": "withdrawal",
+     "title": "停修申請",
+     "startDate": "2027-04-27",
+     "endDate": "2027-05-14",
+     "startTime": "12:00",
+     "endTime": "12:00",
+     "audience": "Portal → 學習檔案 → 停修；送出後不得更改，停修後仍須達最低修課學分。",
+     "source": "rules"
+    }
+   ],
+   "rules": [
+    {
+     "title": "預選、抽籤與實際選上",
+     "text": "第一階段不限人數，超額選修及通識課須自行點選電腦抽籤。未參與抽籤視同放棄；有優選資格仍須依公告科目及時段操作。",
+     "source": "lottery"
+    },
+    {
+     "title": "必修配班與額滿名額",
+     "text": "請勿任意退選配班必修，退選後無法選回不受理補選。第二、三階段額滿課程退選的名額會延後隨機釋出。",
+     "source": "rules"
+    },
+    {
+     "title": "學分上下限與超修",
+     "text": "大一至大三每學期 16–25 學分，大四 9–25 學分；除大一上外，包含先修課學分。符合前學期平均 80 分以上、學分學程、已申請輔系或雙主修等超修規定並經核可者，最多加 6 學分，依系統核定上限辦理。",
+     "source": "rules"
+    },
+    {
+     "title": "減修與第三階段截止",
+     "text": "減修須先經系主任核准，再自行退課；不得減至零學分，除交換生外至少仍修一門非體育、軍訓必修及服務學習課。超修及減修均須在第三階段內調整完成。",
+     "source": "rules"
+    },
+    {
+     "title": "衝堂、擋修與跨系",
+     "text": "不得修習衝堂課程，須符合先修及系所限制。部分學系在第三階段後兩天開放外系加選，請逐課查看官方選課訊息；模擬排入不代表具備正式加選資格。",
+     "source": "rules"
+    },
+    {
+     "title": "第三階段後的五種問題處理資格",
+     "text": "僅限較晚報到的新生、轉學生及轉系生；第三階段時間異動造成衝堂；課程停開；違反擋修規定無法修習；或有證明的疾病因素。請向開課單位辦理並完成所需簽章。",
+     "source": "rules"
+    },
+    {
+     "title": "體育與遠距課程",
+     "text": "體育為必修零學分，大一採隨班上課，不得參加興趣選課；同學期不得修兩門體育。遠距課程含抵免學分，合計以畢業總學分的一半為限。",
+     "source": "rules"
+    },
+    {
+     "title": "課程異動與最後確認",
+     "text": "時間異動後若造成衝堂，須在該階段刪除其中一門。正式修課結果以 Portal 選課清單為準，請於 116/03/16 16:00 前確認。",
+     "source": "rules"
+    }
+   ]
+  },
+  "publishedAt": null,
+  "publishedBy": "",
+  "builtin": true
+ },
+ "versions": [
+  {
+   "id": "115-2_0001",
+   "term": "115-2",
+   "version": 1,
+   "status": "pending",
+   "origin": "crawler",
+   "basedOn": 0,
+   "note": "由「教務處 115-2 選課注意事項」的公告「教務處 115-2 選課注意事項」擷取",
+   "sourceId": "a1",
+   "itemId": "b65f4193e7faadd48ceb72a3c823ef8d",
+   "extracted": {
+    "term": {
+     "year": "115",
+     "semester": "2"
+    },
+    "credits": {
+     "min": 16,
+     "max": 25
+    },
+    "dates": [
+     {
+      "id": "selection-1",
+      "title": "第一階段選課",
+      "startDate": "2026-11-19",
+      "startTime": "12:00",
+      "endDate": "2026-11-25",
+      "endTime": "12:00",
+      "line": "一、第一階段選課：115/11/19(四)中午12:00 至 115/11/25(三)中午12:00"
+     },
+     {
+      "id": "selection-3-all",
+      "title": "第三階段全校選課",
+      "startDate": "2027-02-19",
+      "startTime": "12:00",
+      "endDate": "2027-03-04",
+      "endTime": "12:00",
+      "line": "二、第三階段加退選：2/19 12:00 ~ 3/4 12:00"
+     },
+     {
+      "id": "withdrawal",
+      "title": "停修申請",
+      "startDate": "2027-04-27",
+      "endDate": "2027-05-14",
+      "line": "三、停修申請 116年4月27日至116年5月14日"
+     }
+    ]
+   },
+   "changed": [
+    "selection-1",
+    "selection-3-all",
+    "withdrawal"
+   ],
+   "createdAt": "2026-11-30T12:06:01.487Z",
+   "createdBy": "crawler",
+   "reviewedAt": null,
+   "reviewedBy": "",
+   "rejectReason": "",
+   "rollbackOf": null,
+   "data": {
+    "term": "115-2",
+    "checkedAt": "2026-11-30",
+    "sources": {
+     "timetable": {
+      "title": "115-2 官方選課時間表",
+      "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課時間表.pdf"
+     },
+     "rules": {
+      "title": "115-2 官方選課注意事項",
+      "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課注意事項.pdf"
+     },
+     "lottery": {
+      "title": "115-2 官方電腦抽籤規則",
+      "url": "https://www.yzu.edu.tw/admin/aa/files/Curriculum/course/115-2選課電腦抽籤網頁中.pdf"
+     },
+     "priority": {
+      "title": "115-2 優選資格公告",
+      "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/2349-2026-10-22-10-05-01"
+     },
+     "priorityList": {
+      "title": "115-2 官方優選資格名單",
+      "url": "https://www.yzu.edu.tw/admin/aa/files/1152優選資格名單20261021.pdf"
+     },
+     "crawl1": {
+      "title": "教務處 115-2 選課注意事項",
+      "url": "https://www.yzu.edu.tw/admin/aa/index.php/tw/news-tw/2349"
+     }
+    },
+    "priority": {
+     "requirements": [
+      "114-2 期末所有課程學習問卷",
+      "115-1 期初所有課程學習問卷"
+     ],
+     "queryPath": "個人 Portal → 學習檔案 → 優選資格 → 學期（1152）",
+     "deadline": "2026-11-05",
+     "contact": "教務處教學服務組呂小姐・分機 2256・一館七樓 1713 室"
+    },
+    "credits": {
+     "min": 16,
+     "max": 25
+    },
+    "holidays": [
+     "2027-03-01",
+     "2027-04-05",
+     "2027-06-09"
+    ],
+    "events": [
+     {
+      "id": "priority-review",
+      "title": "優選資格疑義反映截止",
+      "startDate": "2026-11-05",
+      "audience": "對資格名單有疑義者，請於 115/11/05 前聯繫教學服務組；公告未列截止時刻。",
+      "source": "priority"
+     },
+     {
+      "id": "selection-1",
+      "title": "第一階段選課",
+      "startDate": "2026-11-19",
+      "endDate": "2026-11-25",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "全校學生；本階段各課程不設人數上限，超額課程另依抽籤結果處理。",
+      "source": "crawl1"
+     },
+     {
+      "id": "lottery-1-announcement",
+      "title": "第一階段抽籤課程公告",
+      "startDate": "2026-11-26",
+      "audience": "公布優選生須抽籤的超額課程；公告未列發布時刻。",
+      "source": "lottery"
+     },
+     {
+      "id": "lottery-1",
+      "title": "第一階段電腦抽籤",
+      "startDate": "2026-11-27",
+      "endDate": "2026-11-30",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "僅具優先選課資格學生，且須符合該科目抽籤資格。",
+      "source": "lottery"
+     },
+     {
+      "id": "lottery-2-announcement",
+      "title": "第二階段抽籤課程公告",
+      "startDate": "2026-12-04",
+      "audience": "公布全校學生須抽籤之課程；公告未列發布時刻。",
+      "source": "lottery"
+     },
+     {
+      "id": "lottery-2",
+      "title": "第二階段電腦抽籤",
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-10",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "全校學生，包含第一階段未抽中的優選生。",
+      "source": "lottery"
+     },
+     {
+      "id": "selection-2-senior",
+      "title": "第二階段優先選課開放",
+      "startDate": "2026-12-17",
+      "startTime": "12:00",
+      "audience": "首日僅大四、大五、延修生、研究所及研修生。",
+      "source": "rules"
+     },
+     {
+      "id": "selection-2-all",
+      "title": "第二階段全校選課",
+      "startDate": "2026-12-18",
+      "endDate": "2026-12-23",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "大三以下自 12/18 中午起加入；恢復課程人數上限。",
+      "source": "timetable"
+     },
+     {
+      "id": "reduced-load",
+      "title": "減修申請",
+      "startDate": "2027-02-01",
+      "endDate": "2027-03-02",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "Portal 申請，經學系主任核准後，仍須自行在選課系統退選。",
+      "source": "timetable"
+     },
+     {
+      "id": "course-problems",
+      "title": "選課問題處理申請",
+      "startDate": "2027-02-18",
+      "endDate": "2027-03-09",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "第三階段結束後，僅受理公告所列五種特殊身分或情形。",
+      "source": "rules"
+     },
+     {
+      "id": "selection-3-senior",
+      "title": "第三階段優先選課開放",
+      "startDate": "2027-02-18",
+      "startTime": "12:00",
+      "audience": "首日僅大四、大五、延修生、研究所及研修生；同步確認選課清單。",
+      "source": "rules"
+     },
+     {
+      "id": "selection-3-all",
+      "title": "第三階段全校選課",
+      "startDate": "2027-02-19",
+      "endDate": "2027-03-04",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "大三以下自 2/19 中午起加入；跨系開放條件請查看各課程選課訊息。",
+      "source": "crawl1"
+     },
+     {
+      "id": "classes-start",
+      "title": "開始上課",
+      "startDate": "2027-02-22",
+      "audience": "自開學第一天起全程參與課程；未完成加選不構成缺課理由。",
+      "source": "timetable"
+     },
+     {
+      "id": "confirmation",
+      "title": "選課清單確認截止",
+      "startDate": "2027-03-16",
+      "startTime": "16:00",
+      "audience": "個人 Portal → 教學務 → 選課系統 → 選課清單；有疑問須於截止前洽課務組。",
+      "source": "timetable"
+     },
+     {
+      "id": "withdrawal",
+      "title": "停修申請",
+      "startDate": "2027-04-27",
+      "endDate": "2027-05-14",
+      "startTime": "12:00",
+      "endTime": "12:00",
+      "audience": "Portal → 學習檔案 → 停修；送出後不得更改，停修後仍須達最低修課學分。",
+      "source": "crawl1"
+     }
+    ],
+    "rules": [
+     {
+      "title": "預選、抽籤與實際選上",
+      "text": "第一階段不限人數，超額選修及通識課須自行點選電腦抽籤。未參與抽籤視同放棄；有優選資格仍須依公告科目及時段操作。",
+      "source": "lottery"
+     },
+     {
+      "title": "必修配班與額滿名額",
+      "text": "請勿任意退選配班必修，退選後無法選回不受理補選。第二、三階段額滿課程退選的名額會延後隨機釋出。",
+      "source": "rules"
+     },
+     {
+      "title": "學分上下限與超修",
+      "text": "大一至大三每學期 16–25 學分，大四 9–25 學分；除大一上外，包含先修課學分。符合前學期平均 80 分以上、學分學程、已申請輔系或雙主修等超修規定並經核可者，最多加 6 學分，依系統核定上限辦理。",
+      "source": "rules"
+     },
+     {
+      "title": "減修與第三階段截止",
+      "text": "減修須先經系主任核准，再自行退課；不得減至零學分，除交換生外至少仍修一門非體育、軍訓必修及服務學習課。超修及減修均須在第三階段內調整完成。",
+      "source": "rules"
+     },
+     {
+      "title": "衝堂、擋修與跨系",
+      "text": "不得修習衝堂課程，須符合先修及系所限制。部分學系在第三階段後兩天開放外系加選，請逐課查看官方選課訊息；模擬排入不代表具備正式加選資格。",
+      "source": "rules"
+     },
+     {
+      "title": "第三階段後的五種問題處理資格",
+      "text": "僅限較晚報到的新生、轉學生及轉系生；第三階段時間異動造成衝堂；課程停開；違反擋修規定無法修習；或有證明的疾病因素。請向開課單位辦理並完成所需簽章。",
+      "source": "rules"
+     },
+     {
+      "title": "體育與遠距課程",
+      "text": "體育為必修零學分，大一採隨班上課，不得參加興趣選課；同學期不得修兩門體育。遠距課程含抵免學分，合計以畢業總學分的一半為限。",
+      "source": "rules"
+     },
+     {
+      "title": "課程異動與最後確認",
+      "text": "時間異動後若造成衝堂，須在該階段刪除其中一門。正式修課結果以 Portal 選課清單為準，請於 116/03/16 16:00 前確認。",
+      "source": "rules"
+     }
+    ]
+   },
+   "diff": {
+    "events": {
+     "added": [],
+     "removed": [],
+     "changed": [
+      {
+       "id": "selection-1",
+       "fields": [
+        "source"
+       ],
+       "before": {
+        "id": "selection-1",
+        "title": "第一階段選課",
+        "startDate": "2026-11-19",
+        "endDate": "2026-11-25",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "全校學生；本階段各課程不設人數上限，超額課程另依抽籤結果處理。",
+        "source": "timetable"
+       },
+       "after": {
+        "id": "selection-1",
+        "title": "第一階段選課",
+        "startDate": "2026-11-19",
+        "endDate": "2026-11-25",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "全校學生；本階段各課程不設人數上限，超額課程另依抽籤結果處理。",
+        "source": "crawl1"
+       }
+      },
+      {
+       "id": "selection-3-all",
+       "fields": [
+        "endDate",
+        "source"
+       ],
+       "before": {
+        "id": "selection-3-all",
+        "title": "第三階段全校選課",
+        "startDate": "2027-02-19",
+        "endDate": "2027-03-02",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "大三以下自 2/19 中午起加入；跨系開放條件請查看各課程選課訊息。",
+        "source": "timetable"
+       },
+       "after": {
+        "id": "selection-3-all",
+        "title": "第三階段全校選課",
+        "startDate": "2027-02-19",
+        "endDate": "2027-03-04",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "大三以下自 2/19 中午起加入；跨系開放條件請查看各課程選課訊息。",
+        "source": "crawl1"
+       }
+      },
+      {
+       "id": "withdrawal",
+       "fields": [
+        "source"
+       ],
+       "before": {
+        "id": "withdrawal",
+        "title": "停修申請",
+        "startDate": "2027-04-27",
+        "endDate": "2027-05-14",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "Portal → 學習檔案 → 停修；送出後不得更改，停修後仍須達最低修課學分。",
+        "source": "rules"
+       },
+       "after": {
+        "id": "withdrawal",
+        "title": "停修申請",
+        "startDate": "2027-04-27",
+        "endDate": "2027-05-14",
+        "startTime": "12:00",
+        "endTime": "12:00",
+        "audience": "Portal → 學習檔案 → 停修；送出後不得更改，停修後仍須達最低修課學分。",
+        "source": "crawl1"
+       }
+      }
+     ]
+    },
+    "rules": {
+     "added": [],
+     "removed": [],
+     "changed": []
+    },
+    "other": [
+     "sources",
+     "credits",
+     "checkedAt"
+    ],
+    "empty": false
+   }
+  }
+ ],
+ "pending": []
+}
