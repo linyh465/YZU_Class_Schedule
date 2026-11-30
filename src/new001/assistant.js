@@ -96,11 +96,19 @@ export function rowsFromBot(bot) {
 export function portalChangesFromBot(bot, since = '') {
   const sinceMs = Date.parse(since || '') || 0;
   const targets = new Map((bot?.groups || []).flatMap((group) => group.courses).map((course) => [course.key, course]));
-  // BUG-004：同步課程清單後發現已退選（dropped）的課也從 Portal 課表移除。
-  const events = Object.entries(bot?.status || {})
-    .map(([key, state]) => ({ key, state: state?.state, at: Date.parse(state?.at || '') || 0 }))
-    .filter((event) => (event.state === 'selected' || event.state === 'dropped') && event.at > sinceMs)
-    .sort((a, b) => a.at - b.at);
+  // BUG-004：已退選的課也從 Portal 課表移除。以歷史紀錄（history）為主：之後重新加選失敗時，
+  // status 會被改成 failed，但「已退選」的事件仍在歷史紀錄裡，不會被蓋掉而漏掉移除。
+  // 沒有歷史紀錄的舊資料改看目前的 status。同一個事件只算一次。
+  const seen = new Set();
+  const events = [
+    ...(Array.isArray(bot?.history) ? bot.history : []).map((entry) => ({
+      key: entry?.key, state: entry?.event === 'dropped' ? 'dropped' : entry?.event === 'selected' || entry?.event === 'external' ? 'selected' : '', at: Date.parse(entry?.at || '') || 0,
+    })),
+    ...Object.entries(bot?.status || {}).map(([key, state]) => ({ key, state: state?.state, at: Date.parse(state?.at || '') || 0 })),
+  ]
+    .filter((event) => event.key && (event.state === 'selected' || event.state === 'dropped') && event.at > sinceMs)
+    .filter((event) => { const id = `${event.key}|${event.state}|${event.at}`; if (seen.has(id)) return false; seen.add(id); return true; })
+    .sort((a, b) => a.at - b.at || (a.state === 'dropped' ? -1 : 1));
   const add = new Set();
   const drop = new Set();
   let latest = sinceMs;

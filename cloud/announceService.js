@@ -12,7 +12,7 @@
 import { FetchBlockedError, createCrawler } from './announceFetch.js';
 import {
   MAX_DETAILS_PER_RUN, MAX_SOURCES, SCHEDULE_MODES, SOURCE_CATEGORIES, SOURCE_TYPES, backoffMs, contentHash, extractRegistration, isSourceDue,
-  nextCrawlMs, normalizeSource, parseAnnouncementHtml, proposeRegistration, relevantLinks, urlId,
+  nextCrawlMs, normalizeSource, parseAnnouncementHtml, pickDetailLinks, proposeRegistration, relevantLinks, urlId,
 } from './announceLogic.js';
 import { TERM_RE, diffRegistration, normalizeRegistration } from '../shared/registrationSchema.js';
 import { builtinRegistration, setPublishedRegistration } from '../shared/registrationInfo.js';
@@ -168,11 +168,13 @@ export function createAnnounceService(deps) {
         if (source.type === 'list') {
           const links = relevantLinks(parsed.links);
           found.push({ url: page.url, title: parsed.title || source.name, kind: 'list', hash: contentHash(links.map((link) => `${link.url} ${link.title}`).join('\n')), text: links.map((link) => `${link.title}　${link.url}`).join('\n') });
-          let detailCount = 0;
-          for (const link of links) {
-            if (detailCount >= MAX_DETAILS_PER_RUN) break;
-            if ((await items.doc(urlId(link.url)).get()).exists) continue;
-            detailCount += 1;
+          // 新的詳細頁優先，剩下的名額輪流重新檢查舊的詳細頁（偵測同一網址的內容更正）；只看前 50 個相關連結。
+          const known = new Map();
+          for (const link of links.slice(0, 50)) {
+            const snap = await items.doc(urlId(link.url)).get();
+            if (snap.exists) known.set(link.url, snap.data().lastSeenAt?.toMillis?.() || 0);
+          }
+          for (const link of pickDetailLinks(links.slice(0, 50), known, now.getTime())) {
             try {
               const detail = await crawler.fetch(link.url);
               if (detail.kind === 'pdf') found.push({ url: detail.url, title: link.title, kind: 'pdf', hash: contentHash(detail.body.toString('base64')), size: detail.body.length, text: '' });

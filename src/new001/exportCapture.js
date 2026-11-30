@@ -15,6 +15,7 @@ import { FlowBlocks, PageFrame, TimetablePage, courseListDoc, syllabusDoc } from
 import { BACKGROUND, PAGE_HEIGHT, PAGE_WIDTH } from './exportLayout.js';
 import { packBlocks } from './exportPaginate.js';
 import { blockNeeds } from './Timetable.jsx';
+import { measurePillOffset, pillShift } from './exportCalibrate.js';
 import { fitRows, spreadRows } from './gridRows.js';
 
 export { PAGE_HEIGHT, PAGE_WIDTH };
@@ -33,6 +34,39 @@ async function fontsReady() {
     const timer = setTimeout(resolve, 50);
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
   });
+}
+
+/**
+ * 圓角標籤文字的校正量（px）：截一個黑框黑字的樣本標籤，量出 html2canvas 畫出的文字偏離中心多少。
+ * 不同裝置、字型的偏差不同，所以每次匯出都量一次；量不到時不校正。
+ */
+async function calibratePills(theme, html2canvas) {
+  const box = document.createElement('div');
+  box.className = 'n1 n1-export-host n1-pill-calibrate';
+  box.dataset.theme = theme;
+  box.style.cssText = `position:fixed;left:0;top:0;z-index:-1;width:${PAGE_WIDTH}px;padding:8px;pointer-events:none;`;
+  box.setAttribute('aria-hidden', 'true');
+  const tag = document.createElement('span');
+  tag.className = 'export-tag';
+  const text = document.createElement('span');
+  text.className = 'pill-text';
+  text.textContent = '院必修課綱';
+  tag.append(text);
+  box.append(tag);
+  document.body.appendChild(box);
+  try {
+    await fontsReady();
+    const canvas = await html2canvas(tag, {
+      scale: CAPTURE_SCALE, backgroundColor: '#ffffff', logging: false,
+      onclone: (doc) => { const clone = doc.querySelector('.n1-pill-calibrate'); if (clone) clone.style.zIndex = '0'; },
+    });
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return pillShift(measurePillOffset(data, canvas.width, canvas.height, CAPTURE_SCALE));
+  } catch {
+    return 0;
+  } finally {
+    box.remove();
+  }
 }
 
 /** 建立一個看不到的匯出容器；fn(tools) 內可重複畫不同頁面並截圖。 */
@@ -56,6 +90,8 @@ async function withHost(theme, lang, fn) {
   try {
     await fontsReady();
     const { default: html2canvas } = await import('html2canvas');
+    // BUG-002：標籤文字依這台裝置實際的截圖偏差校正（只影響匯出，不影響畫面）。
+    host.style.setProperty('--pill-shift', `${await calibratePills(theme, html2canvas)}px`);
     const snap = (node) => html2canvas(node, {
       backgroundColor: BACKGROUND[theme] || BACKGROUND.day,
       scale: CAPTURE_SCALE,

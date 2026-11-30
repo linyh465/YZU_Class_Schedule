@@ -18,7 +18,7 @@ function Head({ ws, lang, title, right = null, cont = false }) {
     <div className="export-head">
       <div style={{ minWidth: 0 }}>
         <div className="kicker gold">{termLabel(ws.term, lang)}{sep}{termKey(ws.term)}</div>
-        <div className="export-title">{title}{cont ? <span className="export-cont">{t('exportContinued')}</span> : null}</div>
+        <div className="export-title">{title}{cont ? <span className="export-cont"><span className="pill-text">{t('exportContinued')}</span></span> : null}</div>
       </div>
       {right}
     </div>
@@ -81,7 +81,7 @@ function roomsOf(course, lang) {
 function CourseCard({ course, lang, t }) {
   return (
     <div className="export-card">
-      <div className="export-card-head"><b>{courseName(course, lang)}</b><span className="export-tag">{courseTypeLabel(course, lang)}</span></div>
+      <div className="export-card-head"><b>{courseName(course, lang)}</b><span className="export-tag"><span className="pill-text">{courseTypeLabel(course, lang)}</span></span></div>
       <dl>
         <dt>{t('teacher')}</dt><dd>{teacherName(course, lang)}</dd>
         <dt>{t('exportCredits')}</dt><dd>{credits(course)}</dd>
@@ -216,7 +216,7 @@ export function syllabusDoc(ws, lang, course, details) {
     if ((details.customGrading || []).length) blocks.push(gradingTable('custom', t('exportCustomGrading'), details.customGrading, t));
     if (details.url) blocks.push({ key: 'url', render: () => <p className="muted" style={{ margin: 0, wordBreak: 'break-all' }}>{t('exportSyllabusSource')}{details.url}</p> });
   }
-  return { title: courseName(course, lang), right: <span className="export-tag">{t('exportSyllabus')}</span>, blocks };
+  return { title: courseName(course, lang), right: <span className="export-tag"><span className="pill-text">{t('exportSyllabus')}</span></span>, blocks };
 }
 
 /** 表格的一段（from–to 列）；續頁重複表頭並在標題加上「續」。 */
@@ -225,7 +225,7 @@ function TableSegment({ table, from = 0, to = table.rows.length, cont = false, l
   const rows = table.rows.slice(from, to);
   return (
     <section>
-      <div className="label">{table.label}{cont ? <span className="export-cont">{t('exportContinued')}</span> : null}</div>
+      <div className="label">{table.label}{cont ? <span className="export-cont"><span className="pill-text">{t('exportContinued')}</span></span> : null}</div>
       <table className="export-table">
         <thead><tr>{table.columns.map((column, index) => <th key={index} style={column.style}>{column.label}</th>)}</tr></thead>
         <tbody>

@@ -128,6 +128,25 @@ export function parseAnnouncementHtml(html, baseUrl) {
   return { title, text, links: links.slice(0, 200), publishedAt: parseDate(published, null) || null };
 }
 
+/** 已擷取過的公告詳細頁，多久後重新檢查一次內容是否被更正（同一網址的內容異動）。 */
+export const DETAIL_REFRESH_MS = 24 * 3_600_000;
+
+/**
+ * 公告列表這一次要抓哪些詳細頁：先抓新出現的網址，剩下的名額輪流重新檢查最久沒檢查、且超過 refreshMs 的舊網址，
+ * 學校在原網址更正日期或規則時也偵測得到；總數不超過 max（避免無限爬取）。
+ * known：Map(網址 → 上次檢查的毫秒時間)。
+ */
+export function pickDetailLinks(links, known, nowMs, { max = MAX_DETAILS_PER_RUN, refreshMs = DETAIL_REFRESH_MS } = {}) {
+  const fresh = [];
+  const stale = [];
+  for (const link of links || []) {
+    if (!known?.has(link.url)) fresh.push(link);
+    else if (nowMs - (Number(known.get(link.url)) || 0) >= refreshMs) stale.push(link);
+  }
+  stale.sort((a, b) => (Number(known.get(a.url)) || 0) - (Number(known.get(b.url)) || 0));
+  return [...fresh, ...stale].slice(0, Math.max(0, max));
+}
+
 /** 公告列表中和選課相關的連結（依標題關鍵字）。 */
 export function relevantLinks(links) {
   return (links || []).filter((link) => RELEVANT.test(link.title || '') || /\.pdf($|\?)/i.test(link.url));

@@ -381,3 +381,48 @@ describe('公告爬取 → 待審核 → 發布 → 回復（模擬 Firestore）
     await assert.rejects(service.action(admin, { action: 'nope' }, '115-2'), /不支援/);
   });
 });
+
+describe('Codex 回饋：重新檢查舊的公告詳細頁', () => {
+  it('新網址優先，剩下的名額輪流檢查超過 24 小時沒檢查的舊網址，總數有上限', async () => {
+    const { pickDetailLinks, DETAIL_REFRESH_MS } = await import('../cloud/announceLogic.js');
+    const now = Date.parse('2026-12-01T00:00:00Z');
+    const link = (n) => ({ url: `https://www.yzu.edu.tw/n/${n}`, title: `公告 ${n}` });
+    const links = [1, 2, 3, 4, 5, 6, 7].map(link);
+    const known = new Map([
+      [link(1).url, now - DETAIL_REFRESH_MS - 10], // 很久沒檢查
+      [link(2).url, now - 60_000], // 剛檢查過
+      [link(3).url, now - DETAIL_REFRESH_MS - 999], // 最久沒檢查
+    ]);
+    const picked = pickDetailLinks(links, known, now, { max: 5 }).map((item) => item.url.split('/').pop());
+    assert.deepEqual(picked, ['4', '5', '6', '7', '3']);
+    assert.deepEqual(pickDetailLinks(links, known, now, { max: 6 }).map((item) => item.url.split('/').pop()), ['4', '5', '6', '7', '3', '1']);
+    assert.equal(pickDetailLinks(links, known, now, { max: 0 }).length, 0);
+  });
+
+  it('列表裡已存過的詳細頁內容被更正（同一網址）：重新抓取後偵測到異動並建立待審核版本', async () => {
+    const fake = fakeFirestore();
+    const control = {};
+    const service = createAnnounceService({
+      db: fake.db, Timestamp: fake.Timestamp, HttpError, log: () => {}, audit: async () => {}, notifyAdmin: async () => {},
+      controlRef: () => ({ set: async (value) => Object.assign(control, value) }), loadControl: async () => control,
+    });
+    const admin = { uid: 'admin', email: 'admin@example.com' };
+    const view = await service.action(admin, { action: 'source-save', source: { name: '列表', url: 'https://www.yzu.edu.tw/list', year: '115', semester: '2', type: 'list', autoMonitor: true, schedule: { mode: 'daily', time: '08:00' } } }, '115-2');
+    const id = view.sources[0].id;
+    let detail = NOTICE;
+    const fetchImpl = async (url) => {
+      if (url.endsWith('robots.txt')) return { kind: 'text', text: '' };
+      if (url.endsWith('/list')) return { kind: 'html', url, text: '<article><a href="https://www.yzu.edu.tw/news/1">115-2 選課注意事項</a></article>', body: Buffer.from('') };
+      return { kind: 'html', url, text: detail, body: Buffer.from('') };
+    };
+    const day = 24 * 3_600_000;
+    const first = await service.crawlSource(id, fake.store.get(`announceSources/${id}`), { fetchImpl, now: new Date(Date.now() - 2 * day) });
+    assert.equal(first.newItems, 2);
+    // 學校在原網址把加退選截止日從 3/2 改成 3/4
+    detail = NOTICE.replace('3/2 12:00', '3/4 12:00');
+    const second = await service.crawlSource(id, fake.store.get(`announceSources/${id}`), { fetchImpl });
+    assert.equal(second.changedItems, 1);
+    assert.ok(second.drafts >= 1);
+    setPublishedRegistration('115-2', null);
+  });
+});

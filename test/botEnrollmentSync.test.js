@@ -183,3 +183,38 @@ describe('BUG-004：退選後可重新排程加選', () => {
     assert.deepEqual(changes.add, []);
   });
 });
+
+describe('Codex 回饋：換班與重新加選失敗', () => {
+  const SWAP = { id: 'g2', courses: [{ key: 'EEA232_A', deptNo: '311' }, { key: 'EEA232_B', deptNo: '311' }] };
+
+  it('同一組在學校系統換成另一班：舊班標示已退選，新班為已選上，組仍完成', () => {
+    const bot = { groups: [SWAP], doneGroups: ['g2'], status: { EEA232_A: { state: 'selected', at: at(0).toISOString() } } };
+    const result = reconcileEnrollment(bot, new Set(['EEA232_B']), at(10));
+    assert.equal(result.status.EEA232_A.state, 'dropped');
+    assert.equal(result.status.EEA232_B.state, 'selected');
+    assert.deepEqual(result.doneGroups, ['g2']);
+    const portal = portalChangesFromBot({ ...bot, ...result }, at(5).toISOString());
+    assert.deepEqual(portal.add, ['EEA232_B']);
+    assert.deepEqual(portal.drop, ['EEA232_A']);
+  });
+
+  it('偵測到退選後重新加選失敗：status 變成 failed，但 Portal 課表仍會移除', () => {
+    let bot = { ...baseBot({ rearmOnDrop: true }), status: { EEA232_A: { state: 'selected', at: at(0).toISOString() } }, doneGroups: ['g1'], history: [{ at: at(0).toISOString(), key: 'EEA232_A', event: 'selected' }] };
+    const reconciled = reconcileEnrollment(bot, new Set(), at(10));
+    bot = { ...bot, ...reconciled };
+    const applied = applyBotResults(bot, [{ groupId: 'g1', key: 'EEA232_A', status: 'failed', message: '人數已滿' }], at(10));
+    bot = { ...bot, status: applied.status, history: appendHistory(bot.history, applied.history) };
+    assert.equal(bot.status.EEA232_A.state, 'failed');
+    const portal = portalChangesFromBot(bot, at(5).toISOString());
+    assert.deepEqual(portal.drop, ['EEA232_A']);
+    assert.deepEqual(portal.add, []);
+  });
+
+  it('同一事件同時出現在 status 與歷史紀錄只算一次，舊資料沒有歷史紀錄時看 status', () => {
+    const t = at(3).toISOString();
+    const both = { groups: [GROUP], status: { EEA232_A: { state: 'selected', at: t } }, history: [{ at: t, key: 'EEA232_A', event: 'selected' }] };
+    assert.deepEqual(portalChangesFromBot(both, at(0).toISOString()).add, ['EEA232_A']);
+    const legacy = { groups: [GROUP], status: { EEA232_A: { state: 'selected', at: t } } };
+    assert.deepEqual(portalChangesFromBot(legacy, at(0).toISOString()).add, ['EEA232_A']);
+  });
+});
