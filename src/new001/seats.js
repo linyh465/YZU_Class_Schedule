@@ -85,4 +85,8 @@ export const botApi = {
   schedule: (user) => seatApi(user, 'POST', 'bot/schedule'),
   check: (user, courses) => seatApi(user, 'POST', 'bot/check', { courses }),
   drop: (user, key) => seatApi(user, 'POST', 'bot/drop', { key, confirm: true }),
+  // BUG-004：同步實際選課狀態（只讀課程清單）、重新排程、取消排程。
+  sync: (user, { auto = false } = {}) => seatApi(user, 'POST', 'bot/sync', { auto }),
+  reschedule: (user, groupId) => seatApi(user, 'POST', 'bot/reschedule', { groupId }),
+  cancel: (user) => seatApi(user, 'POST', 'bot/cancel'),
 };

@@ -706,6 +706,20 @@
 .n1 .assist-groups { display: flex; flex-direction: column; gap: 10px; }
 .n1 .assist-group { border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .n1 .assist-group.done { border-style: solid; border-color: var(--ok); opacity: .8; }
+/* BUG-004：已退選、等待重新排程的組；實際選課狀態與排程狀態。 */
+.n1 .assist-group.held { border-style: solid; border-color: var(--warn); }
+.n1 .assist-group-head { flex-wrap: wrap; }
+.n1 .assist-group-head .btn { white-space: nowrap; }
+.n1 .bot-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.n1 .bot-status-grid > label { grid-column: 1 / -1; }
+.n1 .bot-status-grid .assist-pill { flex-wrap: wrap; }
+.n1 .bot-status-grid .assist-pill .btn { flex-shrink: 0; margin-left: 17px; }
+.n1 .bot-actual.enrolled { color: var(--ok); }
+.n1 .bot-actual.not-enrolled { color: var(--ink); }
+.n1 .bot-actual.unknown { color: var(--muted); }
+.n1 .bot-state.dropped { color: var(--warn); border-color: var(--warn); border-style: dashed; }
+.n1 .bot-state.pending { color: var(--accent); border-color: var(--accent); }
+.n1 .bot-msg.dropped { color: var(--warn); }
 .n1 .assist-group-head { display: flex; gap: 8px; align-items: baseline; padding: 0 4px; }
 .n1 .assist-group-head b { font-size: 13px; }
 .n1 .assist-group-head small { color: var(--muted); font-size: 12px; }

@@ -408,10 +408,10 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
    * groups：[{ id, courses: [{ key, deptNo }] }]；delayMs：每門課之間的額外間隔。
    * 回傳 [{ groupId, key, status: 'selected'|'failed'|'missing'|'relogin', message }]。
    */
-  async function selectCourses(jar, groups, { delayMs = 2500, deadline = Infinity } = {}) {
+  async function selectCourses(jar, groups, { delayMs = 2500, deadline = Infinity, enrolled: known = null } = {}) {
     const results = [];
-    // 先讀一次課程清單：已經選上的課不再送出加選。
-    let enrolled = await enrolledNow(jar);
+    // 先讀一次課程清單：已經選上的課不再送出加選（這一輪剛同步過就沿用，不重複讀）。
+    let enrolled = known instanceof Set ? known : await enrolledNow(jar);
     for (const group of groups) {
       for (const course of group.courses) {
         if (Date.now() > deadline) return results;
@@ -470,6 +470,18 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     return results;
   }
 
+  /**
+   * BUG-004：目前課程清單裡已選的課（Set）。和 enrolledNow 不同，讀不到時一定丟出錯誤
+   * （登入失效 bot/session-expired、異常登入 bot/abnormal、網路錯誤照原樣），
+   * 呼叫端才不會把「讀不到」誤當成「已退選」。
+   */
+  async function readEnrollment(jar) {
+    const page = await send(BOT_TABLE_URL, jar, { referer: BOT_HOME_URL });
+    if (page.body.includes('異常登入')) throw new BotError('bot/abnormal', '選課系統回報異常登入。');
+    if (!parseCourseTable(page.body)) throw new BotError('bot/session-expired');
+    return enrolledKeys(page.body);
+  }
+
   /** 讀取已選課程（課程清單頁）。登入失效時丟出 bot/session-expired。 */
   async function courseTable(jar) {
     const page = await send(BOT_TABLE_URL, jar, { referer: BOT_LIST_URL });
@@ -506,5 +518,5 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     return results;
   }
 
-  return { login, selectCourses, courseTable, checkCourses, dropCourse };
+  return { login, selectCourses, courseTable, checkCourses, dropCourse, readEnrollment };
 }

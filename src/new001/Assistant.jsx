@@ -5,7 +5,7 @@
 //  - 自動加選依衝堂自動分組：衝堂或同一門課不同班的課在同一組擇一，依清單順序優先；選上後該組停止，全部完成時自動停止。
 //  - 加選或換班成功後直接更新 Portal 課表（不再向學校多查一次）。
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, KeyRound, ListChecks, LogOut, Pause, Play, PlugZap, RefreshCw, School, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, Ban, History, KeyRound, ListChecks, LogOut, Pause, Play, PlugZap, RefreshCw, RotateCcw, School, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseKey, courseName } from './model.js';
 import { isPortalSheet } from '../../shared/portalSchedule.js';
@@ -18,6 +18,20 @@ import { autoGroups, findCourseByCode, limitProblem, portalChangesFromBot, rowsF
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
+// BUG-004：進入選課機器人時自動同步實際選課狀態（距離上次同步 10 分鐘以上才同步；可在畫面上關閉）。
+const AUTO_SYNC_KEY = 'yzu_new001_bot_autosync';
+const AUTO_SYNC_AFTER_MS = 10 * 60_000;
+
+function readAutoSync() {
+  try { return localStorage.getItem(AUTO_SYNC_KEY) !== '0'; } catch { return true; }
+}
+
+/** 一門課在最近一次同步的課程清單裡的狀態：enrolled、not-enrolled，或沒同步過 unknown。 */
+export function actualState(bot, key) {
+  const enrollment = bot?.enrollment;
+  if (!enrollment?.at || !(bot.groups || []).some((group) => group.courses.some((course) => course.key === key))) return 'unknown';
+  return (enrollment.keys || []).includes(key) ? 'enrolled' : 'not-enrolled';
+}
 
 const when = (iso, lang) => (iso ? new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -213,6 +227,8 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
   const { t, lang } = useI18n();
   const [intervalMin, setIntervalMin] = useState(bot.intervalMin || 5);
   const [windowOnly, setWindowOnly] = useState(bot.windowOnly !== false);
+  const [rearm, setRearm] = useState(bot.rearmOnDrop === true);
+  const [autoSync, setAutoSync] = useState(readAutoSync);
   const [quick, setQuick] = useState('');
   const [busy, setBusy] = useState(false);
   const [dropTarget, setDropTarget] = useState('');
@@ -222,8 +238,15 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
   const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
   // 只比較組的內容（舊設定的組代碼和自動分組的代碼不同，不算變更）。
   const signature = (list) => JSON.stringify(list.map((group) => group.courses.map((course) => `${course.key}>${course.dropKey || ''}`)));
-  const dirty = signature(groups) !== signature(bot.groups || []) || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false);
+  const dirty = signature(groups) !== signature(bot.groups || []) || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false) || rearm !== (bot.rearmOnDrop === true);
   const done = new Set(bot.doneGroups || []);
+  const held = new Set(bot.heldGroups || []);
+  // 畫面上的組對應到伺服器上課號相同的組（舊設定的組代碼可能不同；還沒儲存的組沒有伺服器狀態）。
+  const serverIdOf = useMemo(() => {
+    const byKeys = new Map((bot.groups || []).map((group) => [group.courses.map((course) => course.key).sort().join('|'), group.id]));
+    return (group) => byKeys.get(group.courses.map((course) => course.key).sort().join('|')) || null;
+  }, [bot.groups]);
+  const syncError = bot.enrollment?.lastError && (!bot.enrollment.at || new Date(bot.enrollment.lastError.at) > new Date(bot.enrollment.at)) ? bot.enrollment.lastError : null;
   const checked = useMemo(() => new Map((bot.check?.results || []).map((item) => [item.key, item])), [bot]);
 
   const run = async (task, success) => {
@@ -235,7 +258,41 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
       return true;
     } catch (e) { toast(errorMessage(e, lang), 'error'); return false; } finally { setBusy(false); }
   };
-  const payload = (active) => ({ term: termKey(ws.term), intervalMin, groups: groups.map(({ id, courses }) => ({ id, courses })), active, windowOnly });
+  const payload = (active) => ({ term: termKey(ws.term), intervalMin, groups: groups.map(({ id, courses }) => ({ id, courses })), active, windowOnly, rearmOnDrop: rearm });
+  const syncNow = async () => {
+    setBusy(true);
+    try {
+      const status = await botApi.sync(user);
+      setBot(status);
+      onPortal(status);
+      toast(t('botSynced', status.sync?.changes || 0));
+    } catch (e) {
+      // 同步失敗時伺服器已記下錯誤（畫面顯示「無法確認」），重新讀取狀態；選課狀態不會被改動。
+      toast(e?.message || errorMessage(e, lang), 'error');
+      try { setBot(await botApi.status(user)); } catch { /* 讀不到就維持畫面 */ }
+    } finally { setBusy(false); }
+  };
+  // 進入頁面時自動同步一次（只讀課程清單）；失敗時伺服器會記下錯誤，畫面顯示「無法確認」，不會跳出錯誤。
+  const autoSynced = useRef(false);
+  useEffect(() => {
+    if (autoSynced.current || !autoSync || !bot.credentialsSet || !(bot.groups || []).length) return;
+    if (bot.lastSyncAt && Date.now() - new Date(bot.lastSyncAt).getTime() < AUTO_SYNC_AFTER_MS) return;
+    autoSynced.current = true;
+    botApi.sync(user, { auto: true }).then((status) => { if (status) { setBot(status); onPortal(status); } }).catch(() => {});
+  }, [autoSync, bot.credentialsSet, bot.groups, bot.lastSyncAt, onPortal, setBot, user]);
+  const reschedule = (group) => {
+    const name = group.courses.map((course) => course.name || course.key).join('／');
+    if (!window.confirm(t('botRescheduleConfirm', name))) return;
+    run(() => botApi.reschedule(user, group.id), t('botRescheduled'));
+  };
+  const cancel = () => {
+    if (!window.confirm(t('botCancelConfirm'))) return;
+    run(async () => {
+      const status = await botApi.cancel(user);
+      setRows([]);
+      return status;
+    }, t('botCancelled'));
+  };
   const save = (active) => {
     if (problem) { toast(problem, 'error'); return; }
     if (active && !groups.length) { toast(t('botNeedTargets'), 'error'); return; }
@@ -269,9 +326,37 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
 
   return (
     <div className="assist-tab">
-      <p className="note assist-sub">{bot.active ? t('botSubActive', bot.intervalMin) : t('botSubPaused')}{bot.lastRunAt ? ` · ${t('botLastRun', when(bot.lastRunAt, lang))}` : ''}</p>
+      {bot.active && <p className="note assist-sub">{t('botSubActive', bot.intervalMin)}</p>}
       {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>}
       {!bot.credentialsSet && <div className="banner info">{t('assistantNeedAccount')}</div>}
+
+      {/* BUG-004：實際選課狀態（學校課程清單）與排程狀態分開顯示。 */}
+      <section className="bot-section bot-status-grid" aria-live="polite">
+        <div className={`assist-pill ${bot.scheduleState === 'active' || bot.scheduleState === 'monitoring' ? 'ok' : ''}`}>
+          <span className={`dot ${bot.scheduleState === 'active' || bot.scheduleState === 'monitoring' ? 'ok' : 'idle'}`} aria-hidden="true" />
+          <span>
+            <b>{t('botScheduleState')}：{t('botScheduleStates')[bot.scheduleState] || bot.scheduleState || '—'}</b>
+            <small>{bot.nextRunAt ? t('botNextRun', when(bot.nextRunAt, lang)) : t('botNextRunNone')}{bot.lastRunAt ? ` · ${t('botLastRun', when(bot.lastRunAt, lang))}` : ''}</small>
+          </span>
+        </div>
+        <div className={`assist-pill ${bot.enrollment?.at && !syncError ? 'ok' : ''}`}>
+          <span className={`dot ${syncError ? 'warn' : bot.enrollment?.at ? 'ok' : 'idle'}`} aria-hidden="true" />
+          <span style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <b>{t('botEnrollTitle')}</b>
+            <small>{bot.enrollment?.at ? t('botEnrollAt', when(bot.enrollment.at, lang)) : t('botEnrollNever')}</small>
+            {syncError && <small className="warn" role="status">{t('botEnrollFailed', when(syncError.at, lang), syncError.message || syncError.code)}</small>}
+            <small>{t('botEnrollNote')}</small>
+          </span>
+          <button type="button" className="btn sm" disabled={busy || !bot.credentialsSet} title={t('botSyncHint')} onClick={syncNow}><RefreshCw size={14} />{t('botSyncNow')}</button>
+        </div>
+        <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+          <input type="checkbox" checked={autoSync} onChange={(e) => {
+            setAutoSync(e.target.checked);
+            try { localStorage.setItem(AUTO_SYNC_KEY, e.target.checked ? '1' : '0'); } catch { /* 只影響本機 */ }
+          }} />
+          <span className="note" style={{ margin: 0 }}>{t('botSyncAuto')}</span>
+        </label>
+      </section>
 
       <section className="bot-section">
         <div className="label">{t('assistantTargets')}</div>
@@ -289,10 +374,13 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
         {!rows.length ? <p className="note">{t('botNoCourses')}</p> : (
           <div className="assist-groups">
             {groups.map((group, groupIndex) => (
-              <div key={group.id} className={`assist-group ${done.has(group.id) ? 'done' : ''}`}>
+              <div key={group.id} className={`assist-group ${done.has(serverIdOf(group)) ? 'done' : ''} ${held.has(serverIdOf(group)) ? 'held' : ''}`}>
                 <div className="assist-group-head">
                   <b>{t('assistantGroupN', groupIndex + 1)}</b>
-                  <small>{group.courses.length > 1 ? t('assistantPickOne', group.courses.length) : t('assistantSingle')}{done.has(group.id) ? ` · ${t('assistantGroupDone')}` : ''}</small>
+                  <small>{group.courses.length > 1 ? t('assistantPickOne', group.courses.length) : t('assistantSingle')}{done.has(serverIdOf(group)) ? ` · ${t('assistantGroupDone')}` : ''}{held.has(serverIdOf(group)) ? ` · ${t('botGroupDropped')}` : ''}</small>
+                  {held.has(serverIdOf(group)) && (
+                    <button type="button" className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={busy} title={t('botRescheduleHint')} onClick={() => reschedule({ ...group, id: serverIdOf(group) })}><RotateCcw size={13} />{t('botReschedule')}</button>
+                  )}
                 </div>
                 {group.chained && <p className="note warn" style={{ margin: '0 0 6px' }}>{t('assistantChained')}</p>}
                 {group.courses.map((course, position) => {
@@ -301,14 +389,19 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
                   const state = bot.status?.[row.key];
                   const check = checked.get(row.key);
                   const stale = Boolean(check && state && bot.check?.at && new Date(bot.check.at) > new Date(state.at));
+                  const actual = actualState(bot, row.key);
                   return (
                     <div key={row.key} className="bot-row on">
                       {group.courses.length > 1 && <span className="assist-rank mono" aria-label={t('assistantRank', position + 1)}>{position + 1}</span>}
                       <span className="bot-name">{row.name}<small className="mono">{row.key.replace('_', ' ')}{row.deptNo ? ` · ${row.deptNo}` : ''}</small>
-                        {state?.message && !stale && <small className={`bot-msg ${state.state}`}>{when(state.at, lang)} {state.message}</small>}
+                        {state?.message && !stale && <small className={`bot-msg ${state.state}`}>{t('botLastResult')}：{when(state.at, lang)} {state.message}</small>}
+                        <small className="bot-msg">
+                          <span className={`bot-actual ${actual}`}>{t('botEnrollTitle')}：{t('botEnrollState')[actual]}</span>
+                          {state?.attempts ? ` · ${t('botAttempts', state.attempts)}` : ''}
+                        </small>
                         {check && <small className={`bot-msg ${check.status === 'found' ? 'selected' : 'missing'}`}>{t('botCheckLine', when(bot.check.at, lang), check.message)}</small>}
                       </span>
-                      {state && !stale && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || state.state}</span>}
+                      {state && !stale && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || t('botStateExtra')[state.state] || state.state}</span>}
                       {group.courses.length > 1 && (
                         <span className="assist-move">
                           <button type="button" className="btn ghost sm icon" disabled={position === 0} aria-label={t('assistantUp')} title={t('assistantUp')} onClick={() => move(index, -1)}><ArrowUp size={13} /></button>
@@ -352,6 +445,10 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
             <input type="checkbox" checked={windowOnly} onChange={(e) => setWindowOnly(e.target.checked)} />
             <span><b>{t('botWindowOnly')}</b><small className="note" style={{ display: 'block' }}>{t('botWindowOnlyNote')}</small></span>
           </label>
+          <label className="row" style={{ gap: 8, cursor: 'pointer', flex: '1 1 240px' }}>
+            <input type="checkbox" checked={rearm} onChange={(e) => setRearm(e.target.checked)} />
+            <span><b>{t('botRearm')}</b><small className="note" style={{ display: 'block' }}>{t('botRearmNote')}</small></span>
+          </label>
         </div>
         {bot.window?.start && <p className={`note ${bot.window.state === 'open' ? 'ok' : ''}`} style={{ margin: 0 }}>{t('botWindowState', bot.window.state, when(bot.window.start, lang), bot.window.end ? when(bot.window.end, lang) : '')}</p>}
         {bot.captchaFails > 0 && <p className="note warn" style={{ margin: 0 }}>{t('botCaptchaFails', bot.captchaFails)}</p>}
@@ -367,6 +464,7 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
         }}><ListChecks size={14} />{t('botCheck')}</button>
         <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botRunNowHint')} onClick={runNow}><RefreshCw size={14} />{t('botRunNow')}</button>
         <span className="spacer" />
+        {(bot.groups || []).length > 0 && <button type="button" className="btn ghost danger" disabled={busy} onClick={cancel}><Ban size={14} />{t('botCancel')}</button>}
         {bot.active
           ? <button type="button" className="btn" disabled={busy} onClick={() => save(false)}><Pause size={14} />{t('botPause')}</button>
           : <button type="button" className="btn" disabled={busy} onClick={() => save(false)}>{t('botSave')}</button>}
@@ -397,6 +495,17 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
           </div>
         </details>
       )}
+
+      <details className="assist-more">
+        <summary><History size={13} aria-hidden="true" /> {t('botHistory')}</summary>
+        {bot.history?.length ? (
+          <ol className="bot-log">
+            {[...bot.history].reverse().slice(0, 20).map((entry, index) => (
+              <li key={`${entry.at}-${index}`}><span className="mono">{when(entry.at, lang)}</span>{t('botHistoryEvent')[entry.event] || entry.event}{entry.key ? ` · ${entry.key.replace('_', ' ')}` : ''}</li>
+            ))}
+          </ol>
+        ) : <p className="note" style={{ margin: 0 }}>{t('botHistoryEmpty')}</p>}
+      </details>
 
       <details className="assist-more">
         <summary>{t('botLog')}</summary>

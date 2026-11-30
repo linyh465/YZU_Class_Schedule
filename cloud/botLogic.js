@@ -71,15 +71,143 @@ export function isBotDue(bot, now) {
   if (toMs(bot.pausedUntil) > nowMs) return false;
   // 管理員設定的結束時間到了就不再執行（未設定代表不限）。
   if (toMs(bot.until) && toMs(bot.until) <= nowMs) return false;
-  // 沒設定間隔的舊資料用預設的 5 分鐘（最短可設 1 分鐘）。
-  const interval = Math.max(BOT_MIN_INTERVAL_MIN, Number(bot.intervalMin) || BOT_DEFAULT_INTERVAL_MIN) * 60_000;
+  // 沒設定間隔的舊資料用預設的 5 分鐘（最短可設 1 分鐘）；只監看退選時至少 15 分鐘。
+  const interval = effectiveIntervalMin(bot) * 60_000;
   return nowMs - toMs(bot.lastRunAt) >= interval - 30_000;
 }
 
-/** 還沒完成的組（已選上任一門的組不再嘗試）。 */
+/**
+ * 還沒完成的組：已選上任一門的組（doneGroups）不再嘗試；
+ * BUG-004：在學校系統被退選、等使用者決定是否重新排程的組（heldGroups）也不會自動嘗試。
+ */
 export function pendingGroups(bot) {
   const done = new Set(bot?.doneGroups || []);
-  return (bot?.groups || []).filter((group) => !done.has(group.id));
+  const held = new Set(bot?.heldGroups || []);
+  return (bot?.groups || []).filter((group) => !done.has(group.id) && !held.has(group.id));
+}
+
+// ---------- BUG-004：實際選課狀態（以學校選課系統的課程清單為準） ----------
+
+/** 歷史紀錄最多保留幾筆（選上、退選、重新排程…）。 */
+export const BOT_HISTORY_LIMIT = 50;
+/** 手動或自動同步實際選課狀態的間隔下限。 */
+export const ENROLL_SYNC_COOLDOWN_MS = 60_000;
+/** 全部選上、開啟「被退選時自動重新加選」時，只監看課程清單的間隔（分鐘）。 */
+export const MONITOR_INTERVAL_MIN = 15;
+
+export function appendHistory(history, entries) {
+  return [...(Array.isArray(history) ? history : []), ...entries].slice(-BOT_HISTORY_LIMIT);
+}
+
+/**
+ * 用課程清單（enrolled：Set 課號，只有在「確定讀到課程清單」時才傳進來）更新機器人的狀態：
+ *  - 組內有任何一門在清單裡 → 該組完成；不是機器人加選的（在學校系統自己選的）記為 external。
+ *  - 曾經選上（status 為 selected）但清單裡已經沒有 → 記為 dropped，保留選上的時間（lastSelectedAt）；
+ *    該組移出 doneGroups：使用者開啟 rearmOnDrop 時直接回到待加選，否則放進 heldGroups 等使用者按「重新排程」。
+ *  - 網路錯誤、登入逾時等讀不到清單的情況不可以呼叫這個函式（不會把課誤判成已退選）。
+ * 回傳 { status, doneGroups, heldGroups, history, changes, enrolledTargets }。
+ */
+export function reconcileEnrollment(bot, enrolled, now) {
+  const at = now.toISOString();
+  const keys = enrolled instanceof Set ? enrolled : new Set(enrolled || []);
+  const status = { ...(bot?.status || {}) };
+  const done = new Set(bot?.doneGroups || []);
+  const held = new Set(bot?.heldGroups || []);
+  const rearm = bot?.rearmOnDrop === true;
+  const entries = [];
+  const changes = [];
+  const enrolledTargets = [];
+  for (const group of bot?.groups || []) {
+    const hit = group.courses.find((course) => keys.has(course.key));
+    for (const course of group.courses) if (keys.has(course.key)) enrolledTargets.push(course.key);
+    if (hit) {
+      const previous = status[hit.key];
+      if (previous?.state !== 'selected') {
+        status[hit.key] = { ...(previous || {}), state: 'selected', message: '已在學校選課系統的課程清單中。', at };
+        entries.push({ at, key: hit.key, event: 'external' });
+        changes.push({ key: hit.key, groupId: group.id, from: previous?.state || 'pending', to: 'selected' });
+      }
+      done.add(group.id);
+      held.delete(group.id);
+      continue;
+    }
+    let dropped = false;
+    for (const course of group.courses) {
+      const previous = status[course.key];
+      if (previous?.state !== 'selected') continue;
+      status[course.key] = {
+        ...previous, state: 'dropped', message: '選課清單裡已經找不到這門課（可能已在學校選課系統退選）。', at, lastSelectedAt: previous.at || null,
+      };
+      entries.push({ at, key: course.key, event: 'dropped' });
+      changes.push({ key: course.key, groupId: group.id, from: 'selected', to: 'dropped' });
+      dropped = true;
+    }
+    if (done.has(group.id) || dropped) {
+      done.delete(group.id);
+      if (rearm) held.delete(group.id); else held.add(group.id);
+    }
+  }
+  return {
+    status, doneGroups: [...done], heldGroups: [...held], history: appendHistory(bot?.history, entries), changes, enrolledTargets,
+  };
+}
+
+/** 使用者按「重新排程」：這一組回到待加選，組內沒選上的課清掉舊的失敗結果與已通知紀錄。找不到組時回傳 null。 */
+export function rescheduleGroup(bot, groupId, now) {
+  const group = (bot?.groups || []).find((item) => item.id === groupId);
+  if (!group) return null;
+  const at = now.toISOString();
+  const status = { ...(bot.status || {}) };
+  const notices = { ...(bot.failureNotices || {}) };
+  for (const course of group.courses) {
+    delete notices[course.key];
+    if (status[course.key]?.state === 'selected') continue;
+    const lastSelectedAt = status[course.key]?.lastSelectedAt;
+    status[course.key] = { state: 'pending', message: '已重新排程，等待加選。', at, attempts: 0, ...(lastSelectedAt ? { lastSelectedAt } : {}) };
+  }
+  return {
+    status,
+    failureNotices: notices,
+    doneGroups: (bot.doneGroups || []).filter((id) => id !== groupId),
+    heldGroups: (bot.heldGroups || []).filter((id) => id !== groupId),
+    history: appendHistory(bot.history, [{ at, key: group.courses[0].key, event: 'rescheduled' }]),
+  };
+}
+
+/**
+ * 排程狀態（給畫面顯示）：active 執行中、monitoring 全部完成但持續監看退選、paused 已暫停、
+ * completed 已全部完成、cancelled 已取消、idle 尚未啟動。
+ */
+export function scheduleState(bot) {
+  if (bot?.stopReason === 'cancelled') return 'cancelled';
+  const groups = bot?.groups || [];
+  if (bot?.active) return pendingGroups(bot).length || !groups.length ? 'active' : 'monitoring';
+  if (!groups.length) return 'idle';
+  if (bot?.stopReason === 'completed') return 'completed';
+  return bot?.lastRunAt || bot?.stopReason === 'paused' ? 'paused' : 'idle';
+}
+
+/** 這一輪實際使用的間隔：全部完成、只監看退選時至少 MONITOR_INTERVAL_MIN 分鐘。 */
+export function effectiveIntervalMin(bot) {
+  const interval = Math.max(BOT_MIN_INTERVAL_MIN, Number(bot?.intervalMin) || BOT_DEFAULT_INTERVAL_MIN);
+  return scheduleState(bot) === 'monitoring' ? Math.max(interval, MONITOR_INTERVAL_MIN) : interval;
+}
+
+/**
+ * 下次預計執行的時間（毫秒）；不會執行時回傳 null。
+ * window：{ state, start }（選課時段）；windowOnly 時不在時段內就等到下一個時段開始。
+ */
+export function nextBotRunMs(bot, nowMs, window = null) {
+  if (!bot?.active || !(bot.credentialsSet || bot.sealedCredentials)) return null;
+  if (toMs(bot.until) && toMs(bot.until) <= nowMs) return null;
+  let next = Math.max(nowMs, toMs(bot.lastRunAt) + effectiveIntervalMin(bot) * 60_000);
+  if (toMs(bot.pausedUntil) > next) next = toMs(bot.pausedUntil);
+  if (bot.windowOnly !== false && window && window.state !== 'open' && window.state !== 'unknown') {
+    const start = Date.parse(window.start || '') || 0;
+    if (!start) return null;
+    next = Math.max(next, start);
+  }
+  return next;
 }
 
 /**
@@ -96,6 +224,7 @@ export function applyBotResults(bot, results, now, { force = false } = {}) {
   const hasNotices = Boolean(bot?.failureNotices && typeof bot.failureNotices === 'object');
   const selected = [];
   const failedChanged = [];
+  const history = [];
   for (const result of results) {
     const message = String(result.message || '').slice(0, 200);
     const signature = `${result.status}|${message}`;
@@ -105,14 +234,20 @@ export function applyBotResults(bot, results, now, { force = false } = {}) {
       if (force || last !== signature) failedChanged.push(result);
       notices[result.key] = signature;
     }
-    status[result.key] = { state: result.status, message, at: now.toISOString() };
+    const previous = bot?.status?.[result.key] || {};
+    // BUG-004：記錄嘗試次數與最近一次的結果；保留「曾經選上」的時間（歷史紀錄），但不把它當成目前仍選上。
+    status[result.key] = {
+      state: result.status, message, at: now.toISOString(), attempts: (Number(previous.attempts) || 0) + 1,
+      ...(previous.lastSelectedAt ? { lastSelectedAt: previous.lastSelectedAt } : {}),
+    };
     if (result.status === 'selected') {
       delete notices[result.key];
       doneGroups.add(result.groupId);
       selected.push(result);
+      history.push({ at: now.toISOString(), key: result.key, event: 'selected' });
     }
   }
-  return { status, doneGroups: [...doneGroups], selected, failedChanged, failureNotices: notices };
+  return { status, doneGroups: [...doneGroups], selected, failedChanged, failureNotices: notices, history };
 }
 
 /**
@@ -318,4 +453,21 @@ export function appendSeatHistory(points, seat, atMs, limit = 120) {
   const last = list.at(-1);
   if (last && last[1] === seat.enrolled && last[2] === seat.limit) return list;
   return [...list, [Math.round(atMs / 1000), seat.enrolled, seat.limit]].slice(-limit);
+}
+
+/**
+ * BUG-004：使用者在本站按「退選」成功後，這門課記為已退選、所屬的組移到 heldGroups（使用者自己退的，不自動加回）。
+ * 不是機器人目標的課原樣回傳 null。
+ */
+export function markDropped(bot, key, now) {
+  const group = (bot?.groups || []).find((item) => item.courses.some((course) => course.key === key));
+  if (!group) return null;
+  const at = now.toISOString();
+  const previous = bot.status?.[key] || {};
+  return {
+    status: { ...(bot.status || {}), [key]: { ...previous, state: 'dropped', message: '已在本站退選。', at, ...(previous.state === 'selected' ? { lastSelectedAt: previous.at || null } : {}) } },
+    doneGroups: (bot.doneGroups || []).filter((id) => id !== group.id),
+    heldGroups: [...new Set([...(bot.heldGroups || []), group.id])],
+    history: appendHistory(bot.history, [{ at, key, event: 'dropped' }]),
+  };
 }
