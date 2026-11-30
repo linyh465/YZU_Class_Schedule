@@ -61,6 +61,7 @@ export function isPublicAddress(address) {
     if (a === 192 && b === 0) return false; // 192.0.0.0/24、192.0.2.0/24
     if (a === 198 && (b === 18 || b === 19 || b === 51)) return false; // 基準測試、TEST-NET-2
     if (a === 203 && b === 0) return false; // TEST-NET-3
+    if (a === 192 && b === 88 && Number(text.split('.')[2]) === 99) return false; // 6to4 中繼（已棄用）
     return true;
   }
   if (version === 6) {
@@ -74,6 +75,9 @@ export function isPublicAddress(address) {
     if ((first & 0xff00) === 0xff00) return false; // 多播
     if (first === 0x2001 && parseInt(text.split(':')[1] || '0', 16) === 0x0db8) return false; // 文件用
     if (first === 0x64 || first === 0) return false; // NAT64 與其他保留
+    if (first === 0x2002) return false; // 6to4（可內嵌任意 IPv4，包含內網）
+    if (first === 0x2001 && parseInt(text.split(':')[1] || '0', 16) === 0) return false; // Teredo 2001::/32
+    if (first === 0x100) return false; // 100::/64 丟棄用
     return true;
   }
   return false;

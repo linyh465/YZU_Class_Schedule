@@ -144,6 +144,10 @@ async function authenticate(request) {
   if (!match) throw new HttpError(401, 'seats/unauthenticated');
   let token;
   try { token = await auth.verifyIdToken(match[1]); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
+  // 最高管理員的請求另外確認 token 沒有被撤銷（登出或停用後立即失效；一般使用者不多花這一次查詢）。
+  if (normalizeEmail(token.email) === SUPER_ADMIN_EMAIL) {
+    try { await auth.verifyIdToken(match[1], true); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
+  }
   if (token.firebase?.sign_in_provider !== 'google.com' || !token.email_verified) throw new HttpError(403, 'seats/forbidden');
   return { uid: token.uid, email: normalizeEmail(token.email) };
 }
@@ -1017,9 +1021,16 @@ async function syncBotEnrollment(user, body) {
   }
   const started = Date.now();
   try {
-    const { result: enrolled, jar } = await withBotSession(user.uid, bot, (client, session) => client.readEnrollment(session));
+    // 取得鎖之後再檢查一次冷卻：兩個同時送出的請求不會都連到學校系統。
+    const locked = (await botRef(user.uid).get()).data() || bot;
+    if (now.getTime() - (locked.lastSyncAt?.toMillis?.() || 0) < ENROLL_SYNC_COOLDOWN_MS) {
+      if (body?.auto === true) return botStatus(user);
+      throw new HttpError(429, 'bot/too-soon', '一分鐘內只能同步一次。');
+    }
+    await botRef(user.uid).set({ lastSyncAt: Timestamp.fromDate(now) }, { merge: true });
+    const { result: enrolled, jar } = await withBotSession(user.uid, locked, (client, session) => client.readEnrollment(session));
     // 在鎖裡重新讀一次，確保用最新的設定比對。
-    const fresh = (await botRef(user.uid).get()).data() || bot;
+    const fresh = (await botRef(user.uid).get()).data() || locked;
     const applied = reconcileEnrollment(fresh, enrolled, now);
     const dropped = applied.changes.filter((change) => change.to === 'dropped');
     let logEntries = appendLog(fresh.log, `同步實際選課狀態：${applied.changes.length ? applied.changes.map((change) => `${change.key.replace('_', ' ')} ${change.to === 'dropped' ? '已退選' : '已選上'}`).join('、') : '沒有變動'}。`, now);
@@ -1291,6 +1302,10 @@ async function dropBotCourse(user, body) {
   if (!release) throw new HttpError(409, 'bot/busy', '機器人正在執行，請稍後再試。');
   const name = target.replace('_', ' ');
   try {
+    // 取得鎖之後再檢查一次冷卻（兩個同時送出的退選請求只會執行一個）。
+    const locked = (await botRef(user.uid).get()).data() || {};
+    if (now.getTime() - (locked.lastDropAt?.toMillis?.() || 0) < 30_000) throw new HttpError(429, 'bot/too-soon', '剛剛才退選過，請稍候再試。');
+    await botRef(user.uid).set({ lastDropAt: Timestamp.fromDate(now) }, { merge: true });
     let credentials;
     try { credentials = openJson(bot.sealedCredentials, key, credentialContext(user.uid)); } catch {
       throw new HttpError(409, 'bot/no-credentials', '帳密無法解密，請重新設定帳密。');
