@@ -6,7 +6,7 @@ import { buildIcs, shareUrl } from './model.js';
 import { createShortLink } from './shortLinks.js';
 import { getRegistrationInfo as registrationFor } from '../lib/registrationInfo.js';
 import { buildPdf, canvasBlob, captureSchedule, captureStory, saveFile } from './exportCapture.js';
-import { currentAppVersion } from '../lib/appVersion.js';
+import { buildLabel, releaseLabel } from '../lib/appVersion.js';
 import { formatRegistrationDate, getRegistrationInfo, registrationEventStatus } from '../lib/registrationInfo.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
@@ -258,7 +258,8 @@ export function DataUpdateDialog({ ws, onClose }) {
     ...(source.officialRequestCount ? [[t('dataRequests'), source.officialRequestCount]] : []),
     [t('dataUnscheduled'), stats.unscheduledCourseCount ?? '—'],
     ...(meta?.dataVersion ? [[t('dataVersion'), meta.dataVersion]] : []),
-    [t('dataAppVersion'), currentAppVersion],
+    [t('dataAppVersion'), releaseLabel() || buildLabel()],
+    [t('dataBuild'), buildLabel()],
   ];
   const comparedAt = changes?.comparedTo?.generatedAt || (typeof changes?.comparedTo === 'string' ? changes.comparedTo : null);
   return (

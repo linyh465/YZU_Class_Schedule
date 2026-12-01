@@ -6,6 +6,8 @@ export const zhV7 = {
   exportContinued: '續上頁',
   exportPageOf: (page, total) => `第 ${page}／${total} 頁`,
   exportWeeklyPlan: '課程進度',
+  appVersionLabel: (version) => `版本 ${version}`,
+  dataBuild: '建置版本',
 
   // 選課機器人：實際選課狀態（以學校選課系統的課程清單為準）
   botEnrollTitle: '實際選課狀態',
@@ -47,6 +49,8 @@ export const enV7 = {
   exportContinued: 'continued',
   exportPageOf: (page, total) => `Page ${page} of ${total}`,
   exportWeeklyPlan: 'Weekly plan',
+  appVersionLabel: (version) => `Version ${version}`,
+  dataBuild: 'Build',
 
   botEnrollTitle: 'Actual enrollment',
   botEnrollNote: 'Read from the course list in the official registration system. Network or sign-in problems show "Unknown" and never count as a drop.',

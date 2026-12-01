@@ -1,5 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
+// 網頁顯示的版本號（例如 v1.7.0）取自 package.json；commit 優先用部署環境提供的值，否則讀本機 git。
+process.env.VITE_APP_RELEASE ||= JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+if (!process.env.VITE_APP_COMMIT) {
+  try { process.env.VITE_APP_COMMIT = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).trim() } catch { process.env.VITE_APP_COMMIT = '' }
+}
 
 // Builds both index.html (main branch) and new.html (new branch) under /YZU_Class_Schedule/
 export default defineConfig({

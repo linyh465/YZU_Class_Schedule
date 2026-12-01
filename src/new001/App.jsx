@@ -28,6 +28,7 @@ import { ColorsDialog, FeedbackDialog, GoogleCalendarDialog, ShortcutsDialog, St
 import { useCourseColors } from './colors.js';
 import { isPortalSheet } from './useWorkspace.js';
 import { getRegistrationInfo } from '../lib/registrationInfo.js';
+import { buildLabel, releaseLabel } from '../lib/appVersion.js';
 import { usePublishedRegistration } from '../lib/publishedRegistration.js';
 import { useI18n } from './i18n.js';
 import './new001.css';
@@ -492,7 +493,7 @@ function Inner({ account }) {
       {user
         ? <button type="button" className="btn danger" onClick={onSignOut}>{t('signOut')}</button>
         : <button type="button" className="btn primary" style={{ height: 48 }} onClick={onSignIn} disabled={!onSignIn}>{t('signInGoogleLong')}</button>}
-      <p className="note" style={{ textAlign: 'center' }}>{termKey(ws.term)}</p>
+      <p className="note" style={{ textAlign: 'center' }} title={buildLabel()}>{termKey(ws.term)}{releaseLabel() ? ` · ${t('appVersionLabel', releaseLabel())}` : ''}</p>
     </>
   );
 
@@ -543,7 +544,7 @@ function Inner({ account }) {
               </button>
               <div className="brand-text">
                 <div className="brand-name">{t('brandName')}</div>
-                <div className="kicker">{t('brandSub')}</div>
+                <div className="kicker" title={buildLabel()}>{t('brandSub')}{releaseLabel() ? <> · <span style={{ textTransform: 'none' }}>{releaseLabel()}</span></> : null}</div>
               </div>
               <button type="button" className="pill icon-pill" onClick={theme.toggle} aria-label={t('themeToggle')} title={t('themeToggle')}>{themeIcon}</button>
             </div>

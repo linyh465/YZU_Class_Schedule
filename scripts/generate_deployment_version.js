@@ -14,9 +14,12 @@ const outputPath = path.resolve(process.argv[2] || 'dist/version.json');
 const serviceWorkerPath = path.resolve(process.argv[3] || path.join(path.dirname(outputPath), 'sw.js'));
 const buildNumber = readBuildNumber(process.env.DEPLOY_BUILD_NUMBER);
 const version = String(process.env.DEPLOY_VERSION || (buildNumber > 0 ? `v${buildNumber}` : '開發版'));
+const release = String(process.env.DEPLOY_RELEASE || process.env.VITE_APP_RELEASE
+  || JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
 const payload = {
   schemaVersion: 1,
   version,
+  release,
   buildNumber,
   commit: String(process.env.DEPLOY_COMMIT || 'local').slice(0, 12),
   publishedAt: process.env.DEPLOY_PUBLISHED_AT || new Date().toISOString(),

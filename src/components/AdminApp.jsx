@@ -21,6 +21,7 @@ import {
   SEAT_WATCH_DEFAULT,
 } from '../lib/permissions.js';
 import { useTheme } from '../new001/ui.jsx';
+import { buildLabel, releaseLabel } from '../lib/appVersion.js';
 import { AuditPanel, PollingPanel } from './AdminPolling.jsx';
 import { CatalogPanel } from './AdminCatalog.jsx';
 import { AnnouncePanel } from './AdminAnnounce.jsx';
@@ -519,6 +520,7 @@ function AdminConsole({ auth, db, user, theme }) {
       )}
       </>)}
       <p className="note" style={{ textAlign: 'center' }}>管理員頁面看不到任何人的課表內容、學校密碼或登入 cookie。</p>
+      <p className="note mono" style={{ textAlign: 'center', margin: 0 }}>{releaseLabel() || '開發版'}・{buildLabel()}</p>
     </div>
   );
 }

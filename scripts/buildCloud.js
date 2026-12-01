@@ -14,6 +14,10 @@ if ([apiKey, appId, projectId].some((value) => typeof value !== 'string' || !val
   throw new Error('Firebase web SDK config must include apiKey, appId and projectId');
 }
 
+function gitCommit() {
+  try { return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'local'; }
+}
+
 const buildNumber = process.env.DEPLOY_BUILD_NUMBER || String(Math.floor(Date.now() / 1000));
 const buildVersion = process.env.DEPLOY_VERSION || `gcp-${buildNumber}`;
 const env = {
@@ -25,6 +29,7 @@ const env = {
   VITE_MAIN_UI: process.env.DEPLOY_MAIN_UI === 'classic' ? 'classic' : 'new001',
   VITE_FIREBASE_CONFIG: JSON.stringify({ apiKey, appId, projectId, authDomain: hostname }),
   VITE_APP_VERSION: buildVersion,
+  DEPLOY_COMMIT: process.env.DEPLOY_COMMIT || gitCommit(),
   VITE_APP_BUILD_NUMBER: buildNumber,
   DEPLOY_VERSION: buildVersion,
   DEPLOY_BUILD_NUMBER: buildNumber,
