@@ -2,6 +2,14 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.7.1 — 2026-12-01 — Admin sign-in fix, export pill alignment, version display
+
+- Fix: every API request from the super admin returned 401 (「seats/unauthenticated」) after 1.7.0, so the registration assistant and /admin stopped working. The token revocation check added in 1.7.0 calls the Firebase Auth API, which the `yzu-seats-run` service account has no permission for; the check was removed (no extra IAM granted) and a test guards against re-adding it.
+- Export: the text inside round tags (course type, 課綱, 續上頁) is now centred on every device. Before each export a sample tag is captured and its offset measured from the pixels, then the tag text is shifted by that amount (html2canvas draws text 1–2 px low, varying by device and font).
+- Course bot: switching to another section of the same group in the official system marks the old section 「已退選」, and the Portal worksheet uses the bot's history so a drop is still applied when an automatic re-add fails.
+- Announcements: list sources re-check stored detail pages every 24 hours (new links first, same request cap), so a correction at the same URL creates a pending version.
+- The site shows its version (e.g. v1.7.1): under 「元智大學」 in the sidebar, at the bottom of 「我的」, in 工具 → 資料狀態 (with the build and commit) and in the /admin footer; `version.json` gains a `release` field.
+
 ## 1.7.0 — 2026-11-30 — Export pagination, bot enrollment sync, announcement crawler, security hardening
 
 - Export (BUG-001): timetable row heights are computed per period from what each block needs, so course names and teachers wrap in full instead of being cut; export type is larger (course name 15→17 px, teacher 12→13.5 px), captures are always 2× and wait for web fonts. The on-screen week grid grows the periods that need it (up to 120 px).
