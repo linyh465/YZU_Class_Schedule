@@ -141,3 +141,10 @@ export function summarizeExecution(execution) {
     state: !done ? (running || execution.reconciling ? 'running' : 'pending') : failed ? 'failed' : succeeded ? 'succeeded' : 'cancelled',
   };
 }
+
+// A catalog writer must still own the snapshot it evaluated outside Firestore.
+// Expiry recovers a process which stopped between reserving and dispatching.
+export function catalogWriteAllowed(current, expected, now) {
+  return (current.revision || 0) === (expected.revision || 0)
+    && toMs(current.dispatchUntil) <= now;
+}

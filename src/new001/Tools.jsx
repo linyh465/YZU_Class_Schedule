@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Bot, CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Minus, Pencil, Plus, QrCode, RefreshCw, ScrollText, Send, Trash2, Upload, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, download, useToast } from './ui.jsx';
-import { buildIcs, shareUrl } from './model.js';
+import { useFavorites } from './favorites.js';
+import { sheetImpact } from './sheetComparison.js';
+import { buildIcs, semesterStart, shareUrl } from './model.js';
 import { createShortLink } from './shortLinks.js';
 import { getRegistrationInfo as registrationFor } from '../lib/registrationInfo.js';
 import { buildPdf, canvasBlob, captureSchedule, captureStory, saveFile } from './exportCapture.js';
@@ -61,8 +63,13 @@ export function useExports(ws) {
     ics: () => {
       if (!guard()) return;
       const info = registrationFor(ws.term);
-      const start = info?.events?.find((event) => event.id === 'classes-start')?.startDate;
-      const startDate = start && new Date(`${start}T00:00:00+08:00`) > new Date() ? new Date(`${start}T00:00:00+08:00`) : new Date();
+      let startDate = semesterStart(info);
+      if (!startDate) {
+        const input = window.prompt(t('termStartPrompt'));
+        if (input === null) return;
+        startDate = semesterStart(info, input.trim());
+        if (!startDate) { toast(t('termStartPrompt'), 'error'); return; }
+      }
       download(`${name}.ics`, buildIcs(ws.courses, ws.term, startDate, lang, info?.holidays || []), 'text/calendar;charset=utf-8');
       toast(t('icsSaved'));
     },
@@ -241,8 +248,16 @@ export function DataUpdateDialog({ ws, onClose }) {
   const stats = meta?.statistics || {};
   const source = meta?.source || {};
   const records = Array.isArray(changes?.changes) ? changes.changes : [];
-  const summary = changes?.summary || {};
-  const shown = filter === 'all' ? records : records.filter((record) => record.type === filter);
+  const [scope, setScope] = useState('all');
+  const favorites = useFavorites(ws.term);
+  const impact = React.useMemo(() => sheetImpact(ws.sheets, ws.catalog.courses), [ws.sheets, ws.catalog.courses]);
+  const keyOf = (record) => record.course?.id || [record.course?.code, record.course?.classCode || 'A'].join('_');
+  const scoped = records.filter((record) => scope === 'all' || (scope === 'sheets' ? impact.has(keyOf(record)) : favorites.has(keyOf(record))));
+  const summary = scope === 'all' ? changes?.summary || {} : scoped.reduce((counts, record) => {
+    counts[record.type] = (counts[record.type] || 0) + 1;
+    return counts;
+  }, {});
+  const shown = filter === 'all' ? scoped : scoped.filter((record) => record.type === filter);
   const label = { added: t('dataAdded'), updated: t('dataUpdated'), removed: t('dataRemoved') };
   const cards = [
     [t('dataTerm'), termKey(ws.term)],
@@ -278,9 +293,12 @@ export function DataUpdateDialog({ ws, onClose }) {
           <div className="label" style={{ marginTop: 14 }}>{t('dataChanges')}</div>
           {!changes?.comparedTo ? <p className="note">{t('dataNoCompare')}</p> : (
             <>
+              <label>{t('changeScope')} <select value={scope} onChange={(event) => setScope(event.target.value)}>
+                <option value="all">{t('dataFilterAll')}</option><option value="sheets">{t('mySheets')}</option><option value="favorites">{t('myStars')}</option>
+              </select></label>
               {comparedAt && <p className="note" style={{ marginTop: 0 }}>{t('dataComparedTo', formatWhen(comparedAt, lang))}</p>}
               <div className="seg" role="group" aria-label={t('dataChanges')} style={{ marginBottom: 12, flexWrap: 'wrap' }}>
-                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('dataFilterAll')} {records.length}</button>
+                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('dataFilterAll')} {scoped.length}</button>
                 {['added', 'updated', 'removed'].map((type) => (
                   <button key={type} type="button" aria-pressed={filter === type} onClick={() => setFilter(type)}>{label[type]} {summary[type] || 0}</button>
                 ))}
@@ -295,6 +313,7 @@ export function DataUpdateDialog({ ws, onClose }) {
                         <span className="change-icon" title={label[record.type]}><Icon size={13} /></span>
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div className="change-head"><b>{record.course?.name || code}</b><span className="mono">{code}</span></div>
+                          {(impact.get(keyOf(record)) || []).map(({ name, clash }, i) => <div key={i} className={clash ? 'warn' : 'note'}>{name}{clash ? ' · ' + t('statClashes') : ''}</div>)}
                           {record.course?.department && <div className="note" style={{ margin: 0 }}>{record.course.department}</div>}
                           {(record.details || []).map((detail, i) => (
                             <div key={`${detail.field}-${i}`} className="change-detail">
@@ -398,7 +417,7 @@ export function ScheduleDialog({ ws, onClose }) {
  * 所有工具的定義（手機清單與電腦版果凍選單共用）。
  * 回傳 { groups: [{ id, title, items: [{ id, icon, label, onClick, danger, end }] }], input }。
  */
-export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null, onAssistant = null, assistantEnd = '', onManual = null }) {
+export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onCompare, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null, onAssistant = null, assistantEnd = '', onManual = null }) {
   const toast = useToast();
   const { t } = useI18n();
   const exports = useExports(ws);
@@ -431,6 +450,7 @@ export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, 
       id: 'sheet',
       title: t('groupSheet'),
       items: [
+        ...(ws.sheets.length > 1 ? [{ id: 'compare', icon: ScrollText, label: t('compareSheets'), onClick: onCompare }] : []),
         ...(ws.readOnly ? [] : [{ id: 'rename', icon: Pencil, label: t('renameSheet'), onClick: onRename }]),
         { id: 'duplicate', icon: Copy, label: t('duplicateSheet'), onClick: () => {
           try { ws.duplicateSheet(); toast(t('sheetDuplicated')); } catch (error) { toast(error.message, 'error'); }

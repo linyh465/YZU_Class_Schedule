@@ -38,7 +38,7 @@ import {
 import { normalizeSiteConfig } from '../shared/siteConfig.js';
 import {
   CATALOG_JOBS, CATALOG_JOB_KINDS, CLOSED_HOUR_CHOICES, OPEN_HOUR_CHOICES, OVERRIDE_MODES, SYLLABUS_DAY_CHOICES,
-  isBusy, nextCatalogJob, nextCatalogRuns, normalizeCatalogSettings, summarizeExecution, toMs as catalogMs, validateCatalogSettings,
+  catalogWriteAllowed, isBusy, nextCatalogJob, nextCatalogRuns, normalizeCatalogSettings, summarizeExecution, toMs as catalogMs, validateCatalogSettings,
 } from './catalogSchedule.js';
 import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
@@ -2430,11 +2430,43 @@ async function refreshCatalogState(now, control, { force = false } = {}) {
 
 /** 排程每輪：更新狀態，必要時觸發一個工作（同時最多一個）。緊急停止時整輪都不會跑到這裡。 */
 async function catalogTick(now, control) {
-  const settings = normalizeCatalogSettings(control.catalogSettings);
   const { state, changed } = await refreshCatalogState(now, control);
-  const kind = nextCatalogJob(settings, state, { now: now.getTime(), windowOpen: catalogWindowOpen(now) });
-  if (kind) Object.assign(state, await triggerCatalogJob(kind, state, state[kind]?.requested ? 'admin' : 'schedule', now));
-  if (changed || kind) await controlRef().set({ catalogState: state }, { merge: true });
+  return commitCatalogDecision(now, control, state, { changed });
+}
+
+// Refresh I/O runs outside the transaction. Only the winner may dispatch Cloud Run.
+async function commitCatalogDecision(now, control, state, { changed = false, manual = null, refreshOnly = false } = {}) {
+  const ref = controlRef();
+  const owner = randomUUID();
+  const decision = await db.runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data() || {};
+    const previous = current.catalogState || {};
+    if (!catalogWriteAllowed(previous, control.catalogState || {}, Date.now())) return { busy: true };
+    const settings = normalizeCatalogSettings(current.catalogSettings);
+    if (manual && CATALOG_JOB_KINDS.some((kind) => isBusy(state, kind, now.getTime()))) return { busy: true };
+    const kind = refreshOnly || isEmergencyStopped(current) ? null : manual || nextCatalogJob(settings, state, {
+      now: now.getTime(), windowOpen: catalogWindowOpen(now),
+    });
+    if (!changed && !kind) return {};
+    const next = { ...state, revision: (previous.revision || 0) + 1, dispatchOwner: null, dispatchUntil: null };
+    if (kind) {
+      next.dispatchOwner = owner;
+      next.dispatchUntil = Timestamp.fromMillis(now.getTime() + 5 * 60_000);
+      next[kind] = { ...state[kind], requested: false, triggeredAt: Timestamp.fromDate(now), running: null, checkedAt: null };
+    }
+    tx.set(ref, { catalogState: next }, { mergeFields: ['catalogState'] });
+    return { kind };
+  });
+  if (manual && !decision.kind) throw new HttpError(409, 'admin/busy', '排程狀態已變更，請重新整理。');
+  if (!decision.kind) return null;
+  const kind = decision.kind;
+  const result = await triggerCatalogJob(kind, state, manual || state[kind]?.requested ? 'admin' : 'schedule', now);
+  await db.runTransaction(async (tx) => {
+    const latest = (await tx.get(ref)).data()?.catalogState;
+    if (latest?.dispatchOwner !== owner) return;
+    tx.set(ref, { catalogState: { ...latest, ...result, revision: latest.revision + 1, dispatchOwner: null, dispatchUntil: null } }, { mergeFields: ['catalogState'] });
+  });
+  if (manual && result[kind]?.error) throw new HttpError(502, 'admin/trigger-failed', result[kind].error);
   return kind;
 }
 
@@ -2496,15 +2528,11 @@ async function adminCatalogAction(user, body) {
     await requireRunning();
     const control = await loadControl();
     const state = control.catalogState || {};
-    if (CATALOG_JOB_KINDS.some((item) => isBusy(state, item, now.getTime()))) {
-      throw new HttpError(409, 'admin/busy', '有一個抓取工作正在執行（或剛觸發），請等它結束再試。');
-    }
-    const result = await triggerCatalogJob(kind, state, 'admin', now);
-    await controlRef().set({ catalogState: result }, { merge: true });
-    if (result[kind]?.error) throw new HttpError(502, 'admin/trigger-failed', `無法觸發：${result[kind].error}`);
+    await commitCatalogDecision(now, control, state, { manual: kind });
   } else if (action === 'refresh') {
-    const { state } = await refreshCatalogState(now, await loadControl(), { force: true });
-    await controlRef().set({ catalogState: state }, { merge: true });
+    const control = await loadControl();
+    const { state } = await refreshCatalogState(now, control, { force: true });
+    await commitCatalogDecision(now, control, state, { changed: true, refreshOnly: true });
   } else {
     throw new HttpError(400, 'admin/bad-request', '不支援的操作。');
   }
