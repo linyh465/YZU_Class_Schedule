@@ -44,7 +44,12 @@ export function usePortal({ ws, user, canQuery }) {
     try {
       const result = await botApi.schedule(user);
       const catalog = await ws.loadTermCatalog(result.term);
-      const { found } = parsePortalCourses(result.text, catalog);
+      const { found, ambiguous } = parsePortalCourses(result.text, catalog);
+      if (ambiguous.length) {
+        remember({ at: result.fetchedAt, via: 'registration', ok: false, missing: ambiguous });
+        if (!quiet) toast(t('portalMissing', ambiguous.join('、')), 'error');
+        return false;
+      }
       const count = ws.setPortalSheet(result.term, found, { via: 'registration', fetchedAt: result.fetchedAt });
       remember({ at: result.fetchedAt, via: 'registration', ok: true, terms: { [result.term]: count } });
       toast(t('portalFetched', result.term, count));
@@ -158,6 +163,7 @@ export function PortalDialog({ portal, onClose }) {
       </div>
       <p className="note" style={{ marginTop: 0 }}>{when ? t('portalLast', when, portal.fetched.via === 'registration' ? t('portalViaRegistration') : t('portalViaBookmarklet'), portal.fetched.ok) : t('portalNever')}</p>
 
+      {portal.fetched?.missing?.length > 0 && <p className="warn">{t('portalMissing', portal.fetched.missing.join('、'))}</p>}
       <section className="share-block">
         <div className="label"><RefreshCw size={15} aria-hidden="true" /> {t('portalFromRegistration')}</div>
         <p className="note" style={{ marginTop: 0 }}>{portal.canQuery ? t('portalRegistrationNote') : t('portalRegistrationLocked')}</p>

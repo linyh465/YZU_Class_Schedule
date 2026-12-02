@@ -1,6 +1,6 @@
 // src/new001/googleCalendar.js
 // F11：直接寫入 Google 日曆（主要日曆）。用 Firebase 的 Google 登入加上 calendar.events 權限取得存取權杖，
-// 每堂課建立一個每週重複 18 週的活動（排除國定假日）；同一學期再匯出時，先刪掉之前本站建立的活動。
+// 每堂課建立一個每週重複 18 週的活動（排除國定假日）；同一學期再匯出時，比對課程時段，寫入完成後才移除過期活動。
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'firebase/auth';
 import { PERIOD_TIMES, blocksFor, courseKey, courseName, roomsByCode, teacherName } from './model.js';
 import { termKey } from '../lib/termScheduleStore.js';
@@ -42,7 +42,7 @@ export function calendarEvents(courses, term, startDate, holidays = [], lang = '
       start: { dateTime: `${day}T${start}:00`, timeZone: 'Asia/Taipei' },
       end: { dateTime: `${day}T${end}:00`, timeZone: 'Asia/Taipei' },
       recurrence: ['RRULE:FREQ=WEEKLY;COUNT=18', ...(exdates.length ? [`EXDATE;TZID=Asia/Taipei:${exdates.join(',')}`] : [])],
-      extendedProperties: { private: { yzuClass: tag } },
+      extendedProperties: { private: { yzuClass: tag, yzuSlot: courseKey(block.course) + "/" + block.day + "/" + block.start } },
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }] },
     };
   });
@@ -50,31 +50,49 @@ export function calendarEvents(courses, term, startDate, holidays = [], lang = '
 
 async function call(token, url, options = {}) {
   const response = await fetch(url, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
-  if (!response.ok && response.status !== 410 && response.status !== 404) {
-    let message = `Google 日曆回傳 HTTP ${response.status}。`;
-    try { message = (await response.json())?.error?.message || message; } catch { /* 非 JSON */ }
-    throw Object.assign(new Error(message), { code: response.status === 403 ? 'calendar/forbidden' : 'calendar/error' });
+  if (options.method === 'DELETE' && [404, 410].includes(response.status)) return null;
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw Object.assign(new Error(detail?.error?.message || 'Google Calendar HTTP ' + response.status), {
+      code: response.status === 403 ? 'calendar/forbidden' : 'calendar/error',
+    });
   }
-  return response.status === 204 ? null : response.json().catch(() => null);
+  return response.status === 204 ? null : response.json();
 }
 
-/** 寫入 Google 日曆；回傳 { removed, added }。 */
+/** Identify a slot across exports. Preserve the previous generation until all writes succeed. */
 export async function pushToGoogleCalendar(token, events, tag) {
-  let removed = 0;
+  const existing = [];
   let pageToken = '';
   do {
-    const query = new URLSearchParams({ privateExtendedProperty: `yzuClass=${tag}`, maxResults: '250', singleEvents: 'false', ...(pageToken ? { pageToken } : {}) });
-    const list = await call(token, `${API}?${query}`);
-    for (const item of list?.items || []) {
-      await call(token, `${API}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-      removed += 1;
-    }
-    pageToken = list?.nextPageToken || '';
+    const query = new URLSearchParams({ privateExtendedProperty: 'yzuClass=' + tag, maxResults: '250', singleEvents: 'false' });
+    if (pageToken) query.set('pageToken', pageToken);
+    const page = await call(token, API + '?' + query);
+    existing.push(...(page.items || []).filter((item) => !item.recurringEventId && item.status !== 'cancelled'));
+    pageToken = page.nextPageToken;
   } while (pageToken);
-  let added = 0;
+
+  const bySlot = new Map(existing.map((item) => [item.extendedProperties?.private?.yzuSlot, item]));
+  const retained = new Set();
+  let written = 0;
   for (const event of events) {
-    await call(token, API, { method: 'POST', body: JSON.stringify(event) });
-    added += 1;
+    const props = event.extendedProperties.private;
+    const previous = bySlot.get(props.yzuSlot);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(event)));
+    const signature = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    if (previous) retained.add(previous.id);
+    if (previous?.extendedProperties?.private?.yzuSignature === signature) continue;
+    const body = JSON.stringify({ ...event, extendedProperties: { private: { ...props, yzuSignature: signature } } });
+    if (previous) {
+      await call(token, API + '/' + encodeURIComponent(previous.id), { method: 'PATCH', headers: { 'If-Match': previous.etag }, body });
+    } else {
+      await call(token, API, { method: 'POST', body });
+    }
+    written += 1;
   }
-  return { removed, added };
+  const obsolete = existing.filter((item) => !retained.has(item.id));
+  for (const item of obsolete) {
+    await call(token, API + '/' + encodeURIComponent(item.id), { method: 'DELETE', headers: { 'If-Match': item.etag } });
+  }
+  return { added: written, removed: obsolete.length };
 }

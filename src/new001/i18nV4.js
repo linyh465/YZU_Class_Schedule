@@ -20,11 +20,11 @@ export const zhV4 = {
   gcalSub: (n, term) => `會在你的 Google 主要日曆建立 ${n} 個每週重複的活動（${term}，18 週，排除國定假日）。`,
   gcalSteps: [
     '按下後會跳出 Google 視窗，請允許本站管理你的日曆活動（只用來建立與刪除本站的課程活動）。',
-    '再匯出一次時，會先刪掉之前本站為這個學期建立的活動，不會重複。',
+    '重新匯出時只寫入有異動的課程。寫入完成後，才移除這個學期不再使用的舊活動。',
     '每堂課提前 10 分鐘提醒；實際停課與補課以學校公告為準。',
   ],
   gcalGo: '寫入 Google 日曆',
-  gcalDone: (added, removed) => `已寫入 ${added} 個活動${removed ? `（先移除舊的 ${removed} 個）` : ''}。`,
+  gcalDone: (added, removed) => `已寫入 ${added} 個活動${removed ? `（移除舊的 ${removed} 個）` : ''}。`,
   gcalCancelled: '已取消。',
 
   ratingTitle: '課程評價',
@@ -105,11 +105,11 @@ export const enV4 = {
   gcalSub: (n, term) => `Creates ${n} weekly ${plural(n, 'event', 'events')} in your primary Google Calendar (${term}, 18 weeks, holidays skipped).`,
   gcalSteps: [
     'A Google window asks you to let this site manage calendar events (used only to add and remove these course events).',
-    'Exporting again first removes the events this site created for the semester, so nothing is duplicated.',
+    'Re-exporting writes changed courses first, then removes obsolete course events for this semester.',
     'Each class reminds you 10 minutes ahead. Cancelled and make-up classes follow university notices.',
   ],
   gcalGo: 'Add to Google Calendar',
-  gcalDone: (added, removed) => `Added ${added} ${plural(added, 'event', 'events')}${removed ? ` (replaced ${removed})` : ''}.`,
+  gcalDone: (added, removed) => `Wrote ${added} ${plural(added, 'event', 'events')}${removed ? ` (removed ${removed})` : ''}.`,
   gcalCancelled: 'Cancelled.',
 
   ratingTitle: 'Course rating',

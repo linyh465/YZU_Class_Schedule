@@ -2,7 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Copy, Link2, Pencil, Send, Trash2, UserPlus, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
-import { shareUrl } from './model.js';
+import { onlyInSheet, sheetMetrics } from './sheetComparison.js';
+import { courseName, courseKey, shareUrl } from './model.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 
@@ -163,4 +164,28 @@ export function InviteBanners({ invites, ws }) {
       ))}
     </div>
   );
+}
+
+export function CompareSheetsDialog({ sheets, activeId, onClose }) {
+  const { lang, t } = useI18n();
+  const [leftId, setLeft] = useState(activeId);
+  const [rightId, setRight] = useState(() => sheets.find((item) => item.id !== activeId)?.id);
+  const left = sheets.find((sheet) => sheet.id === leftId) || sheets[0];
+  const right = sheets.find((sheet) => sheet.id === rightId && sheet !== left) || sheets.find((sheet) => sheet !== left);
+  return <Dialog label={t('compareSheets')} onClose={onClose} wide>
+    <DialogHead title={t('compareSheets')} onClose={onClose} />
+    <div className="comparison-grid">{left && right && [left, right].map((sheet, index) => {
+      const other = index ? left : right;
+      const metrics = sheetMetrics(sheet.courses);
+      const unique = onlyInSheet(sheet.courses, other.courses);
+      return <section key={index} className="share-block">
+        <label>{t('comparePlan', index ? 'B' : 'A')} <select value={sheet.id} onChange={(event) => (index ? setRight : setLeft)(event.target.value)}>
+          {sheets.map((option) => <option key={option.id} value={option.id} disabled={option === other}>{option.name}</option>)}
+        </select></label>
+        <p>{t('compareMetrics', metrics.credits, metrics.days, metrics.longestGap)}</p>
+        <b>{t('onlyInPlan')}</b>
+        {unique.length ? <ul>{unique.map((course) => <li key={courseKey(course)}>{courseName(course, lang)} · {courseKey(course)}</li>)}</ul> : <p>—</p>}
+      </section>;
+    })}</div>
+  </Dialog>;
 }

@@ -788,3 +788,6 @@
 .n1 .sync-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .n1 .sync-compare > div { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--raised); }
 .n1 .sync-compare small { display: block; color: var(--muted); font-size: 12px; }
+
+.comparison-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.comparison-grid select { max-width: 100%; }

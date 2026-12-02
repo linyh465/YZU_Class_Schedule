@@ -6,7 +6,7 @@ import { Activity, BarChart3, BellRing, Bot, CalendarPlus, Cloud, Eye, Gauge, Ke
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { COLOR_CATS, COLOR_PRESETS } from './colors.js';
-import { categoryLabel } from './model.js';
+import { categoryLabel, semesterStart } from './model.js';
 import { calendarEvents, calendarToken, pushToGoogleCalendar } from './googleCalendar.js';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { getRegistrationInfo } from '../lib/registrationInfo.js';
@@ -47,9 +47,9 @@ export function GoogleCalendarDialog({ ws, onClose }) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const info = getRegistrationInfo(ws.term);
-  const start = info?.events?.find((event) => event.id === 'classes-start')?.startDate;
-  const startDate = start && new Date(`${start}T00:00:00+08:00`) > new Date() ? new Date(`${start}T00:00:00+08:00`) : new Date();
-  const events = calendarEvents(ws.courses, ws.term, startDate, info?.holidays || [], lang);
+  const [firstDay, setFirstDay] = useState('');
+  const startDate = semesterStart(info, firstDay);
+  const events = startDate ? calendarEvents(ws.courses, ws.term, startDate, info?.holidays || [], lang) : [];
   const go = async () => {
     const auth = getScheduleFirebase()?.auth;
     if (!auth) return;
@@ -67,6 +67,7 @@ export function GoogleCalendarDialog({ ws, onClose }) {
     <Dialog label={t('googleCalendar')} onClose={onClose}>
       <DialogHead kicker="Google" title={t('googleCalendar')} sub={t('gcalSub', events.length, termKey(ws.term))} onClose={onClose}
         lead={<span className="avatar" style={{ width: 48, height: 48 }} aria-hidden="true"><CalendarPlus size={22} /></span>} />
+      {!semesterStart(info) && <label>{t('termStartPrompt')} <input type="date" value={firstDay} onChange={(e) => setFirstDay(e.target.value)} /></label>}
       <ul className="portal-steps">{t('gcalSteps').map((step) => <li key={step}>{step}</li>)}</ul>
       <div className="actions">
         <button type="button" className="btn" onClick={onClose}>{t('cancel')}</button>

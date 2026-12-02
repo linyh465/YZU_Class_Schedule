@@ -395,6 +395,15 @@ export function parseShareHash(hash) {
   }
 }
 
+export function semesterStart(info, fallback = '') {
+  const value = info?.events?.find((event) => event.id === 'classes-start')?.startDate || fallback;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value + 'T12:00:00');
+  if (Number.isNaN(date.getTime())) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  return date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day ? date : null;
+}
+
 const ICS_TIMES = Object.fromEntries(Object.entries(PERIOD_TIMES).map(([p, [s, e]]) => [p, [s.replace(':', '') + '00', e.replace(':', '') + '00']]));
 
 /** 每週重複 18 週的行事曆；startDate 為學期第一週任一天（台北時間）。 */
@@ -465,12 +474,17 @@ export function parsePortalCourses(text, catalog) {
       const list = byBase.get(token.slice(0, cut));
       if (!list) continue;
       const rest = token.slice(cut);
-      if (rest) { picked = list.find((course) => classOf(course) === rest) || null; continue; }
-      const after = source.slice(match.index + match[0].length, match.index + match[0].length + 8)
-        .match(/^[\s,_\-–(（/]*([A-Za-z0-9]{1,2})(?![A-Za-z0-9])/);
-      const cls = after?.[1]?.toUpperCase();
-      picked = (cls && list.find((course) => classOf(course) === cls)) || (list.length === 1 ? list[0] : null);
-      if (!picked) ambiguous.add(token.slice(0, cut));
+      if (rest) {
+        picked = list.find((course) => classOf(course) === rest);
+        if (!picked) ambiguous.add(`${token.slice(0, cut)} ${rest}`);
+        break;
+      }
+      // A class is a separate token. Keep titles such as “AI程式” and credit counts out.
+      const after = source.slice(match.index + match[0].length);
+      const section = after.match(/^[ \t]*\(([A-Za-z][A-Za-z0-9]?)\)/) || after.match(/^[ \t,_–/-]+([A-Za-z0-9]{1,2})(?![\p{L}\p{N}])/u);
+      const cls = section?.[1]?.toUpperCase();
+      picked = cls ? list.find((course) => classOf(course) === cls) : list.length === 1 ? list[0] : null;
+      if (!picked) ambiguous.add(cls ? `${token} ${cls}` : token);
       break;
     }
     if (picked) found.set(courseKey(picked), picked);
@@ -514,8 +528,11 @@ export function parsePortalGrid(rows, catalog) {
         let list = null;
         for (let cut = token.length; cut >= 4 && !list; cut -= 1) { list = byBase.get(token.slice(0, cut)) || null; if (list) base = token.slice(0, cut); }
         if (!list) continue;
-        const suffix = token.slice(base.length);
+        const tail = String(cell).normalize('NFKC').slice(match.index + match[0].length);
+        const separate = tail.match(/^[ \t]*\(([A-Za-z][A-Za-z0-9]?)\)/) || tail.match(/^[ \t,_–/-]+([A-Za-z][A-Za-z0-9]?)(?![\p{L}\p{N}])/u);
+        const suffix = token.slice(base.length) || separate?.[1]?.toUpperCase();
         const explicit = suffix && list.find((course) => String(course.cos_class).toUpperCase() === suffix);
+        if (suffix && !explicit) { ambiguous.add(base + ' ' + suffix); continue; }
         const code = period ? day * 100 + period : 0;
         const timed = code ? list.filter((course) => timeCodes(course).includes(code)) : [];
         // 跨年級合開的課在目錄裡會重複出現，先依課號＋班別去重。

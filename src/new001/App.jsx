@@ -11,7 +11,7 @@ import CourseDetail from './CourseDetail.jsx';
 import { DataUpdateDialog, ExportDialog, ImportDialog, ScheduleDialog, ShareDialog, ToolList, ToolMenu, useToolGroups } from './Tools.jsx';
 import { NotifyDialog, TrackingDialog } from './Me.jsx';
 import { Avatar, AvatarMenu, CalendarMark, LanguageSwitch, ProfileDialog, ThemeSwitch, Welcome, useProfile } from './Account.jsx';
-import { InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
+import { CompareSheetsDialog, InviteBanners, SheetMenu, ShareSheetDialog } from './Sheets.jsx';
 import AssistantDialog, { syncPortalFromBot } from './Assistant.jsx';
 import { InboxHistoryDialog, NoticeCenter } from './Inbox.jsx';
 import { useInbox } from './inbox.js';
@@ -218,6 +218,7 @@ function Inner({ account }) {
     onGuide: () => setDialog('guide'),
     onRename: startRename,
     onExport: (kind) => setDialog(kind === 'pdf' ? 'exportPdf' : 'exportImage'),
+    onCompare: () => setDialog('compare'),
     onDataLog: () => setDialog('data'),
     onImport: () => setDialog('import'),
     exportAllowed: siteFlag(site, 'export'),
@@ -586,6 +587,7 @@ function Inner({ account }) {
       )}
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
       {(dialog === 'exportImage' || dialog === 'exportPdf') && <ExportDialog ws={ws} kind={dialog === 'exportPdf' ? 'pdf' : 'image'} theme={theme.theme} onClose={() => setDialog(null)} />}
+      {dialog === 'compare' && <CompareSheetsDialog sheets={ws.sheets} activeId={ws.activeSheet.id} onClose={() => setDialog(null)} />}
       {dialog === 'data' && <DataUpdateDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'import' && <ImportDialog ws={ws} onClose={() => setDialog(null)} />}
       {dialog === 'portal' && <PortalDialog portal={portal} onClose={() => setDialog(null)} />}
