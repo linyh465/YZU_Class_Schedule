@@ -37,6 +37,12 @@ async function readGrant(db, key) {
 }
 
 /** 讀取目前使用者的生效權限。讀不到時採預設值（課表、同步開；其他關）。 */
+/** S5：是否為最高管理員（看 ID token 的 admin claim）。force：剛設定 claim 時強制更新 token。 */
+export async function readIsAdmin(user, force = false) {
+  if (!user?.getIdTokenResult) return false;
+  try { return isSuperAdmin((await user.getIdTokenResult(force)).claims); } catch { return false; }
+}
+
 export async function loadPermissions(db, user) {
   const email = user?.emailVerified ? normalizeEmail(user.email) : '';
   const [all, own] = await Promise.all([
@@ -52,7 +58,7 @@ const DIRECTORY_STAMP_KEY = 'yzu-user-directory-stamp';
 export async function touchUserDirectory(db, user, storage = globalThis.localStorage) {
   if (!user?.uid || !user.email) return;
   const stampKey = `${DIRECTORY_STAMP_KEY}:${user.uid}`;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('sv-SE'); // 本地日期（台灣午夜換日），不是 UTC
   try {
     if (storage?.getItem(stampKey) === today) return;
   } catch { /* 無痕模式等情況：照常寫入 */ }

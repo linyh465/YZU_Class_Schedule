@@ -18,12 +18,14 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   setLogLevel,
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-yzu-class';
@@ -71,6 +73,27 @@ const invite = (overrides = {}) => ({
   ...overrides,
 });
 
+// S2：建立分享時要在同一個 transaction 更新 writeQuotas/{uid}（與 src/new001/writeQuota.js 相同的寫法）。
+async function addInvite(db, data, uid = data?.fromUid) {
+  const ref = doc(collection(db, 'sheetInvites'));
+  const quotaRef = doc(db, 'writeQuotas', String(uid || 'nobody'));
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(quotaRef);
+    const current = snap.exists() ? snap.data() : null;
+    tx.set(quotaRef, {
+      windowStart: current ? current.windowStart : serverTimestamp(),
+      count: current ? current.count + 1 : 1,
+      lastAt: serverTimestamp(),
+      lastId: `invite:${ref.id}`,
+    });
+    tx.set(ref, data);
+  });
+}
+
+async function seedQuota(uid, data) {
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'writeQuotas', uid), data); });
+}
+
 async function seedInvite(id = 'inv-1', overrides = {}) {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'sheetInvites', id), { ...invite(), createdAt: Timestamp.fromMillis(Date.UTC(2099, 0, 1)), ...overrides });
@@ -89,44 +112,82 @@ beforeEach(async () => { await env.clearFirestore(); });
 
 describe('建立分享', () => {
   it('寄件人可以分享給別人', async () => {
-    await assertSucceeds(addDoc(collection(dbFor(A), 'sheetInvites'), invite()));
+    await assertSucceeds(addInvite(dbFor(A), invite()));
   });
   it('未登入不能分享', async () => {
-    await assertFails(addDoc(collection(anonDb(), 'sheetInvites'), invite()));
+    await assertFails(addInvite(anonDb(), invite()));
   });
   it('非 Google 登入不能分享', async () => {
-    await assertFails(addDoc(collection(dbFor(A, { provider: 'password' }), 'sheetInvites'), invite()));
+    await assertFails(addInvite(dbFor(A, { provider: 'password' }), invite()));
   });
   it('email 未驗證不能分享', async () => {
-    await assertFails(addDoc(collection(dbFor(A, { verified: false }), 'sheetInvites'), invite()));
+    await assertFails(addInvite(dbFor(A, { verified: false }), invite()));
   });
   it('不能冒用別人的 uid 或 email', async () => {
-    await assertFails(addDoc(collection(dbFor(C), 'sheetInvites'), invite()));
-    await assertFails(addDoc(collection(dbFor(C), 'sheetInvites'), invite({ fromUid: C.uid })));
+    await assertFails(addInvite(dbFor(C), invite()));
+    await assertFails(addInvite(dbFor(C), invite({ fromUid: C.uid })));
   });
   it('不能分享給自己', async () => {
-    await assertFails(addDoc(collection(dbFor(A), 'sheetInvites'), invite({ toEmail: A.email })));
+    await assertFails(addInvite(dbFor(A), invite({ toEmail: A.email })));
   });
   it('收件 email 必須是小寫且格式正確', async () => {
-    await assertFails(addDoc(collection(dbFor(A), 'sheetInvites'), invite({ toEmail: 'Receiver@Example.test' })));
-    await assertFails(addDoc(collection(dbFor(A), 'sheetInvites'), invite({ toEmail: 'not-an-email' })));
+    await assertFails(addInvite(dbFor(A), invite({ toEmail: 'Receiver@Example.test' })));
+    await assertFails(addInvite(dbFor(A), invite({ toEmail: 'not-an-email' })));
   });
   it('學期、名稱、內容與時間必須符合格式', async () => {
     const db = dbFor(A);
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ term: '2099' })));
+    await assertFails(addInvite(db, invite({ term: '2099' })));
     // 學年度是三碼（例如 115-2），四碼的年份不接受。
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ term: '2099-1' })));
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ sheetName: '' })));
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ sheetName: 'x'.repeat(41) })));
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ payload: 'x'.repeat(60_001) })));
-    await assertFails(addDoc(collection(db, 'sheetInvites'), invite({ createdAt: Timestamp.fromMillis(Date.UTC(2099, 0, 1)) })));
-    await assertFails(addDoc(collection(db, 'sheetInvites'), { ...invite(), extra: true }));
+    await assertFails(addInvite(db, invite({ term: '2099-1' })));
+    await assertFails(addInvite(db, invite({ sheetName: '' })));
+    await assertFails(addInvite(db, invite({ sheetName: 'x'.repeat(41) })));
+    await assertFails(addInvite(db, invite({ payload: 'x'.repeat(60_001) })));
+    await assertFails(addInvite(db, invite({ createdAt: Timestamp.fromMillis(Date.UTC(2099, 0, 1)) })));
+    await assertFails(addInvite(db, { ...invite(), extra: true }));
   });
   it('管理員關掉課表功能的帳號不能分享', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'grants', A.email), { schedule: false, updatedAt: Timestamp.now(), updatedBy: 'admin@example.test' });
     });
+    await assertFails(addInvite(dbFor(A), invite()));
+  });
+});
+
+describe('S2：建立次數限制（writeQuotas）', () => {
+  it('沒有在同一個 transaction 扣配額就不能建立', async () => {
     await assertFails(addDoc(collection(dbFor(A), 'sheetInvites'), invite()));
+  });
+  it('一次 batch 只能建立一份（配額只記一份文件的代號）', async () => {
+    const db = dbFor(A);
+    const first = doc(collection(db, 'sheetInvites'));
+    const second = doc(collection(db, 'sheetInvites'));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'writeQuotas', A.uid), { windowStart: serverTimestamp(), count: 1, lastAt: serverTimestamp(), lastId: `invite:${first.id}` });
+    batch.set(first, invite());
+    batch.set(second, invite({ sheetName: 'Plan B' }));
+    await assertFails(batch.commit());
+  });
+  it('同一小時最多 30 次', async () => {
+    await seedQuota(A.uid, { windowStart: Timestamp.fromMillis(Date.now() - 10 * 60_000), count: 29, lastAt: Timestamp.now(), lastId: 'invite:seed00000' });
+    await assertSucceeds(addInvite(dbFor(A), invite()));
+    await assertFails(addInvite(dbFor(A), invite({ sheetName: 'Plan B' })));
+  });
+  it('超過一小時重新計算', async () => {
+    await seedQuota(A.uid, { windowStart: Timestamp.fromMillis(Date.now() - 2 * 3_600_000), count: 30, lastAt: Timestamp.now(), lastId: 'invite:seed00000' });
+    const db = dbFor(A);
+    const ref = doc(collection(db, 'sheetInvites'));
+    await assertSucceeds(runTransaction(db, async (tx) => {
+      await tx.get(doc(db, 'writeQuotas', A.uid));
+      tx.set(doc(db, 'writeQuotas', A.uid), { windowStart: serverTimestamp(), count: 1, lastAt: serverTimestamp(), lastId: `invite:${ref.id}` });
+      tx.set(ref, invite());
+    }));
+  });
+  it('不能刪除、重設或讀別人的配額', async () => {
+    await seedQuota(A.uid, { windowStart: Timestamp.fromMillis(Date.now() - 10 * 60_000), count: 30, lastAt: Timestamp.now(), lastId: 'invite:seed00000' });
+    await assertFails(deleteDoc(doc(dbFor(A), 'writeQuotas', A.uid)));
+    await assertFails(setDoc(doc(dbFor(A), 'writeQuotas', A.uid), { windowStart: Timestamp.fromMillis(Date.now() - 10 * 60_000), count: 1, lastAt: serverTimestamp(), lastId: 'invite:abcdefgh' }));
+    await assertFails(getDoc(doc(dbFor(C), 'writeQuotas', A.uid)));
+    await assertSucceeds(getDoc(doc(dbFor(A), 'writeQuotas', A.uid)));
   });
 });
 

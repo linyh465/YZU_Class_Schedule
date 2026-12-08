@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, before, after, beforeEach } from 'node:test';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { collection, addDoc, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp, Timestamp, setLogLevel } from 'firebase/firestore';
+import { collection, addDoc, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp, Timestamp, setLogLevel, writeBatch } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-yzu-class';
-const ADMIN_EMAIL = 'yhlin0909@gmail.com';
+// S5：管理員看 admin custom claim；email 只是合成資料。
+const ADMIN_EMAIL = 'admin@example.test';
 
 function abort(message) {
   console.error(`[siteRulesAcceptance] 中止：${message}`);
@@ -25,8 +26,8 @@ if (!hostMatch) abort('Emulator host 必須是本機位址。');
 
 const RULES_PATH = resolve(process.argv[2] ?? 'firestore.rules');
 let env;
-const token = (email) => ({ email, email_verified: true, firebase: { sign_in_provider: 'google.com' } });
-const adminDb = () => env.authenticatedContext('synthetic-admin', token(ADMIN_EMAIL)).firestore();
+const token = (email, admin = false) => ({ email, email_verified: true, ...(admin ? { admin: true } : {}), firebase: { sign_in_provider: 'google.com' } });
+const adminDb = () => env.authenticatedContext('synthetic-admin', token(ADMIN_EMAIL, true)).firestore();
 const userDb = (uid = 'synthetic-user', email = 'someone@example.com') => env.authenticatedContext(uid, token(email)).firestore();
 const guestDb = () => env.unauthenticatedContext().firestore();
 
@@ -103,11 +104,20 @@ describe('courseRatings', () => {
 describe('shortLinks 與 seatHistory', () => {
   it('登入才能建立短網址，任何人可讀，不能修改', async () => {
     const link = { hash: 't=115-2&s=A~CS354_A', createdBy: 'synthetic-user', createdAt: serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + 7 * 86_400_000) };
-    await assertSucceeds(setDoc(doc(userDb(), 'shortLinks/Abcd2345'), link));
+    // S2：建立時要在同一個 batch 扣 writeQuotas/{uid} 的配額。
+    const charged = (db, code, data) => {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'writeQuotas', 'synthetic-user'), { windowStart: serverTimestamp(), count: 1, lastAt: serverTimestamp(), lastId: `short:${code}` });
+      batch.set(doc(db, 'shortLinks', code), data);
+      return batch.commit();
+    };
+    await assertFails(setDoc(doc(userDb(), 'shortLinks/Abcd2345'), link));
+    await assertSucceeds(charged(userDb(), 'Abcd2345', link));
     await assertSucceeds(getDoc(doc(guestDb(), 'shortLinks/Abcd2345')));
     await assertFails(setDoc(doc(guestDb(), 'shortLinks/Zzzz2345'), { ...link, createdBy: 'x' }));
     await assertFails(updateDoc(doc(userDb(), 'shortLinks/Abcd2345'), { hash: 'x' }));
-    await assertFails(setDoc(doc(userDb(), 'shortLinks/Long12345'), link));
+    await env.clearFirestore();
+    await assertFails(charged(userDb(), 'Long12345', link));
   });
   it('人數歷史只有伺服器寫入', async () => {
     await assertFails(setDoc(doc(adminDb(), 'seatHistory/115-2_304'), { courses: {} }));

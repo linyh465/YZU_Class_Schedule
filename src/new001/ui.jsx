@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { appVersionUrl, currentAppBuildNumber, isNewerDeployment, normalizeDeploymentVersion } from '../lib/appVersion.js';
 import { X } from 'lucide-react';
 import { useI18n } from './i18n.js';
@@ -124,12 +125,17 @@ export class ErrorBoundary extends React.Component {
 // ---------- 對話框（手機上變成底部抽屜） ----------
 export function Dialog({ label, onClose, children, wide = false, sheet = true }) {
   const ref = useRef(null);
+  // 一律掛到 .n1 根節點：彈窗若留在側欄（sticky／平板時有 transform）裡，會被右側課表蓋住或被困在側欄內。
+  const [host] = useState(() => (typeof document === 'undefined' ? null : document.querySelector('.n1')));
+  // 呼叫端多半傳 inline 的 onClose；放進 ref，避免父元件每次重繪都重跑效果、把焦點搶回第一個輸入框。
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement;
     const node = ref.current;
     node?.querySelector('input, select, textarea, button:not([data-close])')?.focus();
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeRef.current();
       if (event.key === 'Tab' && node) {
         const focusables = [...node.querySelectorAll('button, [href], input, select, textarea')].filter((el) => !el.disabled);
         if (!focusables.length) return;
@@ -147,14 +153,15 @@ export function Dialog({ label, onClose, children, wide = false, sheet = true })
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [onClose]);
-  return (
+  }, []);
+  const node = (
     <div className={`scrim ${sheet ? 'sheet' : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={ref} className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label}>
         <ErrorBoundary onClose={onClose}>{children}</ErrorBoundary>
       </div>
     </div>
   );
+  return host ? createPortal(node, host) : node;
 }
 
 export function DialogHead({ kicker, title, sub, onClose, lead = null }) {

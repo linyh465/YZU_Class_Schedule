@@ -15,8 +15,37 @@ service cloud.firestore {
         : '';
     }
 
+    // S5：最高管理員看 Firebase custom claim（admin: true，由 scripts/set_admin_claim.js 設定），
+    // 不再把個人 email 寫在規則與前端程式裡。仍要求 Google 登入且 email 已驗證。
     function isSuperAdmin() {
-      return signedInGoogle() && verifiedEmail() == 'yhlin0909@gmail.com';
+      return signedInGoogle()
+        && verifiedEmail() != ''
+        && request.auth.token.get('admin', false) == true;
+    }
+
+    // ---------- S2：建立分享邀請與短網址的頻率限制 ----------
+    // 每個帳號每小時最多 WRITE_QUOTA 次。建立邀請或短網址時，必須在同一個 batch／transaction 裡
+    // 更新 writeQuotas/{uid}：count 加一（或開新的一小時），lastAt = 這次請求時間，lastId = 這份文件的代號。
+    // 規則用 getAfter 檢查配額文件確實為「這一份」文件更新過，所以一次 batch 也只能建立一份。
+    function quotaPath() {
+      return /databases/$(database)/documents/writeQuotas/$(request.auth.uid);
+    }
+
+    function quotaChargedFor(id) {
+      return existsAfter(quotaPath())
+        && getAfter(quotaPath()).data.lastAt == request.time
+        && getAfter(quotaPath()).data.lastId == id;
+    }
+
+    function validQuota(d) {
+      return d.keys().hasOnly(['windowStart', 'count', 'lastAt', 'lastId'])
+        && d.keys().hasAll(['windowStart', 'count', 'lastAt', 'lastId'])
+        && d.windowStart is timestamp
+        && d.count is int
+        && d.count >= 1 && d.count <= 30
+        && d.lastAt == request.time
+        && d.lastId is string
+        && d.lastId.matches('^(invite|short):[A-Za-z0-9]{8,40}$');
     }
 
     function grantPath(key) {
@@ -171,10 +200,36 @@ service cloud.firestore {
     }
 
     // 短網址（R12）：shortLinks/{代碼}，內容只有分享連結裡原本就有的課號；7 天後由 TTL 刪除。
+    // S2：每個帳號自己的建立次數（見 quotaChargedFor）。只能讀寫自己的；不能刪除（刪掉就能重設配額）。
+    match /writeQuotas/{uid} {
+      allow get: if signedInGoogle() && request.auth.uid == uid;
+      allow create: if signedInGoogle()
+        && request.auth.uid == uid
+        && validQuota(request.resource.data)
+        && request.resource.data.windowStart == request.time
+        && request.resource.data.count == 1;
+      allow update: if signedInGoogle()
+        && request.auth.uid == uid
+        && validQuota(request.resource.data)
+        && (
+          // 同一個小時內：次數加一
+          (resource.data.windowStart > request.time - duration.value(1, 'h')
+            && request.resource.data.windowStart == resource.data.windowStart
+            && request.resource.data.count == resource.data.count + 1)
+          ||
+          // 超過一小時：開新的一小時
+          (resource.data.windowStart <= request.time - duration.value(1, 'h')
+            && request.resource.data.windowStart == request.time
+            && request.resource.data.count == 1)
+        );
+      allow list, delete: if false;
+    }
+
     match /shortLinks/{code} {
       allow get: if code.matches('^[A-Za-z0-9]{8}$');
       allow create: if signedInGoogle()
         && code.matches('^[A-Za-z0-9]{8}$')
+        && quotaChargedFor('short:' + code)
         && request.resource.data.keys().hasOnly(['hash', 'createdBy', 'createdAt', 'expireAt'])
         && request.resource.data.hash is string
         && request.resource.data.hash.size() > 0 && request.resource.data.hash.size() <= 20000
@@ -230,7 +285,8 @@ service cloud.firestore {
       allow create: if signedInGoogle()
         && verifiedEmail() != ''
         && featureOn('schedule', true)
-        && validInvite(request.resource.data);
+        && validInvite(request.resource.data)
+        && quotaChargedFor('invite:' + inviteId);
       allow get, list: if signedInGoogle()
         && (resource.data.fromUid == request.auth.uid
           || (verifiedEmail() != '' && resource.data.toEmail == verifiedEmail()));

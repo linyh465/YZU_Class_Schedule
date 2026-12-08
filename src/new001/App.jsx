@@ -578,7 +578,7 @@ function Inner({ account }) {
           onTrack={() => setDialog('track')} onNotify={user && db && notifyOn ? () => setDialog('notify') : null}
           onSignIn={onSignIn} onSignOut={onSignOut} />
       )}
-      {openCourse && <CourseDetail course={openCourse} ws={ws} user={user} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
+      {openCourse && <CourseDetail course={openCourse} ws={ws} user={user} isAdmin={Boolean(isAdmin)} seatsCtx={seats.enabled ? seats : null} onClose={() => setOpenCourse(null)} onToggle={toggleCourse} />}
       {dialog === 'share' && <ShareDialog ws={ws} user={user} onClose={() => setDialog(null)} />}
       {dialog === 'shareSheet' && <ShareSheetDialog ws={ws} sheet={ws.activeSheet} user={user} invites={invites} onSignIn={onSignIn} emailAllowed={siteFlag(site, 'shareInvite')} onClose={() => setDialog(null)} />}
       {sheetMenu && (

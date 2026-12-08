@@ -7,6 +7,7 @@ import { enV4, zhV4 } from './i18nV4.js';
 import { enV5, zhV5 } from './i18nV5.js';
 import { enV6, zhV6 } from './i18nV6.js';
 import { enV7, zhV7 } from './i18nV7.js';
+import { enV8, zhV8 } from './i18nV8.js';
 import { HTML_LANG, MORE_LANG_NAMES, MORE_STRINGS } from './i18nMore.js';
 
 const LANG_KEY = 'yzu_new001_lang';
@@ -870,7 +871,7 @@ const en = {
 };
 
 // 新功能的文字（i18nExtra.js）覆蓋或補上同名的項目；錯誤代碼逐筆合併。
-for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4], [zh, zhV5], [en, enV5], [zh, zhV6], [en, enV6], [zh, zhV7], [en, enV7]]) {
+for (const [table, extra] of [[zh, zhExtra], [en, enExtra], [zh, zhV3], [en, enV3], [zh, zhV4], [en, enV4], [zh, zhV5], [en, enV5], [zh, zhV6], [en, enV6], [zh, zhV7], [en, enV7], [zh, zhV8], [en, enV8]]) {
   const { errors, ...rest } = extra;
   Object.assign(table, rest);
   Object.assign(table.errors, errors);
