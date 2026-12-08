@@ -19,6 +19,7 @@ import {
   MAX_WATCHES_LIMIT,
   SEAT_WATCH_DEFAULT,
   isEmailKey,
+  isSuperAdmin,
   normalizeEmail,
   resolvePermissions,
   toDate,
