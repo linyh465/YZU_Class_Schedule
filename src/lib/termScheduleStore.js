@@ -54,6 +54,34 @@ export function createEmptyWorkspace() {
   };
 }
 
+/** 自訂行程（打工、社團）：每個學期最多幾筆。 */
+export const MAX_EVENTS = 20;
+
+/**
+ * 自訂行程整理成固定格式：[{ id, name, slots: [時段代碼], note }]。
+ * 時段代碼 101–613（週一第 1 節到週六第 13 節）；名稱 30 字、備註 60 字；格式不對的項目直接略過。
+ */
+export function normalizeEvents(events) {
+  if (!Array.isArray(events)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const event of events) {
+    if (!isObject(event)) continue;
+    const id = String(event.id || '');
+    const name = String(event.name || '').trim().slice(0, 30);
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || seen.has(id) || !name) continue;
+    const slots = [...new Set((Array.isArray(event.slots) ? event.slots : [])
+      .map((code) => Number.parseInt(code, 10))
+      .filter((code) => Number.isInteger(code) && code >= 101 && code <= 613 && code % 100 >= 1 && code % 100 <= 13))]
+      .sort((a, b) => a - b);
+    if (!slots.length) continue;
+    seen.add(id);
+    result.push({ id, name, slots, note: String(event.note || '').trim().slice(0, 60) });
+    if (result.length >= MAX_EVENTS) break;
+  }
+  return result;
+}
+
 function normalizeWorkspace(workspace) {
   if (!isObject(workspace) || !Array.isArray(workspace.sheets) || !workspace.sheets.every(isSheet)) {
     return createEmptyWorkspace();
@@ -64,7 +92,9 @@ function normalizeWorkspace(workspace) {
   const activeSheetId = sheets.some((sheet) => sheet.id === workspace.activeSheetId)
     ? workspace.activeSheetId
     : sheets[0].id;
-  return { sheets, activeSheetId };
+  // 自訂行程只在有內容時才寫入，沒有用到的人資料格式和以前完全相同。
+  const events = normalizeEvents(workspace.events);
+  return events.length ? { sheets, activeSheetId, events } : { sheets, activeSheetId };
 }
 
 export function createTermScheduleState(workspaces = {}) {
@@ -92,8 +122,13 @@ export function getWorkspace(state, term) {
 export function updateWorkspace(state, term, updater) {
   const key = termKey(term);
   const currentWorkspace = getWorkspace(state, term);
+  const updated = typeof updater === 'function' ? updater(currentWorkspace) : updater;
+  // 只改工作表的呼叫（包括舊版介面）不會帶 events：沿用原本的自訂行程，不會被意外清掉。
+  // 要清空自訂行程請明確傳 events: []。
   const nextWorkspace = normalizeWorkspace(
-    typeof updater === 'function' ? updater(currentWorkspace) : updater,
+    isObject(updated) && !('events' in updated) && currentWorkspace.events
+      ? { ...updated, events: currentWorkspace.events }
+      : updated,
   );
   return createTermScheduleState({
     ...(state?.workspaces || {}),

@@ -798,3 +798,45 @@
 
 .comparison-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .comparison-grid select { max-width: 100%; }
+
+/* ---------- 1.9.0：自訂行程、自動排課、退選列預演、本版新功能 ---------- */
+.n1 .block.evt { background: var(--raised); color: var(--ink); border: 1px dashed var(--accent); border-top: 2px solid var(--accent); }
+.n1 .block.evt .sub { color: var(--muted); }
+.n1 .block.evt.evt-clash { background: repeating-linear-gradient(135deg, var(--warnBg) 0 8px, var(--hatch) 8px 16px); border-color: var(--warn); color: var(--warnInk); }
+.n1 .event-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.n1 .event-list li { display: flex; align-items: center; gap: 6px; border: 1px dashed var(--line); border-radius: 8px; background: var(--raised); }
+.n1 .event-list li.on { border-color: var(--accent); }
+.n1 .event-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; background: transparent; border: none; cursor: pointer; }
+.n1 .event-main small { color: var(--muted); font-size: 12px; }
+.n1 .event-main small.warn { color: var(--warn); }
+.n1 .event-form { display: grid; gap: 10px; }
+.n1 .event-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.n1 .event-fields label { display: grid; gap: 4px; }
+.n1 .event-days { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.n1 .event-days legend { margin-bottom: 4px; }
+.n1 .planner-section { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.n1 .planner-section:first-of-type { border-top: none; }
+.n1 .planner-section > .btn.primary { justify-self: start; }
+.n1 .planner-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.n1 .planner-groups li { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--raised); font-size: 13px; }
+.n1 .planner-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n1 .planner-matches { display: grid; gap: 6px; }
+.n1 .planner-prefs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; }
+.n1 .planner-prefs label { display: grid; gap: 4px; font-size: 13px; }
+.n1 .planner-tabs { flex-wrap: wrap; }
+.n1 .planner-metrics { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.n1 .planner-metrics b { font-size: 18px; color: var(--ink); margin-right: 2px; font-family: var(--mono); }
+.n1 .planner-picks { margin: 0 0 10px; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.n1 .planner-plan .grid-wrap { max-height: 520px; overflow: auto; }
+.n1 .drop-preview { border: 1px solid var(--accent); border-radius: 10px; padding: 12px; background: var(--raised); display: grid; gap: 8px; }
+.n1 .preview-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.n1 .preview-steps li.warn { color: var(--warn); }
+.n1 .preview-steps li.muted { color: var(--muted); }
+.n1 .preview-group { display: block; font-size: 11px; color: var(--muted); }
+.n1 .whats-new { margin: 0 0 14px; }
+.n1 .whats-new h3 { font-size: 16px; margin: 0 0 6px; }
+.n1 .whats-new ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.6; }
+@media (max-width: 767px) {
+  .n1 .planner-groups li { grid-template-columns: auto 1fr auto auto; }
+  .n1 .planner-groups li small { display: none; }
+}

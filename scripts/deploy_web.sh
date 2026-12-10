@@ -18,3 +18,7 @@ for file in dist/new.html dist/new/index.html; do
 done
 firebase deploy --only firestore:rules,hosting --project "$project" --non-interactive
 printf '\nDeployed. Main UI: %s\n' "${DEPLOY_MAIN_UI:-new001}"
+# 1.9.0：部署後冒煙測試（SKIP_SMOKE=1 可略過）。失敗時 exit code 不是 0，請先確認網站再繼續。
+if [[ "${SKIP_SMOKE:-}" != "1" ]]; then
+  node scripts/smoke.mjs "https://${host}" --release auto
+fi

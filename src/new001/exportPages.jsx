@@ -63,7 +63,7 @@ export function TimetablePage({ ws, lang, rowHeight = 58, rowHeights = null, mea
         </div>
       )} />
       <div className="export-grid">
-        <WeekGrid courses={ws.courses} conflicts={ws.conflicts} onOpen={() => {}} rowHeight={rowHeight} rowHeights={rowHeights} autoFit={false} full />
+        <WeekGrid courses={ws.courses} conflicts={ws.courseConflicts || ws.conflicts} onOpen={() => {}} rowHeight={rowHeight} rowHeights={rowHeights} autoFit={false} full />
       </div>
       <div className="legend">
         <span><i className="req" />{t('legendReq')}</span><span><i className="ele" />{t('legendEle')}</span><span><i className="ge" />{t('legendGe')}</span>

@@ -10,7 +10,9 @@ param(
   [string]$SiteHost = $(if ($env:SITE_HOST) { $env:SITE_HOST } else { 'yzu-class.piyou.me' }),
   [ValidateSet('classic', 'new001')]
   [string]$MainUi = $(if ($env:DEPLOY_MAIN_UI) { $env:DEPLOY_MAIN_UI } else { 'new001' }),
-  [string]$SdkConfig = $(if ($env:SDK_CONFIG) { $env:SDK_CONFIG } else { Join-Path $PSScriptRoot '..\..\sdk.json' })
+  [string]$SdkConfig = $(if ($env:SDK_CONFIG) { $env:SDK_CONFIG } else { Join-Path $PSScriptRoot '..\..\sdk.json' }),
+  # 1.9.0：部署後冒煙測試；加 -SkipSmoke 可略過。
+  [switch]$SkipSmoke
 )
 $ErrorActionPreference = 'Stop'
 $env:NODE_NO_WARNINGS = '1'
@@ -46,3 +48,9 @@ if ($LASTEXITCODE -ne 0) { throw "建置失敗（exit $LASTEXITCODE）" }
 Invoke-Firebase deploy --only 'firestore:rules,hosting' --project $ProjectId --non-interactive
 Write-Host ""
 Write-Host "Deployed. Main UI: $MainUi"
+
+if (-not $SkipSmoke) {
+  # 失敗時 exit code 不是 0，請先確認網站再繼續。
+  & node scripts/smoke.mjs "https://$SiteHost" --release auto
+  if ($LASTEXITCODE -ne 0) { throw "冒煙測試失敗（exit $LASTEXITCODE），請檢查上面的結果。" }
+}

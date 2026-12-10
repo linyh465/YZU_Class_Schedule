@@ -43,7 +43,11 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
    ```
 3. **部署 Firestore 規則與網站**：`firebase deploy --only firestore,hosting`（新的規則看 admin claim，並限制每小時建立的邀請與短網址數量）。
 4. **重新加密**：到 /admin「帳密保存」按「重新加密到目前金鑰」，直到「需重新加密」為 0。之後要換金鑰時用 `ROTATE_SEAT_KEY=1 bash cloud/deploy_seats.sh …` 再按一次。
-5. **App Check（選用）**：在 Firebase 主控台註冊 reCAPTCHA Enterprise 網站金鑰，以 `VITE_APPCHECK_SITE_KEY` 建置網站；先用 `APPCHECK_MODE=monitor` 部署 yzu-seats 觀察紀錄，確認幾乎沒有缺 token 的請求後改成 `enforce`，再到主控台對 Firestore 開啟強制驗證。
+5. **App Check（1.9.0 起預設監測模式）**：
+   ```sh
+   node scripts/setup_appcheck.mjs --project "$YZU_GCP_PROJECT"   # 只需一次：啟用 API、建立或沿用 reCAPTCHA Enterprise 金鑰、寫入 .env.production.local
+   ```
+   之後的網站建置會自動帶上 `VITE_APPCHECK_SITE_KEY`。`cloud/deploy_seats.sh` 沿用服務目前的 `APPCHECK_MODE`，沒有設定時用 `monitor`：只記錄缺少或無效 token 的請求（紀錄搜尋 `App Check`），不擋任何人。觀察一段時間、確認幾乎沒有缺 token 的正常請求後，再以 `APPCHECK_MODE=enforce bash cloud/deploy_seats.sh …` 改成強制，最後才到主控台對 Firestore 開啟強制驗證。
 6. **CSP**：目前另外送一份不含 `style-src 'unsafe-inline'` 的 Report-Only 政策，違規會記在 yzu-seats 的紀錄（`CSP report`）。確認匯出 PDF／圖片以外沒有違規後再收緊正式政策。
 
 選課機器人帳密：使用者必須勾選同意才會保存；到了「學校登入清除時間」，只有管理員在「帳密保存」核准這個時間後才會自動刪除，未核准時會提醒管理員並繼續保留；過了刪除時間不再接受新的帳密。
@@ -62,6 +66,7 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 | 選課公告 | 官方公告來源（網址、學年度學期、類別、類型、啟用、自動監控、排程）、爬蟲執行日誌與歷史快照；擷取結果成為「待審核」版本，比較差異、編輯、核准發布、拒絕，所有版本保留可回復 |
 | 回饋 | 使用者回報的問題與建議，可標記狀態與回信 |
 | 系統運行 | 目前的同步模式（選課時段、熱門／其他系所間隔）、已套用的降載方案、最近 24 小時與 30 天的實際排程資料、資源用量 |
+| 系統運行 → 前端錯誤 | 正式站網頁自動回報的錯誤（依指紋合併計數，顯示版本、路徑、最後發生時間）；回報前移除網址參數、email、長數字與金鑰樣式字串，30 天未再發生自動刪除 |
 | 帳密保存 | 選課機器人目前保存的帳密份數、預定刪除時間、核准狀態、刪除後預計剩餘份數與刪除紀錄；核准／撤回、立即刪除、重新加密到目前金鑰 |
 
 ### 選課公告與時程（不必改程式就能更新每學期的選課規則）
@@ -86,12 +91,14 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 - 連動的退選只在要加選的課有名額時才會執行（看板 `seatBoard/{學期}` 30 分鐘內的人數）。沒有名額或資料太舊時，這一輪不退也不加，狀態顯示「等待名額」。
 - 加選失敗時，會把剛退掉的課全部加回去，並以課程清單確認。加不回來時機器人會停止並通知使用者。
 - 解除連動或手動加入的課，會在每一輪加選之前先退選。啟動前會再確認一次。
+- **預演**：退選列有課時，按「啟動」或「立即執行」前先顯示這一輪會怎麼做（先退、換課、等名額，附最近人數與提醒），確認後才開始；不會送出任何請求。
 - 伺服器驗證退選列：最多 12 門、課號格式正確，連動只能指向加選清單裡的課，同一門課不能同時加選又退選。
 
 ### Portal 課表的來源
 
 - **目前學期（自動）**：有選課機器人權限、已儲存帳密的人，網站用選課系統（isdna1）的「課程清單」更新 Portal 課表。只有選課系統開放期間查得到。
 - **所有學期（書籤小工具）**：使用者在自己的瀏覽器登入 Portal 後，在任何一頁點書籤，會自動開到課表頁（`portalfun…/VC2/Student/console/My_Schedule_XP.aspx`），再點一次就帶回下拉選單裡的每個學期，確認後才寫入。
+- **書籤版本**：書籤程式碼存在使用者的瀏覽器，送回的資料帶有書籤版本（`BOOKMARKLET_VERSION`，見 `shared/portalSchedule.js`）。舊版書籤匯入時會提示重新安裝。改了書籤程式時要把這個數字加一。
 - **為什麼不由伺服器登入 Portal**：Portal 的登入頁有 Google reCAPTCHA，伺服器代登入等於繞過防機器人機制。課表頁也只接受 Portal 的單一登入，只登入「全校課程查詢」打不開（2026-12-10 實測），所以不做伺服器自動登入。
 
 ## ✨ 核心特色 (Key Features)
@@ -99,6 +106,11 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 ### 📊 多工作表排課 (Multi-Sheet Scheduling)
 - 支援建立多個獨立排課方案（如：方案 A、備選方案 B、雙主修方案）。
 - 支援工作表**新增、複製、重新命名、刪除**，資料即時保存在本機 `localStorage`。
+
+### 🧩 自動排課與自訂行程
+- **自動排課**：從想修的課（含同課其他班）找出不衝堂的組合，可鎖定必修班、設定避開早八／晚上、集中天數、減少空堂、保留午休與指定空出的星期，列出最多 5 種排法並存成新工作表。
+- **自訂行程**：打工、社團等固定行程最多 20 筆，顯示在課表上並參與衝堂檢查與自動排課，跟著學期同步與備份。
+- **新功能通知**：更新後第一次打開會列出錯過的版本改了什麼（來自 CHANGELOG 的使用者說明）。
 
 ### 🔍 全校課程資料庫 (All Courses Database)
 - 提供 **115-2** 最新課程，並保留 115-1、114-2、114-1 歷史學期與獨立排課工作區。
@@ -231,6 +243,14 @@ npm test
 npm run build
 ```
 
+### 部署後冒煙測試
+
+```bash
+node scripts/smoke.mjs https://yzu-class.piyou.me --release auto   # 加 --no-browser 只跑 HTTP 檢查
+```
+
+檢查首頁、安全標頭、`version.json`、課程資料、餘額服務，並用瀏覽器實際搜尋課程、開啟篩選與自動排課。`scripts/deploy_web.sh` 與 `deploy_web.ps1` 部署完會自動執行（`SKIP_SMOKE=1` 或 `-SkipSmoke` 可略過）；GitHub Actions 的 `smoke.yml` 每天 09:00（台灣時間）跑一次，也可以手動執行。
+
 推送至 `main` 後，GitHub Pages 工作流程會自動使用該次工作流程的遞增序號建立部署版本（例如 `v42`），並產生 `version.json`。前端會在載入、恢復連線、回到前景及每 5 分鐘檢查一次；偵測到較新的部署時會顯示「立即更新」，且在「資料狀態」中列出目前版本、最新版本與更新時間。Service Worker 的快取鍵也會隨每次部署更新，因此不需要手動調整快取版本或 Git tag。
 
 ---
@@ -240,8 +260,12 @@ npm run build
 ```
 YZU_Class_Schedule/
 ├── public/data/            # 全校課程 JSON 與課綱資料
-├── scripts/                # 課程與課綱爬蟲腳本
+├── cloud/                  # Cloud Run 服務（yzu-seats、yzu-catalog）與部署腳本
+├── shared/                 # 前後端共用（Portal 書籤、錯誤清理、選課規則驗證）
+├── scripts/                # 課程與課綱爬蟲、部署、App Check 設定、冒煙測試
 ├── src/
+│   ├── new001/             # 新版主介面（課表、找課、選課助手、自動排課、自訂行程）
+│   ├── lib/                # 學期工作區儲存、備份、錯誤回報
 │   ├── components/         # 課表網格、匯出版型、QR Code 彈窗
 │   ├── App.jsx             # 經典版主程式
 │   ├── NewApp.jsx          # 多學期全校版主程式（預設 115-2）

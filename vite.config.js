@@ -2,11 +2,19 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { parseWhatsNew } from './scripts/whatsNew.js'
 
 // 網頁顯示的版本號（例如 v1.7.0）取自 package.json；commit 優先用部署環境提供的值，否則讀本機 git。
 process.env.VITE_APP_RELEASE ||= JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 if (!process.env.VITE_APP_COMMIT) {
   try { process.env.VITE_APP_COMMIT = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).trim() } catch { process.env.VITE_APP_COMMIT = '' }
+}
+
+// 1.9.0「本版新功能」：CHANGELOG 裡給使用者看的小節，建置時整理成 JSON（只有最新幾版，幾 KB）。
+try {
+  process.env.VITE_WHATS_NEW = JSON.stringify(parseWhatsNew(readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8')))
+} catch {
+  process.env.VITE_WHATS_NEW = '[]'
 }
 
 // Builds both index.html (main branch) and new.html (new branch) under /YZU_Class_Schedule/

@@ -15,7 +15,8 @@
 #   SUPER_ADMIN_EMAIL   最高管理員 email（只放在伺服器環境變數；第一次部署必填，之後沿用服務上的設定）。
 #                       管理員身分另以 custom claim 判斷：node scripts/set_admin_claim.js --project PROJECT_ID EMAIL
 #   ROTATE_SEAT_KEY=1   產生新的資料金鑰（以 Cloud KMS 包起來）並設為目前的金鑰；部署後到 /admin「帳密保存」按「重新加密」。
-#   APPCHECK_MODE       off（預設）／monitor（只記錄）／enforce（拒絕沒有 App Check 的請求）。
+#   APPCHECK_MODE       off／monitor（只記錄）／enforce（拒絕沒有 App Check 的請求）。
+#                       沒指定時沿用服務上的值；第一次部署（或舊服務沒有設定）預設 monitor。
 #                       先以 VITE_APPCHECK_SITE_KEY 建置網站、確認紀錄中幾乎沒有缺 token 的請求，再改成 enforce。
 set -euo pipefail
 
@@ -43,20 +44,30 @@ gcp services enable run.googleapis.com cloudbuild.googleapis.com cloudscheduler.
   secretmanager.googleapis.com firestore.googleapis.com artifactregistry.googleapis.com \
   calendar-json.googleapis.com cloudkms.googleapis.com
 
+# 讀目前服務上的環境變數（沒有服務或沒有這個變數時回傳空字串）。
+# gcloud 的 --format 投影取不到 env 清單裡的單一值（舊寫法一直回傳空字串），改讀 JSON 再用 node 取出。
+service_env() {
+  gcp run services describe "$service" --region="$region" --format=json 2>/dev/null \
+    | NAME="$1" node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{try{const env=JSON.parse(s).spec.template.spec.containers[0].env||[];process.stdout.write(String((env.find((e)=>e.name===process.env.NAME)||{}).value||""));}catch{}});' \
+    || true
+}
+
 # S5：最高管理員 email（伺服器端寄通知、比對機器人擁有者用）。沒指定時沿用目前服務上的值。
 admin_email="${SUPER_ADMIN_EMAIL:-}"
 if [[ -z "$admin_email" ]]; then
-  # gcloud 的 --format 投影取不到 env 清單裡的單一值（舊寫法一直回傳空字串），改讀 JSON 再用 node 取出。
-  admin_email="$(gcp run services describe "$service" --region="$region" --format=json 2>/dev/null \
-    | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{try{const env=JSON.parse(s).spec.template.spec.containers[0].env||[];process.stdout.write(String((env.find((e)=>e.name==="SUPER_ADMIN_EMAIL")||{}).value||""));}catch{}});' \
-    || true)"
+  admin_email="$(service_env SUPER_ADMIN_EMAIL)"
 fi
 admin_email="$(printf %s "$admin_email" | tr '[:upper:]' '[:lower:]')"
 if ! [[ "$admin_email" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]]; then
   printf 'Set SUPER_ADMIN_EMAIL=... for the first deployment.\n' >&2
   exit 1
 fi
-appcheck_mode="${APPCHECK_MODE:-off}"
+# S3：沒指定時沿用目前服務上的值；第一次（或舊服務沒有這個變數）用 monitor（1.9.0：只記錄、不擋）。
+appcheck_mode="${APPCHECK_MODE:-}"
+if [[ -z "$appcheck_mode" ]]; then
+  appcheck_mode="$(service_env APPCHECK_MODE)"
+  appcheck_mode="${appcheck_mode:-monitor}"
+fi
 [[ "$appcheck_mode" =~ ^(off|monitor|enforce)$ ]]
 
 # 系統紀錄 seatAudit 永久保存（R16）：關閉舊版設定的 14 天 TTL（未設定過時忽略錯誤）。
@@ -65,6 +76,8 @@ gcp firestore fields ttls update expireAt --collection-group=seatAudit --disable
 gcp firestore fields ttls update expireAt --collection-group=shortLinks --enable-ttl --async >/dev/null 2>&1 || true
 # 站內通知（inbox/{uid}/items）120 天後由 Firestore TTL 自動刪除。
 gcp firestore fields ttls update expireAt --collection-group=items --enable-ttl --async >/dev/null 2>&1 || true
+# 1.9.0 前端錯誤（clientErrors）30 天後由 Firestore TTL 自動刪除。
+gcp firestore fields ttls update expireAt --collection-group=clientErrors --enable-ttl --async >/dev/null 2>&1 || true
 
 ensure_account yzu-seats-run 'YZU seat query service'
 ensure_account yzu-seats-timer 'YZU seat query scheduler'

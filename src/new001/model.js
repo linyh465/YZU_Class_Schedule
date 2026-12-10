@@ -31,6 +31,7 @@ const hasHan = (text) => /[㐀-鿿]/.test(String(text || ''));
 
 /** 課名。英文介面用官方英文課名（cos_name），沒有時才退回中文課名。 */
 export function courseName(course, lang = 'zh') {
+  if (course?.custom) return String(course.name || '');
   if (lang === 'en') {
     const english = stripPrefix(course?.cos_name);
     if (english && !hasHan(english)) return english;
@@ -57,6 +58,29 @@ export function teacherName(course, lang = 'zh') {
     return plain && !hasHan(plain) ? plain : 'TBA';
   }
   return raw.replace(/\([^()]*\)/g, '').trim() || '教師未定';
+}
+
+// ---------- 自訂行程（打工、社團）：畫在課表上、也一起檢查衝堂，但不算課程、不算學分、不會匯出或分享 ----------
+
+/** 自訂行程 → 課表用的項目（custom: true）。courseKey 是「EVT-代碼_E」，不會和真的課號重複。 */
+export function eventAsCourse(event) {
+  const baseId = `EVT-${event.id}`;
+  return {
+    id: `evt-${event.id}`, eventId: event.id, custom: true,
+    baseId, cos_id: baseId, classCode: 'E', cos_class: 'E',
+    name: event.name, note: event.note || '', teacher: '', credits: 0, type: 'custom',
+    times: [...(event.slots || [])], roomsMap: {},
+  };
+}
+
+export const isCustomEvent = (course) => Boolean(course?.custom);
+
+/** 一筆行程的時段：星期（1–6）× 第 start 到 end 節。 */
+export function eventSlots(days, start, end) {
+  const from = Math.max(1, Math.min(Number(start), Number(end)));
+  const to = Math.min(13, Math.max(Number(start), Number(end)));
+  return [...new Set(days)].filter((day) => day >= 1 && day <= 6).sort((a, b) => a - b)
+    .flatMap((day) => Array.from({ length: to - from + 1 }, (_, index) => day * 100 + from + index));
 }
 
 export function selectionMessage(course) {

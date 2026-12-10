@@ -41,6 +41,7 @@ import {
   auditRecord, extendUntil, isEmergencyStopped, isExpired, isIntervalDue, nextRunAt, normalizeEmergency, normalizePollerAction,
 } from './pollerControl.js';
 import { normalizeSiteConfig } from '../shared/siteConfig.js';
+import { normalizeClientError } from '../shared/clientErrors.js';
 import {
   CATALOG_JOBS, CATALOG_JOB_KINDS, CLOSED_HOUR_CHOICES, OPEN_HOUR_CHOICES, OVERRIDE_MODES, SYLLABUS_DAY_CHOICES,
   catalogWriteAllowed, isBusy, nextCatalogJob, nextCatalogRuns, normalizeCatalogSettings, summarizeExecution, toMs as catalogMs, validateCatalogSettings,
@@ -2814,9 +2815,75 @@ async function cspReport(request) {
   return { ok: true };
 }
 
+// ---------- 1.9.0：前端錯誤監控（#94） ----------
+// 不需要登入（錯誤可能發生在登入之前），所以限制得很緊：
+//  - 每個執行個體每小時最多收 300 筆，超過就直接回 ok、不處理；
+//  - 同一個錯誤（指紋）每分鐘最多寫一次 Firestore，期間的次數累計在記憶體，下次寫入時一起加上；
+//  - 每小時最多 100 種不同的錯誤寫進 Firestore；
+//  - 內容在伺服器再整理一次（shared/clientErrors.js：遮掉網址參數、email、學號、token）。
+// Cloud Logging 的紀錄帶 Error Reporting 的 @type，會自動出現在 Error Reporting。
+// Firestore 只有伺服器能寫（規則預設全部拒絕），/admin 經 GET /api/seats/admin/client-errors 讀取，30 天後由 TTL 刪除。
+
+const CLIENT_ERROR_CAPS = Object.freeze({ perHour: 300, distinctPerHour: 100, writeEveryMs: 60_000, keepDays: 30 });
+let clientErrorWindow = { hour: 0, count: 0, distinct: new Set() };
+const clientErrorPending = new Map();
+
+async function clientError(request) {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (clientErrorWindow.hour !== hour) clientErrorWindow = { hour, count: 0, distinct: new Set() };
+  if (clientErrorWindow.count >= CLIENT_ERROR_CAPS.perHour) return { ok: true };
+  clientErrorWindow.count += 1;
+  let body = {};
+  try { body = await readJson(request, 6 * 1024); } catch { return { ok: true }; }
+  const report = normalizeClientError(body);
+  if (!report) return { ok: true };
+  console.log(JSON.stringify({
+    severity: 'ERROR',
+    '@type': 'type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent',
+    message: report.stack ? `${report.message}\n${report.stack}` : report.message,
+    serviceContext: { service: 'yzu-web', version: report.release || 'unknown' },
+    context: { httpRequest: { url: report.path } },
+    clientError: { kind: report.kind, fp: report.fp, build: report.build },
+  }));
+  const pending = clientErrorPending.get(report.fp) || { count: 0, writtenAt: 0 };
+  pending.count += 1;
+  clientErrorPending.set(report.fp, pending);
+  const now = Date.now();
+  if (now - pending.writtenAt < CLIENT_ERROR_CAPS.writeEveryMs) return { ok: true };
+  if (!clientErrorWindow.distinct.has(report.fp) && clientErrorWindow.distinct.size >= CLIENT_ERROR_CAPS.distinctPerHour) return { ok: true };
+  clientErrorWindow.distinct.add(report.fp);
+  const count = pending.count;
+  pending.count = 0;
+  pending.writtenAt = now;
+  if (clientErrorPending.size > 500) clientErrorPending.clear();
+  await db.doc(`clientErrors/${report.fp}`).set({
+    message: report.message, stack: report.stack.slice(0, 1500), kind: report.kind,
+    release: report.release, path: report.path,
+    count: FieldValue.increment(count), lastAt: Timestamp.fromMillis(now),
+    expireAt: Timestamp.fromMillis(now + CLIENT_ERROR_CAPS.keepDays * 86_400_000),
+  }, { merge: true }).catch((error) => log('WARNING', 'client error write failed', { error: error.message }));
+  return { ok: true };
+}
+
+/** /admin：最近 30 天的前端錯誤，依最後發生時間排序（最多 50 種）。 */
+async function adminClientErrors(user) {
+  requireAdmin(user);
+  const snap = await db.collection('clientErrors').orderBy('lastAt', 'desc').limit(50).get();
+  return {
+    errors: snap.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        fp: doc.id, message: data.message || '', stack: data.stack || '', kind: data.kind || 'error',
+        release: data.release || '', path: data.path || '', count: Number(data.count) || 0,
+        lastAt: data.lastAt?.toDate ? data.lastAt.toDate().toISOString() : null,
+      };
+    }),
+  };
+}
+
 // ---------- S3：App Check ----------
 
-const APPCHECK_EXEMPT = new Set(['/api/seats/tick', '/api/seats/telegram/webhook', '/api/seats/csp-report', '/api/seats/push/key', '/api/seats/public-stats']);
+const APPCHECK_EXEMPT = new Set(['/api/seats/tick', '/api/seats/telegram/webhook', '/api/seats/csp-report', '/api/seats/client-error', '/api/seats/push/key', '/api/seats/public-stats']);
 let appCheckLogged = 0;
 
 async function verifyAppCheck(request, pathname) {
@@ -2842,6 +2909,8 @@ const routes = {
   'GET /api/seats/admin/credentials': async (request) => adminCredentials(await authenticate(request, SENSITIVE)),
   'POST /api/seats/admin/credentials': async (request) => adminCredentialsAction(await authenticate(request, SENSITIVE), await readJson(request)),
   'POST /api/seats/csp-report': async (request) => cspReport(request),
+  'POST /api/seats/client-error': async (request) => clientError(request),
+  'GET /api/seats/admin/client-errors': async (request) => adminClientErrors(await authenticate(request)),
   'POST /api/seats/login/start': async (request) => startLogin(await authenticate(request)),
   'POST /api/seats/login/finish': async (request) => finishLogin(await authenticate(request, SENSITIVE), await readJson(request)),
   'POST /api/seats/login/stored': async (request) => storedLogin(await authenticate(request)),

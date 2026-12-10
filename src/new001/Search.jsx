@@ -138,8 +138,8 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
     category: filters.category,
     slots,
     slotMode: filters.slotMode,
-    noConflictWith: filters.noConflict ? ws.courses : null,
-  }), [ws.catalog.courses, ws.courses, query, filters.dept, filters.grade, filters.category, slots, filters.slotMode, filters.noConflict, filters.favorites, favorites.set, gradeMap]);
+    noConflictWith: filters.noConflict ? (ws.busyCourses || ws.courses) : null,
+  }), [ws.catalog.courses, ws.courses, ws.busyCourses, query, filters.dept, filters.grade, filters.category, slots, filters.slotMode, filters.noConflict, filters.favorites, favorites.set, gradeMap]);
   const grade = filters.grade || 'ALL';
   const grades = useMemo(() => [...new Set(ws.catalog.courses.map((course) => String(course.degree ?? '')).filter((value) => /^\d$/.test(value)))].sort(), [ws.catalog.courses]);
   const active = Boolean(query.trim()) || filters.dept !== 'ALL' || grade !== 'ALL' || filters.favorites || filters.category !== 'ALL' || slots.length > 0 || filters.noConflict;
@@ -182,7 +182,7 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
           <button type="button" className="chip" onClick={() => update({ grade: String(myGrade) })}>{t('myGrade')}</button>
         )}
         <button type="button" className="chip" title={t('freeSlotsHint')} onClick={() => {
-          const busy = new Set(slotMap(ws.courses).keys());
+          const busy = new Set(slotMap(ws.busyCourses || ws.courses).keys());
           update({ slots: ALL_SLOTS.filter((code) => !busy.has(code)), slotMode: 'within' });
         }}>{t('freeSlots')}</button>
         <button type="button" className="chip" aria-pressed={Boolean(filters.favorites)} onClick={() => update({ favorites: !filters.favorites })}><Star size={12} aria-hidden="true" />{t('favoritesOnly')}{favorites.set.size ? ` ${favorites.set.size}` : ''}</button>
@@ -202,7 +202,7 @@ export default function SearchPanel({ ws, filters, setFilters, seats, onOpen, on
             <div className="results">
               {results.slice(0, limit).map((course) => {
                 const added = ws.hasCourse(course);
-                const clashes = added ? [] : conflictsWith(course, ws.courses);
+                const clashes = added ? [] : conflictsWith(course, ws.busyCourses || ws.courses);
                 const seat = seats?.[courseKey(course)];
                 const name = courseName(course, lang);
                 return (

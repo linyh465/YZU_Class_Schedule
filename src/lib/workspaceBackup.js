@@ -43,6 +43,8 @@ export function validateWorkspaceState(value) {
         name: sheet.name,
         courses: sheet.courses,
       })),
+      // 自訂行程由 createTermScheduleState 檢查格式。
+      events: workspace.events,
     },
   ])));
 }
@@ -93,7 +95,9 @@ export function mergeWorkspaceBackup(current, incoming) {
         ? { ...sheet, id: `sheet-import-${crypto.randomUUID()}` }
         : sheet);
     }
-    workspaces[term] = { ...existing, sheets };
+    const ids = new Set((existing.events || []).map((event) => event.id));
+    const events = [...(existing.events || []), ...(workspace.events || []).filter((event) => !ids.has(event.id))];
+    workspaces[term] = { ...existing, sheets, ...(events.length ? { events } : {}) };
   }
   return createTermScheduleState(workspaces);
 }

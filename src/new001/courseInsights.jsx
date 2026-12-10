@@ -14,7 +14,7 @@ import { useI18n } from './i18n.js';
 
 export function Alternatives({ course, ws, onPick }) {
   const { t, lang } = useI18n();
-  const list = alternativesFor(course, ws.catalog.courses, ws.courses);
+  const list = alternativesFor(course, ws.catalog.courses, ws.busyCourses || ws.courses);
   if (!list.length) return null;
   return (
     <div style={{ marginTop: 16 }}>

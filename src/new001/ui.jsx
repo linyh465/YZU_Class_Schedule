@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { appVersionUrl, currentAppBuildNumber, isNewerDeployment, normalizeDeploymentVersion } from '../lib/appVersion.js';
+import { reportError } from '../lib/errorReporter.js';
 import { X } from 'lucide-react';
 import { useI18n } from './i18n.js';
 
@@ -114,6 +115,7 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error) {
     console.error('UI error', error);
+    reportError(error, 'react');
   }
 
   render() {
