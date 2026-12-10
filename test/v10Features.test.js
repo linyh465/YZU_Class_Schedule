@@ -269,7 +269,7 @@ describe('前端錯誤監控', () => {
   });
 
   it('伺服器路由：不需要登入、不檢查 App Check，並寫進 Error Reporting 與 clientErrors', () => {
-    const source = readFileSync(new URL('../cloud/seatService.js', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../cloud/seatService.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     assert.match(source, /'POST \/api\/seats\/client-error': async \(request\) => clientError\(request\)/);
     assert.match(source, /APPCHECK_EXEMPT = new Set\(\[[^\]]*'\/api\/seats\/client-error'/);
     assert.match(source, /clouderrorreporting\.v1beta1\.ReportedErrorEvent/);
