@@ -2,11 +2,15 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
-## 1.8.2 — 2026-12-10 — Portal bookmarklet works from any Portal page
+## 1.8.3 — 2026-12-10 — Portal bookmarklet works from any Portal page
 
 - Bookmarklet: on any Portal (portalx) page without a timetable frame (for example the home page) it now opens the timetable the same way the Portal menu does (logs the 「課表」 click, S5, then opens the single sign-on page `IFrameSub.aspx`, which lands on portalfun's `My_Schedule_XP.aspx`); click the bookmark again there. Before, it showed 「找不到課表」 or opened an unrelated frame. Already-open timetable or grades frames are still opened directly, and on the Portal sign-in page it asks you to sign in first.
 - Deploy script: `cloud/deploy_seats.sh` could not read the existing `SUPER_ADMIN_EMAIL` back from the Cloud Run service (the gcloud `--format` projection always returned an empty string), so every redeploy stopped unless the value was passed in again. It now reads the service JSON and extracts the value with node.
 - Checked on a real account (2026-12-10): signing in only to 全校課程查詢 (portalfun cosSelect) does not open the timetable page (it redirects to the sign-in page), so the timetable still needs the Portal sign-in, which uses reCAPTCHA. The server keeps importing only the current term from the registration system; past terms come from the bookmarklet.
+
+## 1.8.2 — 2026-12-10 — Readable dropdowns in night mode
+
+- Fix: in the night theme, plain dropdowns (e.g. 「顯示範圍」 under 工具 → 資料狀態 → 最近一次比對, 「方案 A／B」 in 比較排課方案) showed a white box with light text, so the choice was unreadable. The page now tells the browser which theme is active (`color-scheme`), and dropdowns and their option lists use the dark surface colours at night. The day theme is unchanged.
 
 ## 1.8.1 — 2026-12-10 — Course bot drop list (one drop, one add)
 
