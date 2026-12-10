@@ -2,6 +2,11 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.8.2 — 2026-12-10 — Portal bookmarklet works from any Portal page
+
+- Bookmarklet: on any Portal (portalx) page without a timetable frame (for example the home page) it now opens the timetable the same way the Portal menu does (logs the 「課表」 click, S5, then opens the single sign-on page `IFrameSub.aspx`, which lands on portalfun's `My_Schedule_XP.aspx`); click the bookmark again there. Before, it showed 「找不到課表」 or opened an unrelated frame. Already-open timetable or grades frames are still opened directly, and on the Portal sign-in page it asks you to sign in first.
+- Checked on a real account (2026-12-10): signing in only to 全校課程查詢 (portalfun cosSelect) does not open the timetable page (it redirects to the sign-in page), so the timetable still needs the Portal sign-in, which uses reCAPTCHA. The server keeps importing only the current term from the registration system; past terms come from the bookmarklet.
+
 ## 1.8.1 — 2026-12-10 — Course bot drop list (one drop, one add)
 
 - Course bot: new 「退選列」 (drop list), separate from the add list but linked to it. Enrolled courses that clash with a course you want, or are another section of it, are added automatically and linked to the course they block. Unlinked or manually added courses are dropped before each round of adds (the assistant asks for confirmation before starting).

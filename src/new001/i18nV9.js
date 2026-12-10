@@ -1,7 +1,13 @@
 // src/new001/i18nV9.js
-// 第九批修改的文字：選課助手的退選列（和加選分開、但會連動：先退一堂、再加一堂），以及啟用前同步 Portal 課表。
+// 第九批修改的文字：選課助手的退選列（和加選分開、但會連動：先退一堂、再加一堂）、啟用前同步 Portal 課表，以及書籤在 Portal 任何一頁都能開到課表。
 
 export const zhV9 = {
+  portalBookmarkletSteps: [
+    '把下面的「YZU Portal 課表」按鈕拖到瀏覽器的書籤列（電腦版瀏覽器）。',
+    '在自己的瀏覽器登入 Portal，在任何一頁點書籤：會自動打開課表頁，載入後再點一次書籤。',
+    '課表頁會一次帶回下拉選單裡的每個學期。更早的學期：在 Portal 點「學習檔案 → 歷年成績」，同樣點兩次書籤。',
+    '本站會開新分頁顯示找到的課，按「寫入」才會建立各學期的 Portal 課表。',
+  ],
   botDropList: '退選列',
   botDropListNote: '和要加選的課衝堂、或同課號不同班的已選課程，會自動放進這裡並「連動」：只有在加選它擋住的課、而且那門課有名額時，才會退掉這門課並立刻加選，一次一門，不會先全部退選再全部加選。加選沒成功會馬上把它加回來。解除連動的課會在每一輪加選之前先退選。',
   botDropListEmpty: '退選列是空的：要加選的課和你目前的課沒有衝堂。',
@@ -20,6 +26,12 @@ export const zhV9 = {
 };
 
 export const enV9 = {
+  portalBookmarkletSteps: [
+    'Drag the "YZU Portal timetable" button below to your bookmarks bar (desktop browsers).',
+    'Sign in to the Portal in your own browser and click the bookmark on any Portal page. It opens the timetable page; click the bookmark again once it loads.',
+    'The timetable page brings back every semester in its drop-down. For older semesters, open "Learning portfolio → Grades history" and click the bookmark twice the same way.',
+    'A new tab shows the courses found; nothing is saved until you press "Save".',
+  ],
   botDropList: 'Drop list',
   botDropListNote: 'Courses you already have that clash with a course you want (or are another section of it) are added here and linked. A linked course is dropped only when the course it blocks has a free seat, and the add happens right after, one at a time; nothing is dropped all at once. If the add fails, the dropped course is added back at once. Unlinked courses are dropped before each round of adds.',
   botDropListEmpty: 'The drop list is empty: none of the courses you want clash with your current courses.',
