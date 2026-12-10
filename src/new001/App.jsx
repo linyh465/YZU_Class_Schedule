@@ -632,7 +632,7 @@ function Inner({ account }) {
       {dialog === 'notify' && user && db && notifyOn && <NotifyDialog user={user} onClose={() => setDialog(null)} />}
       {dialog === 'profile' && <ProfileDialog user={user} profile={profile} setProfile={setProfile} departments={ws.catalog.departments} onClose={() => setDialog(null)} />}
       {dialog === 'assistant' && canAssistant && (
-        <AssistantDialog user={user} ws={ws} seats={seats} canSeat={seats.enabled} canBot={courseBot}
+        <AssistantDialog user={user} ws={ws} seats={seats} portal={portal} canSeat={seats.enabled} canBot={courseBot}
           onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }} onTrack={() => setDialog('track')}
           onNotify={user && db && notifyOn ? () => setDialog('notify') : null} onClose={() => setDialog(null)} />
       )}

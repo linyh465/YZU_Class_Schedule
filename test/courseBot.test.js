@@ -348,9 +348,9 @@ describe('退選與換班（先退選舊班、再加選新班，失敗自動加�
 
   it('換班成功：先退選 A、再加選 B', async () => {
     const site = swapSite();
-    const [result] = await site.client.selectCourses({}, swap);
+    const [result] = await site.client.selectCourses({}, swap, { seatState: () => true });
     assert.equal(result.status, 'selected');
-    assert.equal(result.dropped, 'EEA232_A');
+    assert.deepEqual(result.dropped, ['EEA232_A']);
     assert.match(result.message, /已先退選 EEA232 A/);
     assert.deepEqual([...site.state], ['EEA232_B']);
     // 先確認找得到 B，才送出退選。
@@ -361,7 +361,7 @@ describe('退選與換班（先退選舊班、再加選新班，失敗自動加�
 
   it('換班時 B 加選失敗：自動把 A 加回，並以課程清單確認', async () => {
     const site = swapSite({ full: ['EEA232_B'] });
-    const [result] = await site.client.selectCourses({}, swap);
+    const [result] = await site.client.selectCourses({}, swap, { seatState: () => true });
     assert.equal(result.status, 'failed');
     assert.equal(result.restore, 'restored');
     assert.match(result.message, /已把 EEA232 A 加回/);
@@ -370,7 +370,7 @@ describe('退選與換班（先退選舊班、再加選新班，失敗自動加�
 
   it('換班時 B 失敗、A 也加不回來：回報 lost', async () => {
     const site = swapSite({ full: ['EEA232_B', 'EEA232_A'] });
-    const [result] = await site.client.selectCourses({}, swap);
+    const [result] = await site.client.selectCourses({}, swap, { seatState: () => true });
     assert.equal(result.status, 'failed');
     assert.equal(result.restore, 'lost');
     assert.match(result.message, /加回 EEA232 A 也失敗/);
@@ -404,7 +404,7 @@ describe('退選與換班（先退選舊班、再加選新班，失敗自動加�
 
   it('實測：換班（有 B、要換成 A）退選 B 再加選 A 成功，不會再去加回 B', async () => {
     const site = swapSite({ enrolled: ['EEA232_B'] });
-    const [result] = await site.client.selectCourses({}, [{ id: 'g1', courses: [{ key: 'EEA232_A', deptNo: '311', dropKey: 'EEA232_B', dropDeptNo: '311' }] }]);
+    const [result] = await site.client.selectCourses({}, [{ id: 'g1', courses: [{ key: 'EEA232_A', deptNo: '311', dropKey: 'EEA232_B', dropDeptNo: '311' }] }], { seatState: () => true });
     assert.equal(result.status, 'selected');
     assert.equal(result.restore, undefined);
     assert.match(result.message, /完成加選.*已先退選 EEA232 B/);

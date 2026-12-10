@@ -377,7 +377,7 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
     const ok = enrolled ?? kind === 'selected';
     let text = message || '（沒有訊息）';
     if (ok && kind === 'already') text = `${text}（這門課已在你的選課清單裡）`;
-    else if (!ok && kind === 'already') text = `${text}（你已選了同課號的其他班；要換班請在「換班：先退選」選那一班）`;
+    else if (!ok && kind === 'already') text = `${text}（你已選了同課號的其他班；要換班請把那一班放進退選列並連動這門課）`;
     else if (!ok && kind === 'selected') text = `${text}（但選課清單裡找不到 ${label(key)}，請到選課系統確認）`;
     return { ok, text, verified: enrolled };
   }
@@ -404,11 +404,29 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
   }
 
   /**
+   * 把剛退掉的課加回來（加選失敗時）。回傳 { lost: [沒加回的課號], keys, text }。
+   */
+  async function restoreDrops(jar, dropped) {
+    const lost = [];
+    const parts = [];
+    let keys = null;
+    for (const drop of dropped) {
+      const back = await locateCourse(jar, drop);
+      const again = back.missing ? { message: back.missing, kind: 'other', enrolled: null, keys: null } : await clickAdd(jar, back);
+      if (again.keys) keys = again.keys;
+      if (addOutcome(again, drop.key).ok) parts.push(`已把 ${label(drop.key)} 加回（已在選課清單中確認）`);
+      else { lost.push(drop.key); parts.push(`⚠ 加回 ${label(drop.key)} 也失敗：${again.message || '（沒有訊息）'}，請立刻到選課系統處理`); }
+    }
+    return { lost, keys, text: parts.length ? `；${parts.join('；')}` : '' };
+  }
+
+  /**
    * 依序嘗試每一組（同組擇一）：選上任一門就跳過同組其他課。
    * groups：[{ id, courses: [{ key, deptNo }] }]；delayMs：每門課之間的額外間隔。
-   * 回傳 [{ groupId, key, status: 'selected'|'failed'|'missing'|'relogin', message }]。
+   * seatState(key)：這門課有沒有名額（true／false／null 不知道）；要先退選別的課時，只有 true 才會退選。
+   * 回傳 [{ groupId, key, status: 'selected'|'failed'|'missing'|'waiting'|'relogin', message, dropped?, restore? }]。
    */
-  async function selectCourses(jar, groups, { delayMs = 2500, deadline = Infinity, enrolled: known = null } = {}) {
+  async function selectCourses(jar, groups, { delayMs = 2500, deadline = Infinity, enrolled: known = null, seatState = () => null } = {}) {
     const results = [];
     // 先讀一次課程清單：已經選上的課不再送出加選（這一輪剛同步過就沿用，不重複讀）。
     let enrolled = known instanceof Set ? known : await enrolledNow(jar);
@@ -426,22 +444,43 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
           results.push({ groupId: group.id, key: course.key, status: 'missing', message: located.missing });
           continue;
         }
-        // 換班：確定新的班找得到之後，先退選舊的班；加選沒成功就把舊的班加回來。
-        let dropped = null;
-        if (course.dropKey) {
-          const drop = await dropCourse(jar, course.dropKey);
-          if (drop.status === 'failed') {
-            results.push({ groupId: group.id, key: course.key, status: 'failed', message: `換班：退選 ${label(course.dropKey)} 沒有成功（${drop.message}），沒有加選。` });
+        // 退選列連動（含舊的「換班」）：確定新的課找得到、而且有名額，才退掉擋住它的課（一門一門退），
+        // 接著立刻加選這門課；加選沒成功就把剛退掉的課全部加回來。不會先全部退選再全部加選。
+        const blockers = (course.drops || (course.dropKey ? [{ key: course.dropKey, deptNo: course.dropDeptNo || course.deptNo }] : []))
+          .filter((drop) => !enrolled || enrolled.has(drop.key));
+        const dropped = [];
+        if (blockers.length) {
+          const names = blockers.map((drop) => label(drop.key)).join('、');
+          const seat = seatState(course.key);
+          if (seat !== true) {
+            results.push({
+              groupId: group.id, key: course.key, status: 'waiting',
+              message: seat === false ? `目前沒有名額，先不退選 ${names}。` : `查不到這門課最近的名額，先不退選 ${names}。`,
+            });
             continue;
           }
-          if (drop.status === 'dropped') {
-            dropped = drop;
-            located = await locateCourse(jar, course);
+          let failedDrop = null;
+          for (const drop of blockers) {
+            const outcome = await dropCourse(jar, drop.key);
+            if (outcome.status === 'failed') { failedDrop = { drop, outcome }; break; }
+            if (outcome.status === 'dropped') dropped.push(drop);
           }
+          if (failedDrop) {
+            const back = await restoreDrops(jar, dropped);
+            if (back.keys) enrolled = back.keys;
+            results.push({
+              groupId: group.id, key: course.key, status: 'failed',
+              message: `退選 ${label(failedDrop.drop.key)} 沒有成功（${failedDrop.outcome.message}），沒有加選。${back.text}`,
+              ...(dropped.length ? { restore: back.lost.length ? 'lost' : 'restored' } : {}),
+              ...(back.lost.length ? { dropped: back.lost } : {}),
+            });
+            continue;
+          }
+          if (dropped.length) located = await locateCourse(jar, course);
         }
         const added = located.missing ? { message: located.missing, kind: 'other', enrolled: null, keys: null } : await clickAdd(jar, located);
         if (added.kind === 'abnormal') throw new BotError('bot/abnormal', added.message);
-        if (added.kind === 'relogin' && !dropped) {
+        if (added.kind === 'relogin' && !dropped.length) {
           results.push({ groupId: group.id, key: course.key, status: 'relogin', message: added.message });
           return results;
         }
@@ -449,19 +488,19 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
         const outcome = addOutcome(added, course.key);
         let message = outcome.text;
         let restore = null;
-        if (dropped && !outcome.ok) {
-          const back = await locateCourse(jar, { key: course.dropKey, deptNo: course.dropDeptNo || course.deptNo });
-          const again = back.missing ? { message: back.missing, kind: 'other', enrolled: null, keys: null } : await clickAdd(jar, back);
-          if (again.keys) enrolled = again.keys;
-          const restored = addOutcome(again, course.dropKey).ok;
-          restore = restored ? 'restored' : 'lost';
-          message = `${message}；${restored ? `已把 ${label(course.dropKey)} 加回（已在選課清單中確認）` : `⚠ 加回 ${label(course.dropKey)} 也失敗：${again.message || '（沒有訊息）'}，請立刻到選課系統處理`}`;
-        } else if (dropped) {
-          message = `${message}（已先退選 ${label(course.dropKey)}）`;
+        let stillDropped = dropped.map((drop) => drop.key);
+        if (dropped.length && !outcome.ok) {
+          const back = await restoreDrops(jar, dropped);
+          if (back.keys) enrolled = back.keys;
+          restore = back.lost.length ? 'lost' : 'restored';
+          stillDropped = back.lost;
+          message = `${message}${back.text}`;
+        } else if (dropped.length) {
+          message = `${message}（已先退選 ${dropped.map((drop) => label(drop.key)).join('、')}）`;
         }
         results.push({
           groupId: group.id, key: course.key, status: outcome.ok ? 'selected' : 'failed', message, verified: outcome.verified,
-          ...(restore ? { restore } : {}), ...(dropped ? { dropped: course.dropKey } : {}),
+          ...(restore ? { restore } : {}), ...(stillDropped.length ? { dropped: stillDropped } : {}),
         });
         if (outcome.ok) break;
         await sleep(delayMs);
@@ -508,7 +547,7 @@ export function createBotClient({ readCaptcha, fetchImpl = fetch, throttle = cre
       const sibling = enrolled && !course.dropKey ? [...enrolled].find((key) => key.split('_')[0] === course.key.split('_')[0]) : null;
       const located = await locateCourse(jar, course);
       if (sibling && !located.missing) {
-        results.push({ key: course.key, status: 'missing', deptNo: located.deptNo, message: `找得到，但你已選了 ${label(sibling)}，直接加選會被擋（此課程本學期已選過）；要換班請在「換班：先退選」選 ${label(sibling)}。` });
+        results.push({ key: course.key, status: 'missing', deptNo: located.deptNo, message: `找得到，但你已選了 ${label(sibling)}，直接加選會被擋（此課程本學期已選過）；要換班請把 ${label(sibling)} 放進退選列並連動這門課。` });
         continue;
       }
       results.push(located.missing

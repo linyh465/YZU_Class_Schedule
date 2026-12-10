@@ -28,6 +28,7 @@ import {
   rescheduleGroup, scheduleState, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
   nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
   boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
+  attachDrops, seatAvailability, standaloneDrops,
 } from './botLogic.js';
 import { getRegistrationInfo } from '../shared/registrationInfo.js';
 import { createAnnounceService } from './announceService.js';
@@ -859,6 +860,9 @@ async function botStatus(user) {
     term: bot.term || term,
     intervalMin: bot.intervalMin || 5,
     groups: bot.groups || [],
+    // 退選列（和加選分開、但會連動）與每門課最近的退選結果。
+    drops: bot.drops || [],
+    dropStatus: bot.dropStatus || {},
     doneGroups: bot.doneGroups || [],
     status: bot.status || {},
     log: bot.log || [],
@@ -947,9 +951,13 @@ async function putBotConfig(user, body) {
   const keep = (list) => (sameTerm ? (list || []).filter((id) => config.groups.some((group) => group.id === id && sameGroup(group))) : []);
   const doneGroups = keep(previous.doneGroups);
   const heldGroups = keep(previous.heldGroups);
+  // 退選結果只保留還在退選列裡的課（同一學期）。
+  const dropStatus = sameTerm
+    ? Object.fromEntries(Object.entries(previous.dropStatus || {}).filter(([dropKey]) => config.drops.some((drop) => drop.key === dropKey)))
+    : {};
   const now = new Date();
   await botRef(user.uid).set({
-    ...config, active, doneGroups, heldGroups, email: user.email, windowOnly: body.windowOnly !== false, rearmOnDrop: body.rearmOnDrop === true,
+    ...config, active, doneGroups, heldGroups, dropStatus, email: user.email, windowOnly: body.windowOnly !== false, rearmOnDrop: body.rearmOnDrop === true,
     // 使用者按「暫停」或只儲存：記為 paused（不會被自動恢復）；啟動時清掉停止原因。
     // 已經全部完成而停止的機器人只是儲存設定時保留 completed（之後偵測到退選或重新排程才能自動恢復）。
     stopReason: active ? FieldValue.delete() : previous.stopReason === 'completed' && !previous.active ? 'completed' : 'paused',
@@ -958,7 +966,7 @@ async function putBotConfig(user, body) {
     // 儲存或啟動後，第一次失敗一定通知（之前通知過同樣的失敗也一樣）。
     failureNotices: {},
     ...(sameTerm ? {} : { status: FieldValue.delete() }),
-    log: appendLog(previous.log, active ? `已啟動：每 ${config.intervalMin} 分鐘、${config.groups.length} 組。` : '已儲存設定（暫停中）。', now),
+    log: appendLog(previous.log, active ? `已啟動：每 ${config.intervalMin} 分鐘、${config.groups.length} 組${config.drops.length ? `、退選列 ${config.drops.length} 門` : ''}。` : '已儲存設定（暫停中）。', now),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   if (active && config.intervalMin < 5) await controlRef().set({ fastTick: true }, { merge: true });
@@ -1101,7 +1109,7 @@ async function cancelBot(user) {
     const bot = (await botRef(user.uid).get()).data() || {};
     const now = new Date();
     await botRef(user.uid).set({
-      active: false, stopReason: 'cancelled', groups: [], doneGroups: [], heldGroups: [], status: FieldValue.delete(), failureNotices: {},
+      active: false, stopReason: 'cancelled', groups: [], drops: [], dropStatus: {}, doneGroups: [], heldGroups: [], status: FieldValue.delete(), failureNotices: {},
       resumeGroupId: FieldValue.delete(), history: appendHistory(bot.history, [{ at: now.toISOString(), key: '', event: 'cancelled' }]),
       log: appendLog(bot.log, '已取消加選排程。', now), updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
@@ -1465,6 +1473,35 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
           }
         }
       }
+      // 退選列裡沒有連動的課：在這一輪加選之前一門一門退（每門都再讀一次課程清單確認）。
+      const dropStatus = { ...(state.dropStatus || {}) };
+      for (const drop of standaloneDrops(state)) {
+        if (Date.now() > deadline) break;
+        if (enrolled && !enrolled.has(drop.key)) {
+          dropStatus[drop.key] = { state: 'not-enrolled', message: '課程清單裡沒有這門課（可能已經退選）。', at: now.toISOString() };
+          continue;
+        }
+        let outcome;
+        try {
+          outcome = await client.dropCourse(jar, drop.key);
+        } catch (error) {
+          if (error?.code !== 'bot/session-expired') throw error;
+          jar = await login();
+          note('登入逾時，已重新登入。');
+          outcome = await client.dropCourse(jar, drop.key);
+        }
+        dropStatus[drop.key] = { state: outcome.status, message: String(outcome.message || '').slice(0, 200), at: now.toISOString() };
+        note(`退選 ${drop.key.replace('_', ' ')}：${outcome.message || outcome.status}`);
+        if (outcome.status === 'dropped') {
+          update.history = appendHistory(update.history || state.history, [{ at: now.toISOString(), key: drop.key, event: 'dropped' }]);
+          enrolled?.delete(drop.key);
+          await notifyBotOwner(uid, bot, 'botSelected', `已退選：${drop.name || drop.key}`, `【選課機器人】已退選 ${drop.name || drop.key}（${drop.key.replace('_', ' ')}）・${bot.term}\n系統訊息：${outcome.message || '已退選。'}`);
+        } else if (outcome.status === 'failed') {
+          await notifyBotOwner(uid, bot, 'botFailed', `退選失敗：${drop.name || drop.key}`, `【選課機器人】退選 ${drop.name || drop.key}（${drop.key.replace('_', ' ')}）沒有成功・${bot.term}\n系統訊息：${outcome.message || '（沒有訊息）'}`);
+        }
+      }
+      state = { ...state, dropStatus };
+      update.dropStatus = dropStatus;
       groups = rotateGroups(pendingGroups(state), state.resumeGroupId);
       if (!groups.length) {
         // 全部完成：開啟「被退選時自動重新加選」時繼續監看（每 15 分鐘讀一次清單），否則停止。
@@ -1477,9 +1514,17 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
         }
         throw Object.assign(new Error('nothing-to-do'), { code: 'bot/nothing-to-do' });
       }
+      // 連動退選要先確認加選的課有名額（看板上 30 分鐘內的人數）；只有用得到時才讀看板。
+      const linked = attachDrops(groups, state.drops || []);
+      let board = {};
+      if (linked.some((group) => group.courses.some((course) => course.drops.length))) {
+        board = (await db.doc(`seatBoard/${state.term}`).get().catch(() => null))?.data()?.courses || {};
+      }
+      const seatState = (courseKey) => seatAvailability(board, courseKey, Date.now());
+      groups = linked;
       let results;
       try {
-        results = await client.selectCourses(jar, groups, { deadline, enrolled });
+        results = await client.selectCourses(jar, groups, { deadline, enrolled, seatState });
       } catch (error) {
         if (error?.code !== 'bot/session-expired') throw error;
         results = [{ status: 'relogin' }];
@@ -1487,14 +1532,18 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
       if (results.some((result) => result.status === 'relogin')) {
         jar = await login();
         note('登入逾時，已重新登入。');
-        results = await client.selectCourses(jar, groups, { deadline });
+        results = await client.selectCourses(jar, groups, { deadline, seatState });
       }
       attempted = results.filter((result) => result.key).map((result) => `${result.key}:${result.status}`);
       const applied = applyBotResults(state, results.filter((result) => result.status !== 'relogin'), now, { force: trigger === 'user' });
       update.status = applied.status;
       update.doneGroups = applied.doneGroups;
       update.failureNotices = applied.failureNotices;
-      update.history = appendHistory(state.history, applied.history);
+      // 連動退選：加選成功（或加選失敗、原本的課也沒加回）時，退掉的課記為已退選。
+      const droppedEntries = results.flatMap((result) => (Array.isArray(result.dropped) ? result.dropped : result.dropped ? [result.dropped] : [])
+        .map((droppedKey) => ({ at: now.toISOString(), key: droppedKey, event: 'dropped' })));
+      for (const entry of droppedEntries) dropStatus[entry.key] = { state: 'dropped', message: '已退選（連動加選）。', at: entry.at };
+      update.history = appendHistory(update.history || state.history, [...applied.history, ...droppedEntries]);
       // 下一輪從這輪沒試到（或試到一半）的組開始。
       update.resumeGroupId = nextResumeGroup(groups, results) || FieldValue.delete();
       for (const result of results) if (result.key) note(`${result.key.replace('_', ' ')}：${result.message || result.status}`);
@@ -1508,13 +1557,13 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
       }
       for (const result of applied.failedChanged) {
         const course = groups.flatMap((group) => group.courses).find((item) => item.key === result.key);
-        const subject = result.restore === 'lost' ? `⚠ 換班失敗且原本的課沒加回：${course?.name || result.key}` : `未選上：${course?.name || result.key}`;
+        const subject = result.restore === 'lost' ? `⚠ 加選失敗且先退選的課沒加回：${course?.name || result.key}` : `未選上：${course?.name || result.key}`;
         await notifyBotOwner(uid, bot, 'botFailed', subject, formatBotFailure(result, course, bot.term));
       }
       // 換班時舊的班已退掉、新的班沒選上也沒加回：停止機器人，等使用者處理。
       if (results.some((result) => result.restore === 'lost')) {
         update.active = false;
-        note('換班時原本的課沒能加回，機器人已停止，請立刻到選課系統確認。');
+        note('先退選的課沒能加回，機器人已停止，請立刻到選課系統確認。');
       }
       if (!pendingGroups({ ...state, doneGroups: applied.doneGroups }).length && state.rearmOnDrop !== true) {
         update.active = false;

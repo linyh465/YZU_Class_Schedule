@@ -2,6 +2,14 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.8.1 — 2026-12-10 — Course bot drop list (one drop, one add)
+
+- Course bot: new 「退選列」 (drop list), separate from the add list but linked to it. Enrolled courses that clash with a course you want, or are another section of it, are added automatically and linked to the course they block. Unlinked or manually added courses are dropped before each round of adds (the assistant asks for confirmation before starting).
+- One drop, one add: for each course in priority order the bot drops only the courses blocking it, adds it right away, then moves on. It never drops everything first. A linked drop happens only when the course to add has a free seat on the seat board (data from the last 30 minutes); otherwise the course shows 「等待名額」 and nothing is dropped. If the add fails, every course dropped for it is added back; if that also fails, the bot stops and notifies you.
+- Pressing 「啟動」 first syncs the Portal timetable from the registration system's course list, then checks clashes again. Newly found clashes go into the drop list and the bot waits for you to press 「啟動」 again.
+- The old per-course 「換班：先退選」 selector and the separate 「立即退選」 panel are folded into the drop list (each row has 「退選」 to drop now). Saved bots that still use `dropKey` keep working and show the swap as a linked drop.
+- Server: `PUT /api/seats/bot/config` accepts `drops: [{ key, deptNo, name, forKeys, auto }]` (max 12, keys validated, links must point at courses in the add list, a course cannot be both added and dropped); status returns `drops` and `dropStatus`.
+
 ## 1.7.1 — 2026-12-01 — Admin sign-in fix, export pill alignment, version display
 
 - Fix: every API request from the super admin returned 401 (「seats/unauthenticated」) after 1.7.0, so the registration assistant and /admin stopped working. The token revocation check added in 1.7.0 calls the Firebase Auth API, which the `yzu-seats-run` service account has no permission for; the check was removed (no extra IAM granted) and a test guards against re-adding it.

@@ -84,7 +84,8 @@ export function limitProblem(groups, t) {
 /** 機器人設定的組 → 畫面上的清單（依組的順序、組內順序攤平）。 */
 export function rowsFromBot(bot) {
   return (bot?.groups || []).flatMap((group) => group.courses.map((course) => ({
-    key: course.key, deptNo: course.deptNo, name: course.name, dropKey: course.dropKey || '', dropDeptNo: course.dropDeptNo || '',
+    // 舊設定的「換班」改由退選列處理（dropsFromBot），清單本身只留要加選的課。
+    key: course.key, deptNo: course.deptNo, name: course.name, dropKey: '', dropDeptNo: '',
   })));
 }
 
@@ -134,4 +135,78 @@ export function sheetRows(ws, existing, nameOf) {
   return ws.courses
     .filter((course) => !seen.has(courseKey(course)))
     .map((course) => ({ key: courseKey(course), deptNo: String(course.deptNo || course.dept_no || ''), name: nameOf(course), dropKey: '', dropDeptNo: '' }));
+}
+
+// ---------- 退選列（和加選分開、但會連動：先退一堂、再加一堂） ----------
+
+/** 伺服器的上限（cloud/botLogic.js）：退選列最多 12 門。 */
+export const DROP_LIMIT = 12;
+
+/**
+ * 已選的課（Portal 課表）裡，和要加選的課衝堂、或同課號不同班（換班）的課。
+ * rows：要加選的課；enrolled：[{ key, deptNo, name }]；lookup(key)：課程目錄的資料（取上課時間）。
+ * 回傳 [{ key, deptNo, name, forKeys, auto: true }]，forKeys 是被它擋住的加選課程（依加選清單的順序）。
+ */
+export function conflictDrops(rows, enrolled, lookup) {
+  const targets = (rows || []).filter(Boolean);
+  const targetKeys = new Set(targets.map((row) => row.key));
+  const targetSlots = targets.map((row) => new Set(timeCodes(lookup?.(row.key) || row)));
+  const result = [];
+  for (const course of enrolled || []) {
+    if (!course?.key || targetKeys.has(course.key)) continue;
+    const slots = timeCodes(lookup?.(course.key) || course);
+    const forKeys = targets
+      .filter((row, index) => baseId(row.key) === baseId(course.key) || slots.some((code) => targetSlots[index].has(code)))
+      .map((row) => row.key);
+    if (forKeys.length) result.push({ key: course.key, deptNo: String(course.deptNo || ''), name: course.name || course.key, forKeys, auto: true });
+  }
+  return result;
+}
+
+/**
+ * 把衝堂建議併進目前的退選列：
+ *  - 自動加入的課（auto）依最新的衝堂結果更新連動；不再衝堂就移除。
+ *  - 使用者自己加入或解除連動的課（auto 為 false）保持不變，只移除已經不在加選清單裡的連動。
+ *  - dismissed：使用者移除過的課，不會再被自動加回來。
+ * 回傳 { drops, added: [新加入的課號] }。
+ */
+export function mergeDrops(current, suggested, rows, dismissed = new Set()) {
+  const targetKeys = new Set((rows || []).map((row) => row.key));
+  const byKey = new Map((suggested || []).map((item) => [item.key, item]));
+  const drops = [];
+  const seen = new Set();
+  for (const item of current || []) {
+    if (targetKeys.has(item.key)) continue;
+    if (item.auto) {
+      const fresh = byKey.get(item.key);
+      if (fresh) drops.push({ ...item, forKeys: fresh.forKeys, deptNo: item.deptNo || fresh.deptNo });
+    } else {
+      drops.push({ ...item, forKeys: (item.forKeys || []).filter((key) => targetKeys.has(key)) });
+    }
+    seen.add(item.key);
+  }
+  const added = [];
+  for (const item of suggested || []) {
+    if (seen.has(item.key) || dismissed.has(item.key)) continue;
+    drops.push(item);
+    added.push(item.key);
+  }
+  return { drops: drops.slice(0, DROP_LIMIT), added: added.filter((key) => drops.slice(0, DROP_LIMIT).some((item) => item.key === key)) };
+}
+
+/** 機器人設定 → 畫面上的退選列（舊設定的「換班」也轉成連動的退選）。 */
+export function dropsFromBot(bot) {
+  const drops = (bot?.drops || []).map((drop) => ({ key: drop.key, deptNo: drop.deptNo, name: drop.name || drop.key, forKeys: [...(drop.forKeys || [])], auto: drop.auto === true }));
+  for (const course of (bot?.groups || []).flatMap((group) => group.courses)) {
+    if (!course.dropKey) continue;
+    const existing = drops.find((drop) => drop.key === course.dropKey);
+    if (existing) { if (!existing.forKeys.includes(course.key)) existing.forKeys.push(course.key); continue; }
+    drops.push({ key: course.dropKey, deptNo: course.dropDeptNo || course.deptNo, name: course.dropKey, forKeys: [course.key], auto: false });
+  }
+  return drops;
+}
+
+/** 送給伺服器的退選列（不含畫面用的欄位）。 */
+export function dropsPayload(drops) {
+  return (drops || []).map(({ key, deptNo, name, forKeys, auto }) => ({ key, deptNo, name, forKeys: forKeys || [], auto: auto === true }));
 }
