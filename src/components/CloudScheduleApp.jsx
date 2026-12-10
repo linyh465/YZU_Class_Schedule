@@ -4,7 +4,7 @@ import NewApp from '../NewApp.jsx';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { createTermScheduleState } from '../lib/termScheduleStore.js';
 import { useCloudSchedule } from '../lib/useCloudSchedule.js';
-import { isSuperAdmin, loadPermissions, touchUserDirectory } from '../lib/permissions.js';
+import { loadPermissions, readIsAdmin, touchUserDirectory } from '../lib/permissions.js';
 import { downloadWorkspaceBackup, hasSavedSchedules, mergeWorkspaceBackup, readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
 
 const button = 'rounded-md border border-[#C5B7A6] bg-white px-2.5 py-1 font-semibold hover:bg-[#F2ECE4] disabled:opacity-50';
@@ -108,15 +108,17 @@ function SyncedSchedule({ auth, db, user, adminLink }) {
 
 function SignedInSchedule({ auth, db, user }) {
   const [permissions, setPermissions] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let active = true;
     touchUserDirectory(db, user);
     loadPermissions(db, user).then((result) => { if (active) setPermissions(result); });
+    readIsAdmin(user).then((admin) => { if (active) setIsAdmin(admin); });
     return () => { active = false; };
   }, [db, user]);
 
-  const adminLink = isSuperAdmin(user) ? <a className={button} href="/admin">權限管理</a> : null;
+  const adminLink = isAdmin ? <a className={button} href="/admin">權限管理</a> : null;
   const leave = () => signOut(auth).catch(() => {});
 
   if (!permissions) {

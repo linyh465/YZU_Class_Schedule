@@ -9,12 +9,13 @@ import { enV5, zhV5 } from '../src/new001/i18nV5.js';
 import { enV6, zhV6 } from '../src/new001/i18nV6.js';
 import { enV7, zhV7 } from '../src/new001/i18nV7.js';
 import { enV8, zhV8 } from '../src/new001/i18nV8.js';
+import { enV9, zhV9 } from '../src/new001/i18nV9.js';
 import { STRINGS } from '../src/new001/i18n.js';
 
 const kind = (value) => (typeof value === 'function' ? 'function' : typeof value);
 
 describe('翻譯字典', () => {
-  for (const [lang, layers] of [['zh', [zhExtra, zhV3, zhV4, zhV5, zhV6, zhV7, zhV8]], ['en', [enExtra, enV3, enV4, enV5, enV6, enV7, enV8]]]) {
+  for (const [lang, layers] of [['zh', [zhExtra, zhV3, zhV4, zhV5, zhV6, zhV7, zhV8, zhV9]], ['en', [enExtra, enV3, enV4, enV5, enV6, enV7, enV8, enV9]]]) {
     it(`${lang}：同名的鍵在各批次的型別一致`, () => {
       const seen = new Map();
       const problems = [];

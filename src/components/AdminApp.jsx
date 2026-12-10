@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { ArrowLeft, Bell, Lock, LogOut, Moon, Plus, RefreshCw, Search, Shield, Sun, Trash2 } from 'lucide-react';
-import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
+import { appCheckHeaders, getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import {
   ADMIN_ONLY_FEATURES,
   ALL_USERS_KEY,
   FEATURES,
   INTERVAL_CHOICES,
-  SUPER_ADMIN_EMAIL,
   isEmailKey,
-  isSuperAdmin,
+  readIsAdmin,
   listGrants,
   listUsers,
   normalizeEmail,
@@ -29,6 +28,7 @@ import { ManualAdmin } from './AdminManual.jsx';
 import { ReviewsPanel } from './AdminReviews.jsx';
 import { FeedbackPanel, OverviewPanel, SitePanel, SystemPanel } from './AdminSite.jsx';
 import { GrantTable } from './AdminGrants.jsx';
+import { CredentialsPanel } from './AdminCredentials.jsx';
 import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
 import { CalendarMark } from '../new001/Account.jsx';
 import '../new001/new001.css';
@@ -263,7 +263,7 @@ function AdminOnlyPanel() {
         <span className="avatar" aria-hidden="true"><Lock size={17} /></span>
         <div className="admin-who">
           <div className="admin-name">僅限管理員的功能</div>
-          <div className="note">這些功能固定只有 {SUPER_ADMIN_EMAIL} 能使用，其他帳號一律關閉，也無法在下方個別開放。</div>
+          <div className="note">這些功能固定只有最高管理員（admin claim）能使用，其他帳號一律關閉，也無法在下方個別開放。</div>
         </div>
       </div>
       <div className="admin-features">
@@ -362,7 +362,7 @@ function SeatSettings({ db, user }) {
     try {
       const response = await fetch('/api/seats/admin/telegram-test', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        headers: { Authorization: `Bearer ${await user.getIdToken()}`, ...(await appCheckHeaders()) },
         cache: 'no-store',
       });
       const data = await response.json().catch(() => ({}));
@@ -381,7 +381,7 @@ function SeatSettings({ db, user }) {
         <span className="avatar" aria-hidden="true"><Bell size={17} /></span>
         <div className="admin-who">
           <div className="admin-name">餘額服務設定</div>
-          <div className="note">管理員 Telegram 會收到排程錯誤、到期清除、選課機器人與全校同步的通知；學校登入在清除時間一到就全部刪除，留空時沿用部署設定。</div>
+          <div className="note">管理員 Telegram 會收到排程錯誤、到期清除、選課機器人與全校同步的通知；學校登入在清除時間一到就全部刪除；選課機器人保存的帳密要到「帳密保存」核准後才會在這個時間刪除。留空時沿用部署設定。</div>
         </div>
       </div>
       <div className="grid2">
@@ -407,7 +407,7 @@ function SeatSettings({ db, user }) {
   );
 }
 
-const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['catalog', '資料排程'], ['announce', '選課公告'], ['audit', '系統紀錄'], ['reviews', '評論審核'], ['feedback', '回饋'], ['system', '系統運行'], ['manual', '使用說明書']];
+const TABS = [['overview', '總覽'], ['site', '公告與維護'], ['grants', '權限設定'], ['polling', '輪詢狀態'], ['catalog', '資料排程'], ['credentials', '帳密保存'], ['announce', '選課公告'], ['audit', '系統紀錄'], ['reviews', '評論審核'], ['feedback', '回饋'], ['system', '系統運行'], ['manual', '使用說明書']];
 const TAB_IDS = TABS.map(([id]) => id);
 
 function AdminConsole({ auth, db, user, theme }) {
@@ -477,6 +477,7 @@ function AdminConsole({ auth, db, user, theme }) {
 
       {view === 'polling' && <><SeatSettings db={db} user={user} /><PollingPanel user={user} /></>}
       {view === 'catalog' && <CatalogPanel user={user} />}
+      {view === 'credentials' && <CredentialsPanel user={user} />}
       {view === 'announce' && <AnnouncePanel user={user} />}
       {view === 'manual' && <ManualAdmin db={db} user={user} />}
       {view === 'audit' && <AuditPanel user={user} />}
@@ -562,12 +563,20 @@ export default function AdminApp() {
   const services = getScheduleFirebase({ remember: true });
   const theme = useTheme();
   const [user, setUser] = useState(undefined);
+  const [admin, setAdmin] = useState(undefined);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!services) return undefined;
     return onAuthStateChanged(services.auth, setUser, () => setUser(null));
   }, [services]);
+  // S5：看 ID token 的 admin claim；強制更新一次 token，剛設定 claim 時不必重新登入。
+  useEffect(() => {
+    let alive = true;
+    setAdmin(undefined);
+    if (user) readIsAdmin(user, true).then((value) => { if (alive) setAdmin(value); });
+    return () => { alive = false; };
+  }, [user]);
 
   let body;
   if (!services) {
@@ -595,7 +604,9 @@ export default function AdminApp() {
         {failed && <div role="alert" className="alert" style={{ marginTop: 12 }}>登入失敗，請重試。</div>}
       </CenterCard>
     );
-  } else if (!isSuperAdmin(user)) {
+  } else if (admin === undefined) {
+    body = <CenterCard theme={theme}><p className="muted" role="status">確認管理員身分中…</p></CenterCard>;
+  } else if (!admin) {
     body = (
       <CenterCard theme={theme} user={user} onSignOut={() => signOut(services.auth)}>
         <Lock size={22} style={{ color: 'var(--accent)' }} aria-hidden="true" />

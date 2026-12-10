@@ -1,6 +1,7 @@
 // src/lib/webPush.js
 // 網頁推播的瀏覽器端：取得伺服器的 VAPID 公鑰、向瀏覽器訂閱，再把訂閱交給 /api/seats/push。
 // 介面（「我的」頁面的開關）呼叫這裡的函式；需要使用者點擊後才請求通知權限。
+import { appCheckHeaders } from './firebaseSchedule.js';
 
 export function pushSupported(env = globalThis) {
   return Boolean(env.navigator?.serviceWorker && env.PushManager && env.Notification);
@@ -14,7 +15,8 @@ export function urlBase64ToUint8Array(value) {
 }
 
 async function api(user, method, path, body) {
-  const headers = body ? { 'Content-Type': 'application/json' } : {};
+  // S3：附上 App Check token（沒有啟用時是空物件）。
+  const headers = { ...(await appCheckHeaders()), ...(body ? { 'Content-Type': 'application/json' } : {}) };
   if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
   const response = await fetch(`/api/seats/push/${path}`, {
     method,

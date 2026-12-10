@@ -1,6 +1,7 @@
 // src/new001/seats.js
 // 餘額查詢的前端介面：呼叫 /api/seats（附 Firebase ID token），讀取共享看板與自己的追蹤清單。
 import { doc, getDoc } from 'firebase/firestore';
+import { appCheckHeaders } from '../lib/firebaseSchedule.js';
 
 export class SeatApiError extends Error {
   constructor(code, message) {
@@ -22,12 +23,12 @@ export function fallbackSeatError(status) {
 }
 
 export async function seatApi(user, method, path, body) {
-  const token = await user.getIdToken();
+  const [token, appCheck] = await Promise.all([user.getIdToken(), appCheckHeaders()]);
   let response;
   try {
     response = await fetch(`/api/seats/${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: `Bearer ${token}`, ...appCheck, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     });
@@ -77,7 +78,8 @@ export const notifyApi = {
 // ---------- 選課機器人（由管理員分配） ----------
 export const botApi = {
   status: (user) => seatApi(user, 'GET', 'bot'),
-  saveCredentials: (user, account, password) => seatApi(user, 'PUT', 'bot/credentials', { account, password }),
+  // S1：儲存帳密必須附上使用者的明確同意（伺服器會拒絕沒有 consent 的請求）。
+  saveCredentials: (user, account, password, consent) => seatApi(user, 'PUT', 'bot/credentials', { account, password, consent: consent === true }),
   deleteCredentials: (user) => seatApi(user, 'DELETE', 'bot/credentials'),
   saveConfig: (user, config) => seatApi(user, 'PUT', 'bot/config', config),
   runNow: (user) => seatApi(user, 'POST', 'bot/run'),

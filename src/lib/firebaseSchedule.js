@@ -2,6 +2,7 @@
 // 排課資料的 Firebase 同步核心：單一文件 scheduleUsers/{uid}/workspaces/current
 // 文件格式（與 firestore.rules 一致）：{ revision: int>=1, payload: string(JSON), updatedAt: serverTimestamp }
 import { initializeApp, getApps } from 'firebase/app';
+import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   browserLocalPersistence,
   browserPopupRedirectResolver,
@@ -78,6 +79,24 @@ function readConfig() {
 }
 
 let cached; // undefined = 尚未初始化；null = 無設定
+let appCheck = null;
+
+/** S3：App Check 的 reCAPTCHA Enterprise site key（建置時以 VITE_APPCHECK_SITE_KEY 提供；沒設定就不啟用）。 */
+export function appCheckSiteKey(env = import.meta.env) {
+  const key = String(env?.VITE_APPCHECK_SITE_KEY || '').trim();
+  return /^[A-Za-z0-9_-]{20,80}$/.test(key) ? key : '';
+}
+
+/** 呼叫 /api/seats 時附上的 App Check token；沒有啟用或取不到時回傳空物件（伺服器依設定決定是否放行）。 */
+export async function appCheckHeaders() {
+  if (!appCheck) return {};
+  try {
+    const { token } = await getToken(appCheck, false);
+    return token ? { 'X-Firebase-AppCheck': token } : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * 同步取得 { auth, db }；設定缺少或格式錯誤時回傳 null。使用獨立命名 app 與記憶體快取（課表不落地）。
@@ -91,6 +110,15 @@ export function getScheduleFirebase({ remember = false } = {}) {
   try {
     const existing = getApps().find((a) => a.name === APP_NAME);
     const app = existing ?? initializeApp(config, APP_NAME);
+    // S3：App Check 要在 Firestore 第一次連線前啟用，Firestore 才會自動附上 token。
+    const siteKey = appCheckSiteKey();
+    if (siteKey && !existing && typeof window !== 'undefined') {
+      try {
+        appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
+      } catch {
+        appCheck = null;
+      }
+    }
     let db;
     try {
       db = initializeFirestore(app, { localCache: memoryLocalCache() });

@@ -3,7 +3,7 @@ import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPo
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
 import { createTermScheduleState } from '../lib/termScheduleStore.js';
 import { useCloudSchedule } from '../lib/useCloudSchedule.js';
-import { isSuperAdmin, loadPermissions, resolvePermissions, touchUserDirectory, withAdminOnlyFeatures } from '../lib/permissions.js';
+import { loadPermissions, readIsAdmin, resolvePermissions, touchUserDirectory, withAdminOnlyFeatures } from '../lib/permissions.js';
 import { readLocalWorkspaces, validateWorkspaceState } from '../lib/workspaceBackup.js';
 import { loginSyncPlan, mergeLocalIntoCloud, readHandled, workspaceSummary, writeHandled } from '../lib/loginSync.js';
 import New001App from './App.jsx';
@@ -38,7 +38,7 @@ function Loading({ text }) {
   return <div className="n1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}><p className="muted" role="status">{text}</p></div>;
 }
 
-function CloudSynced({ auth, db, user, permissions }) {
+function CloudSynced({ auth, db, user, permissions, isAdmin }) {
   const { t } = useI18n();
   const [state, setState] = useState(createTermScheduleState);
   const { ready, status, errorCode, retry, keepLocal, acceptRemote, hasUnsyncedChanges } = useCloudSchedule({
@@ -113,7 +113,7 @@ function CloudSynced({ auth, db, user, permissions }) {
       user, db, permissions, controller: { state, setState },
       sync: { label, short, tone, retry: status === 'error' || status === 'saving' ? retry : null, banner },
       syncChoice,
-      onSignIn: null, onSignOut: leave, isAdmin: isSuperAdmin(user),
+      onSignIn: null, onSignOut: leave, isAdmin,
     }} />
   );
 }
@@ -121,11 +121,16 @@ function CloudSynced({ auth, db, user, permissions }) {
 function SignedIn({ auth, db, user }) {
   const { t } = useI18n();
   const [permissions, setPermissions] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     let alive = true;
     touchUserDirectory(db, user);
-    // 「僅管理員」功能（選課機器人）只依帳號決定，不受 grants 影響。
-    loadPermissions(db, user).then((result) => { if (alive) setPermissions(withAdminOnlyFeatures(result, user)); });
+    // 最高管理員看 admin claim（S5）；管理員一律擁有所有功能，不受 grants 影響。
+    Promise.all([loadPermissions(db, user), readIsAdmin(user)]).then(([result, admin]) => {
+      if (!alive) return;
+      setIsAdmin(admin);
+      setPermissions(withAdminOnlyFeatures(result, admin));
+    });
     return () => { alive = false; };
   }, [db, user]);
   const leave = () => signOut(auth).catch(() => {});
@@ -143,11 +148,11 @@ function SignedIn({ auth, db, user }) {
       <New001App account={{
         user, db, permissions, controller: null,
         sync: { label: t('syncDisabled')[0], short: t('syncDisabled')[1], tone: 'idle', retry: null, banner: null },
-        onSignIn: null, onSignOut: leave, isAdmin: isSuperAdmin(user),
+        onSignIn: null, onSignOut: leave, isAdmin,
       }} />
     );
   }
-  return <CloudSynced auth={auth} db={db} user={user} permissions={permissions} />;
+  return <CloudSynced auth={auth} db={db} user={user} permissions={permissions} isAdmin={isAdmin} />;
 }
 
 export default function New001Root() {

@@ -1,7 +1,8 @@
 // src/new001/shortLinks.js
 // R12：分享連結太長（QR Code 失敗）時改用短網址：shortLinks/{8 碼} 只存原本網址 # 後面的內容，7 天後由 TTL 刪除。
-import { doc, getDoc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { getScheduleFirebase } from '../lib/firebaseSchedule.js';
+import { createWithQuota } from './writeQuota.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 export const SHORT_LINK_DAYS = 7;
@@ -18,12 +19,13 @@ export async function createShortLink(user, hash, origin = window.location.origi
   const clean = String(hash || '').replace(/^#/, '');
   if (!clean || clean.length > 20_000) throw Object.assign(new Error('分享內容太大。'), { code: 'short/too-large' });
   const code = randomCode();
-  await setDoc(doc(db, 'shortLinks', code), {
+  // S2：與每小時的建立次數一起寫入（超過上限會丟出 quota/exceeded）。
+  await createWithQuota(db, user.uid, doc(db, 'shortLinks', code), {
     hash: clean,
     createdBy: user.uid,
     createdAt: serverTimestamp(),
     expireAt: Timestamp.fromMillis(Date.now() + SHORT_LINK_DAYS * 86_400_000),
-  });
+  }, 'short');
   return `${origin}/#l=${code}`;
 }
 
