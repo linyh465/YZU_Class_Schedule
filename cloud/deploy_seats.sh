@@ -46,8 +46,10 @@ gcp services enable run.googleapis.com cloudbuild.googleapis.com cloudscheduler.
 # S5：最高管理員 email（伺服器端寄通知、比對機器人擁有者用）。沒指定時沿用目前服務上的值。
 admin_email="${SUPER_ADMIN_EMAIL:-}"
 if [[ -z "$admin_email" ]]; then
-  admin_email="$(gcp run services describe "$service" --region="$region" \
-    --format='value(spec.template.spec.containers[0].env.filter("name","SUPER_ADMIN_EMAIL").extract("value").flatten())' 2>/dev/null || true)"
+  # gcloud 的 --format 投影取不到 env 清單裡的單一值（舊寫法一直回傳空字串），改讀 JSON 再用 node 取出。
+  admin_email="$(gcp run services describe "$service" --region="$region" --format=json 2>/dev/null \
+    | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{try{const env=JSON.parse(s).spec.template.spec.containers[0].env||[];process.stdout.write(String((env.find((e)=>e.name==="SUPER_ADMIN_EMAIL")||{}).value||""));}catch{}});' \
+    || true)"
 fi
 admin_email="$(printf %s "$admin_email" | tr '[:upper:]' '[:lower:]')"
 if ! [[ "$admin_email" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]]; then
