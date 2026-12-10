@@ -2,6 +2,10 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.8.2 — 2026-12-10 — Readable dropdowns in night mode
+
+- Fix: in the night theme, plain dropdowns (e.g. 「顯示範圍」 under 工具 → 資料狀態 → 最近一次比對, 「方案 A／B」 in 比較排課方案) showed a white box with light text, so the choice was unreadable. The page now tells the browser which theme is active (`color-scheme`), and dropdowns and their option lists use the dark surface colours at night. The day theme is unchanged.
+
 ## 1.8.1 — 2026-12-10 — Course bot drop list (one drop, one add)
 
 - Course bot: new 「退選列」 (drop list), separate from the add list but linked to it. Enrolled courses that clash with a course you want, or are another section of it, are added automatically and linked to the course they block. Unlinked or manually added courses are dropped before each round of adds (the assistant asks for confirmation before starting).
