@@ -210,3 +210,71 @@ export function dropsFromBot(bot) {
 export function dropsPayload(drops) {
   return (drops || []).map(({ key, deptNo, name, forKeys, auto }) => ({ key, deptNo, name, forKeys: forKeys || [], auto: auto === true }));
 }
+
+// ---------- 退選列預演（1.9.0）：啟動前列出這一輪會退哪些、加哪些，以及各自的條件 ----------
+
+/** 和伺服器相同（cloud/botLogic.js SEAT_MAX_AGE_MS）：名額資料超過 30 分鐘就當作不知道。 */
+export const PREVIEW_SEAT_MAX_AGE_MS = 30 * 60_000;
+
+/**
+ * 這台裝置看得到的名額：true 有名額、false 額滿、null 不知道（沒有資料、資料太舊，或沒有餘額查詢權限）。
+ * board 是 useSeats 的看板：{ 課號: { enrolled, limit, at: Date } }。
+ */
+export function previewSeat(board, key, nowMs = Date.now()) {
+  const entry = board?.[key];
+  const at = entry?.at instanceof Date ? entry.at.getTime() : Number(entry?.at) || 0;
+  if (!entry || !Number.isFinite(Number(entry.limit)) || !Number.isFinite(Number(entry.enrolled)) || !at) return null;
+  if (nowMs - at > PREVIEW_SEAT_MAX_AGE_MS) return null;
+  return Number(entry.limit) > 0 && Number(entry.enrolled) < Number(entry.limit);
+}
+
+/**
+ * 模擬機器人的一輪（和 cloud/seatService.js、cloud/botPortal.js 的 selectCourses 相同的規則），不送出任何請求：
+ *  1. 沒有連動的退選：先退掉（已經退掉的略過）。
+ *  2. 依組的順序、組內依優先順序：已選上 → 這組完成；有連動要先退的課 → 只有確定有名額才退、接著加選，
+ *     加選失敗會把退掉的課加回；沒有名額或不知道 → 等待名額，什麼都不退，換同組下一門課。
+ *     沒有要先退的課 → 直接加選（如果和已選的課衝堂，學校可能會拒絕）。
+ * groups：autoGroups 的結果；drops：退選列；enrolled：已選課程 [{ key, name }]；dropStatus：伺服器的退選狀態。
+ * 回傳 { steps: [{ kind, key, name, drops?, seat?, clashWith?, group }], warnings: [] }。
+ */
+export function previewRound({ groups = [], drops = [], enrolled = [], dropStatus = {}, board = {}, lookup = () => null, nowMs = Date.now() } = {}) {
+  const enrolledKeys = new Set((enrolled || []).map((course) => course.key));
+  const nameOf = (key) => enrolled.find((course) => course.key === key)?.name || drops.find((drop) => drop.key === key)?.name || key;
+  const steps = [];
+  for (const drop of drops) {
+    if ((drop.forKeys || []).length) continue;
+    if (dropStatus?.[drop.key]?.state === 'dropped') continue;
+    steps.push({ kind: enrolledKeys.has(drop.key) ? 'dropAlone' : 'dropSkip', key: drop.key, name: drop.name || drop.key });
+  }
+  const remaining = new Set(enrolledKeys);
+  for (const step of steps) if (step.kind === 'dropAlone') remaining.delete(step.key);
+  groups.forEach((group, index) => {
+    // 同一組選上一門就完成；前面的課已經會嘗試加選時，後面的課只在前面沒選上時才會輪到（fallback）。
+    let tried = false;
+    for (const course of group.courses) {
+      const base = { key: course.key, name: course.name || course.key, group: index + 1, fallback: tried };
+      if (remaining.has(course.key)) { steps.push({ ...base, kind: 'already' }); return; }
+      const blockers = drops.filter((drop) => (drop.forKeys || []).includes(course.key) && remaining.has(drop.key)).map((drop) => ({ key: drop.key, name: nameOf(drop.key) }));
+      if (blockers.length) {
+        const seat = previewSeat(board, course.key, nowMs);
+        if (seat === true) {
+          steps.push({ ...base, kind: 'swap', drops: blockers, seat });
+          // 如果成功，這組就完成；失敗會把退掉的課加回，再試同組下一門。之後的組照目前的狀態預演。
+          tried = true;
+          continue;
+        }
+        steps.push({ ...base, kind: 'wait', drops: blockers, seat });
+        continue;
+      }
+      const codes = new Set(timeCodes(lookup(course.key) || course));
+      const clashWith = [...remaining].filter((key) => key !== course.key && timeCodes(lookup(key) || {}).some((code) => codes.has(code))).map(nameOf);
+      steps.push({ ...base, kind: 'add', clashWith });
+      tried = true;
+    }
+  });
+  const warnings = [];
+  if (steps.some((step) => step.kind === 'dropAlone')) warnings.push('dropAlone');
+  if (steps.some((step) => step.kind === 'wait' && step.seat === null)) warnings.push('seatUnknown');
+  if (steps.some((step) => step.kind === 'add' && step.clashWith.length)) warnings.push('addClash');
+  return { steps, warnings };
+}

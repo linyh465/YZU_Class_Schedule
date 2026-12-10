@@ -31,6 +31,9 @@ import { getRegistrationInfo } from '../lib/registrationInfo.js';
 import { buildLabel, releaseLabel } from '../lib/appVersion.js';
 import { usePublishedRegistration } from '../lib/publishedRegistration.js';
 import { useI18n } from './i18n.js';
+import { EventsDialog, PlannerDialog } from './Plan.jsx';
+import { WhatsNewDialog } from './WhatsNew.jsx';
+import { useWhatsNew } from './whatsNew.js';
 import './new001.css';
 
 const WELCOME_KEY = 'yzu_new001_welcomed_v1';
@@ -125,9 +128,16 @@ function Inner({ account }) {
   const phone = useMedia('(max-width: 767px)');
   const tablet = useMedia('(max-width: 1199px)');
   const [welcomed, setWelcomed] = useState(() => { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch { return true; } });
+  // 1.9.0：更新後第一次打開時顯示「本版新功能」（第一次來的人不跳出）。
+  const whatsNew = useWhatsNew(welcomed);
   const [filters, setFilters] = useState(readFilters);
   useEffect(() => { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); } catch { /* 只影響本機 */ } }, [filters]);
   const [openCourse, setOpenCourse] = useState(null);
+  // 自訂行程的區塊點了打開編輯，課程才打開課程詳情。
+  const [eventEdit, setEventEdit] = useState(null);
+  const openItem = useCallback((course) => {
+    if (course?.custom) { setEventEdit(course.eventId); setDialog('events'); } else setOpenCourse(course);
+  }, []);
   const [dialog, setDialog] = useState(null);
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [sheetMenu, setSheetMenu] = useState(null);
@@ -227,6 +237,10 @@ function Inner({ account }) {
     onStats: () => setDialog('stats'),
     onShortcuts: () => setDialog('shortcuts'),
     onAssistant: canAssistant ? () => setDialog('assistant') : null,
+    onPlanner: () => setDialog('planner'),
+    onEvents: () => { setEventEdit(null); setDialog('events'); },
+    eventsEnd: ws.events.length ? String(ws.events.length) : '',
+    onWhatsNew: whatsNew.available ? whatsNew.show : null,
     onManual: manual.enabled && manual.notes.length ? () => setDialog('manual') : null,
     assistantEnd: seats.signedInSchool ? t('assistantConnectedShort') : '',
   };
@@ -447,13 +461,13 @@ function Inner({ account }) {
             </div>
           </div>
           {view === 'day'
-            ? <DayView courses={ws.courses} conflicts={ws.conflicts} day={day} setDay={setDay} onOpen={setOpenCourse} />
-            : <div id="n1-grid"><WeekGrid courses={ws.courses} conflicts={ws.conflicts} onOpen={setOpenCourse} compact /></div>}
+            ? <DayView courses={ws.busyCourses} conflicts={ws.conflicts} day={day} setDay={setDay} onOpen={openItem} />
+            : <div id="n1-grid"><WeekGrid courses={ws.busyCourses} conflicts={ws.conflicts} onOpen={openItem} compact /></div>}
           <p className="note" style={{ textAlign: 'center' }}>{t('tapHint')}</p>
         </>
       ) : (
         <>
-          <div id="n1-grid"><WeekGrid courses={ws.courses} conflicts={ws.conflicts} onOpen={setOpenCourse} compact={tablet} /></div>
+          <div id="n1-grid"><WeekGrid courses={ws.busyCourses} conflicts={ws.conflicts} onOpen={openItem} compact={tablet} /></div>
           {legend}
         </>
       )}
@@ -586,6 +600,9 @@ function Inner({ account }) {
           onRename={startRename} onDuplicate={duplicateSheet} onDelete={deleteSheet} onShare={() => setDialog('shareSheet')} />
       )}
       {dialog === 'schedule' && <ScheduleDialog ws={ws} onClose={() => setDialog(null)} />}
+      {dialog === 'events' && <EventsDialog ws={ws} editId={eventEdit} onClose={() => { setDialog(null); setEventEdit(null); }} />}
+      {dialog === 'planner' && <PlannerDialog ws={ws} onClose={() => setDialog(null)} />}
+      {whatsNew.open && !dialog && !portalPayload && <WhatsNewDialog entries={whatsNew.entries} onClose={whatsNew.close} />}
       {(dialog === 'exportImage' || dialog === 'exportPdf') && <ExportDialog ws={ws} kind={dialog === 'exportPdf' ? 'pdf' : 'image'} theme={theme.theme} onClose={() => setDialog(null)} />}
       {dialog === 'compare' && <CompareSheetsDialog sheets={ws.sheets} activeId={ws.activeSheet.id} onClose={() => setDialog(null)} />}
       {dialog === 'data' && <DataUpdateDialog ws={ws} onClose={() => setDialog(null)} />}
@@ -623,7 +640,7 @@ function Inner({ account }) {
       {dialog === 'feedback' && <FeedbackDialog user={user} onClose={() => setDialog(null)} />}
       {dialog === 'stats' && <StatsDialog courseCount={ws.catalog.courses.length} onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
-      {portalPayload && <PortalImportConfirm ws={ws} portal={portal} payload={portalPayload} onClose={() => setPortalPayload(null)} />}
+      {portalPayload && <PortalImportConfirm ws={ws} portal={portal} payload={portalPayload} onClose={() => setPortalPayload(null)} onOpenPortal={() => { setPortalPayload(null); setDialog('portal'); }} />}
       {dialog === 'track' && seats.enabled && (
         <TrackingDialog seats={seats} ws={ws} onClose={() => setDialog(null)}
           onOpenCourse={(course) => { setDialog(null); setOpenCourse(course); }}

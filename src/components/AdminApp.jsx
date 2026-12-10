@@ -29,6 +29,7 @@ import { ReviewsPanel } from './AdminReviews.jsx';
 import { FeedbackPanel, OverviewPanel, SitePanel, SystemPanel } from './AdminSite.jsx';
 import { GrantTable } from './AdminGrants.jsx';
 import { CredentialsPanel } from './AdminCredentials.jsx';
+import { ClientErrorsPanel } from './AdminClientErrors.jsx';
 import { ALERT_LEVELS, normalizeAlertPolicy } from '../../shared/alertPolicy.js';
 import { CalendarMark } from '../new001/Account.jsx';
 import '../new001/new001.css';
@@ -484,6 +485,7 @@ function AdminConsole({ auth, db, user, theme }) {
       {view === 'overview' && <OverviewPanel user={user} users={users} grants={grants || []} />}
       {view === 'site' && <SitePanel db={db} user={user} />}
       {view === 'system' && <SystemPanel user={user} users={users} />}
+      {view === 'system' && <ClientErrorsPanel user={user} />}
       {view === 'feedback' && <FeedbackPanel db={db} />}
       {view === 'reviews' && <ReviewsPanel db={db} users={users} />}
       {view === 'grants' && (<>

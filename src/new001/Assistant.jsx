@@ -7,7 +7,7 @@
 //  - 退選列：和加選清單分開，但會連動。啟動前先同步一次 Portal 課表，和要加選的課衝堂（或同課號不同班）的已選課程
 //    自動放進退選列；執行時一門一門處理：先退掉擋住它的課、立刻加選它，不會先全部退選再全部加選。
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, Ban, History, KeyRound, Link2Off, ListChecks, LogOut, MinusCircle, Pause, Play, PlugZap, RefreshCw, RotateCcw, School, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, Ban, Eye, History, KeyRound, Link2Off, ListChecks, LogOut, MinusCircle, Pause, Play, PlugZap, RefreshCw, RotateCcw, School, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseKey, courseName } from './model.js';
 import { isPortalSheet } from '../../shared/portalSchedule.js';
@@ -16,7 +16,7 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, rowsFromBot, sheetRows } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, previewRound, rowsFromBot, sheetRows } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
@@ -297,7 +297,52 @@ function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, on
 }
 
 /** 自動加選：清單（依優先順序）、依衝堂自動分組、設定與操作。 */
-function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops, onPortal }) {
+/** 1.9.0 退選列預演：這一輪依序會做什麼（不送出任何請求）。action 有值時顯示「確認並…」按鈕。 */
+const DropPreview = React.forwardRef(function DropPreview({ preview, busy, onConfirm, onClose }, ref) {
+  const { t } = useI18n();
+  const code = (key) => key.replace('_', ' ');
+  const names = (list) => list.map((item) => `${item.name}（${code(item.key)}）`).join('、');
+  const line = (step) => {
+    const label = `${step.name}（${code(step.key)}）`;
+    if (step.kind === 'dropAlone') return t('previewDropAlone', label);
+    if (step.kind === 'dropSkip') return t('previewDropSkip', label);
+    if (step.kind === 'already') return t('previewAlready', label);
+    if (step.kind === 'swap') return t('previewSwap', names(step.drops), label);
+    if (step.kind === 'wait') return t('previewWait', names(step.drops), label, step.seat === false);
+    return step.clashWith.length ? t('previewAddClash', label, step.clashWith.join('、')) : t('previewAdd', label);
+  };
+  const tone = (step) => (step.kind === 'dropAlone' || step.kind === 'swap' ? 'warn' : step.kind === 'wait' || step.kind === 'dropSkip' || step.kind === 'already' ? 'muted' : '');
+  return (
+    <section ref={ref} className="bot-section drop-preview" aria-live="polite" aria-label={t('previewTitle')}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+        <div className="label">{t('previewTitle')}</div>
+        <button type="button" className="btn ghost sm" aria-label={t('close')} onClick={onClose}><X size={14} /></button>
+      </div>
+      <p className="note" style={{ margin: 0 }}>{t('previewNote')}</p>
+      {!preview.steps.length ? <p className="note">{t('previewEmpty')}</p> : (
+        <ol className="preview-steps">
+          {preview.steps.map((step, index) => (
+            <li key={`${step.kind}-${step.key}-${index}`} className={tone(step)}>
+              {step.group ? <span className="mono preview-group">{t('previewGroup', step.group)}{step.fallback ? ` · ${t('previewFallback')}` : ''}</span> : null}
+              <span>{line(step)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {preview.warnings.includes('dropAlone') && <p className="note warn" style={{ margin: 0 }}>{t('previewWarnAlone')}</p>}
+      {preview.warnings.includes('seatUnknown') && <p className="note" style={{ margin: 0 }}>{t('previewWarnSeat')}</p>}
+      {preview.warnings.includes('addClash') && <p className="note" style={{ margin: 0 }}>{t('previewWarnClash')}</p>}
+      {preview.action && (
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('previewCancel')}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>{preview.action === 'start' ? t('previewConfirmStart') : t('previewConfirmRun')}</button>
+        </div>
+      )}
+    </section>
+  );
+});
+
+function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops, onPortal, board = {} }) {
   const toast = useToast();
   const { t, lang } = useI18n();
   const [intervalMin, setIntervalMin] = useState(bot.intervalMin || 5);
@@ -306,6 +351,9 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   const [autoSync, setAutoSync] = useState(readAutoSync);
   const [quick, setQuick] = useState('');
   const [busy, setBusy] = useState(false);
+  // 1.9.0 退選列預演：{ steps, warnings, action: 'start' | 'runNow' | null, list }。
+  const [preview, setPreview] = useState(null);
+  const previewRef = useRef(null);
   const lookup = useCallback((key) => ws.catalogByKey.get(key), [ws.catalogByKey]);
   const groups = useMemo(() => autoGroups(rows, lookup), [rows, lookup]);
   const problem = limitProblem(groups, t);
@@ -397,11 +445,20 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
       setDrops(list);
       // 有新的衝堂課放進退選列時先停下來，讓使用者確認後再按一次「啟動」。
       if (merged.added.length) { toast(t('botDropsAdded', merged.added.length), 'error'); return; }
-      // 沒有連動的課不等名額就會退選：啟動前再確認一次。
-      const alone = list.filter((drop) => !drop.forKeys.length && bot.dropStatus?.[drop.key]?.state !== 'dropped');
-      if (alone.length && !window.confirm(t('botDropAloneConfirm', alone.map((drop) => `${drop.name}（${drop.key.replace('_', ' ')}）`).join('、')))) return;
+      // 退選列有課時，先預演這一輪會退哪些、加哪些，使用者確認後才真的啟動（取代原本只問「沒有連動的課」的確認框）。
+      if (list.length) { showPreview('start', list, fresh); return; }
     }
     run(() => botApi.saveConfig(user, payload(active, list)), active ? t('botStarted') : t('botSaved'));
+  };
+  const showPreview = (action, list = drops, enrolledList = enrolled) => {
+    setPreview({ ...previewRound({ groups, drops: list, enrolled: enrolledList, dropStatus: bot.dropStatus || {}, board, lookup }), action, list });
+    setTimeout(() => previewRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 30);
+  };
+  const confirmPreview = () => {
+    const { action, list } = preview;
+    setPreview(null);
+    if (action === 'start') run(() => botApi.saveConfig(user, payload(true, list)), t('botStarted'));
+    else if (action === 'runNow') runNowConfirmed();
   };
   const dropNow = (course) => {
     if (!window.confirm(t('botDropConfirm', `${course.name}（${course.key.replace('_', ' ')}）`))) return;
@@ -429,7 +486,12 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
     writeDismissed(term, next);
     setDrops([...drops, { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false }]);
   };
-  const runNow = () => run(async () => {
+  // 「立即執行」也會真的退選：退選列有課時先預演。
+  const runNow = () => {
+    if (groups.length && !problem && drops.length) { showPreview('runNow'); return; }
+    runNowConfirmed();
+  };
+  const runNowConfirmed = () => run(async () => {
     if (!groups.length) throw Object.assign(new Error(t('botNeedTargets')), { code: 'bot/no-targets' });
     if (problem) throw Object.assign(new Error(problem), { code: 'bot/limit' });
     if (dirty) await botApi.saveConfig(user, payload(Boolean(bot.active)));
@@ -578,7 +640,9 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
       </section>
 
       {dirty && <p className="note warn" role="status" style={{ margin: 0 }}>{t('botDirty')}</p>}
+      {preview && <DropPreview ref={previewRef} preview={preview} busy={busy} onConfirm={confirmPreview} onClose={() => setPreview(null)} />}
       <section className="bot-section bot-controls">
+        <button type="button" className="btn" disabled={busy || !groups.length} title={t('previewHint')} onClick={() => showPreview(null)}><Eye size={14} />{t('previewButton')}</button>
         <button type="button" className="btn" disabled={busy || !bot.credentialsSet} title={t('botCheckHint')} onClick={() => {
           const courses = groups.flatMap((group) => group.courses);
           if (!courses.length) { toast(t('botNeedTargets'), 'error'); return; }
@@ -715,7 +779,7 @@ export default function AssistantDialog({ user, ws, seats, portal, canSeat, canB
             </div>
           )}
           {tab === 'account' && <AccountTab user={user} seats={seats} bot={bot} canSeat={canSeat} canBot={canBot} setBot={setBot} reloadBot={() => loadBot()} />}
-          {tab === 'bot' && canBot && bot && rows && <BotTab user={user} ws={ws} portal={portal} bot={bot} setBot={setBotState} rows={rows} setRows={setRows} drops={drops} setDrops={setDrops} onPortal={(status) => portalRef.current?.(status)} />}
+          {tab === 'bot' && canBot && bot && rows && <BotTab user={user} ws={ws} portal={portal} bot={bot} setBot={setBotState} rows={rows} setRows={setRows} drops={drops} setDrops={setDrops} board={seats?.board || {}} onPortal={(status) => portalRef.current?.(status)} />}
           {tab === 'seat' && canSeat && <SeatTab seats={seats} ws={ws} onOpenCourse={onOpenCourse} onTrack={onTrack} onNotify={onNotify} goAccount={() => setTab('account')} />}
         </>
       )}

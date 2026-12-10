@@ -3,6 +3,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import NewApp from './NewApp.jsx'
 import LegacySiteRedirect from './components/LegacySiteRedirect.jsx'
+import { installErrorReporter } from './lib/errorReporter.js'
+import { appRelease, buildLabel } from './lib/appVersion.js'
 import './index.css'
 
 const ClassicCloud = React.lazy(() => import('./components/CloudScheduleApp.jsx'))
@@ -21,6 +23,8 @@ function pick(mode) {
 }
 
 export function boot(mode) {
+  // 1.9.0：前端錯誤監控（只在雲端正式站啟用，只送錯誤訊息與程式位置）。
+  installErrorReporter({ release: appRelease, build: buildLabel() })
   const Root = pick(mode)
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>

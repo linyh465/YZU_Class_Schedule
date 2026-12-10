@@ -10,6 +10,20 @@ export const PORTAL_HASH_KEY = 'portal';
 export const MAX_PORTAL_ROWS = 600;
 export const MAX_PORTAL_CELL = 200;
 
+/**
+ * 書籤小工具的版本（1.9.0 起）。書籤的程式存在使用者的瀏覽器裡，網站更新後不會跟著更新，
+ * 所以書籤送回的資料帶著自己的版本（bv）；比這個版本舊（或沒有 bv）時提醒使用者刪掉舊書籤、重新加入。
+ * 每次改了 portalBookmarklet 的行為就把這個數字加一。
+ *   1–3：1.9.0 以前的書籤（沒有 bv）。4：1.9.0（1.8.3 的「任何一頁都能開到課表」＋送回版本）。
+ */
+export const BOOKMARKLET_VERSION = 4;
+
+/** 書籤送回的資料是不是舊版書籤產生的（沒有 bv 也算舊版）。 */
+export function isOutdatedBookmarklet(payload, current = BOOKMARKLET_VERSION) {
+  const version = Number(payload?.bv);
+  return !Number.isInteger(version) || version < current;
+}
+
 /** 把各種學期寫法轉成 "115-2"；認不出來回傳 ''。 */
 export function normalizeTermText(raw) {
   const text = String(raw ?? '').normalize('NFKC').replace(/\s+/g, '');
@@ -122,7 +136,7 @@ export function parsePortalHash(hash) {
  * 3. 只帶回表格文字，經網址的 #portal=... 送回本站，由使用者確認後才寫入。
  * 這個函式會被轉成字串放進書籤，不能引用外部變數。
  */
-function portalBookmarklet(target, maxRows, maxCell) {
+function portalBookmarklet(target, maxRows, maxCell, bv) {
   const d = document;
   const code = /[A-Z]{2,5}\d{3}/;
   const say = (msg) => {
@@ -176,7 +190,7 @@ function portalBookmarklet(target, maxRows, maxCell) {
   // S6：切斷新分頁與 Portal 分頁的關聯（新分頁拿不到 window.opener）。
   if (w) { try { w.opener = null; } catch { /* 部分瀏覽器不允許，忽略 */ } }
   const send = (terms) => {
-    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 3, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 3, bv, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     if (w) w.location.href = target + b; else location.href = target + b;
   };
   const label = ((doc.getElementById('Label1') || {}).textContent || '').slice(0, 200);
@@ -205,7 +219,7 @@ function portalBookmarklet(target, maxRows, maxCell) {
 
 export function bookmarkletSource(siteOrigin) {
   const target = `${String(siteOrigin).replace(/\/+$/, '')}/#${PORTAL_HASH_KEY}=`;
-  return `javascript:(${portalBookmarklet.toString()})(${JSON.stringify(target)},${MAX_PORTAL_ROWS},${MAX_PORTAL_CELL})`;
+  return `javascript:(${portalBookmarklet.toString()})(${JSON.stringify(target)},${MAX_PORTAL_ROWS},${MAX_PORTAL_CELL},${BOOKMARKLET_VERSION})`;
 }
 
 /** 這張工作表是不是 Portal 課表（唯讀、固定在第一個）。 */

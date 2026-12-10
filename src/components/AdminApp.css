@@ -167,3 +167,10 @@
 .n1 .announce-snapshots { margin-top: 12px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
 .n1 .announce-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; font-size: 12.5px; line-height: 1.6; background: var(--raised); border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; }
 @media (max-width: 640px) { .n1 .announce-rule { grid-template-columns: 1fr auto; } .n1 .announce-rule textarea { grid-column: 1 / -1; } }
+
+/* 1.9.0 前端錯誤 */
+.n1 .admin-errors { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.n1 .admin-errors summary { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; cursor: pointer; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--raised); }
+.n1 .admin-errors summary small { grid-column: 2; }
+.n1 .admin-error-msg { overflow-wrap: anywhere; }
+.n1 .admin-error-stack { margin: 6px 0 0; padding: 10px; max-height: 260px; overflow: auto; font: 12px/1.5 var(--mono); background: var(--surface); border: 1px solid var(--line-soft); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }

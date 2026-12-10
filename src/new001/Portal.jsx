@@ -7,7 +7,7 @@ import { Bookmark, CalendarCheck, Copy, ExternalLink, RefreshCw } from 'lucide-r
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseName, matchPortalExact, parsePortalCourses, parsePortalGrid } from './model.js';
 import { botApi } from './seats.js';
-import { bookmarkletSource, groupPortalPayload, parsePortalHash } from '../../shared/portalSchedule.js';
+import { BOOKMARKLET_VERSION, bookmarkletSource, groupPortalPayload, isOutdatedBookmarklet, parsePortalHash } from '../../shared/portalSchedule.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { errorMessage, useI18n } from './i18n.js';
 
@@ -114,10 +114,22 @@ async function matchPayload(ws, payload) {
 }
 
 /** 書籤送回來的資料：先預覽每個學期找到的課，按「寫入」才建立 Portal 課表。 */
-export function PortalImportConfirm({ ws, portal, payload, onClose }) {
+/** 這台裝置上次用書籤匯入時，書籤的版本（0 = 舊版、沒有版本；null = 還沒用過）。 */
+const BOOKMARKLET_SEEN_KEY = 'yzu_new001_bookmarklet_version';
+function readBookmarkletSeen() {
+  try { const value = localStorage.getItem(BOOKMARKLET_SEEN_KEY); return value === null ? null : Number(value) || 0; } catch { return null; }
+}
+function rememberBookmarklet(payload) {
+  try { localStorage.setItem(BOOKMARKLET_SEEN_KEY, String(Number(payload?.bv) || 0)); } catch { /* 只影響提醒 */ }
+}
+
+export function PortalImportConfirm({ ws, portal, payload, onClose, onOpenPortal = null }) {
   const toast = useToast();
   const { t, lang } = useI18n();
   const [preview, setPreview] = useState(null);
+  // 1.9.0：舊版書籤（沒有版本或版本較舊）照樣匯入，但提醒重新加入書籤。
+  const outdated = isOutdatedBookmarklet(payload);
+  useEffect(() => { rememberBookmarklet(payload); }, [payload]);
   useEffect(() => {
     let alive = true;
     matchPayload(ws, payload).then((value) => { if (alive) setPreview(value); }).catch(() => { if (alive) setPreview({ kind: 'schedule', results: [] }); });
@@ -134,6 +146,12 @@ export function PortalImportConfirm({ ws, portal, payload, onClose }) {
   return (
     <Dialog label={t('portalConfirmTitle')} onClose={onClose}>
       <DialogHead kicker="Portal" title={t('portalConfirmTitle')} sub={t('portalConfirmSub')} onClose={onClose} />
+      {outdated && (
+        <div className="banner" role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 240px' }}>{t('bookmarkletOutdated')}</span>
+          {onOpenPortal && <button type="button" className="btn sm" onClick={onOpenPortal}>{t('bookmarkletReinstall')}</button>}
+        </div>
+      )}
       {!preview ? <p className="muted" role="status">{t('working')}</p> : (
         <>
           {!preview.results.length && <p className="warn">{t('portalNothing')}</p>}
@@ -172,6 +190,7 @@ export function PortalDialog({ portal, onClose }) {
   const code = bookmarkletSource(window.location.origin);
   // React 不允許 javascript: 網址，直接設定在 DOM 上，讓使用者能把它拖到書籤列。
   useEffect(() => { linkRef.current?.setAttribute('href', code); }, [code]);
+  const seen = readBookmarkletSeen();
   const when = portal.fetched?.at ? new Date(portal.fetched.at).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   return (
     <Dialog label={t('portalTitle')} onClose={onClose} wide>
@@ -199,6 +218,9 @@ export function PortalDialog({ portal, onClose }) {
       <section className="share-block">
         <div className="label"><Bookmark size={15} aria-hidden="true" /> {t('portalBookmarklet')}</div>
         <ol className="portal-steps">{t('portalBookmarkletSteps').map((step) => <li key={step}>{step}</li>)}</ol>
+        <p className={`note ${seen !== null && seen < BOOKMARKLET_VERSION ? 'warn' : ''}`} role="status">
+          {seen === null ? t('bookmarkletVersionNever', BOOKMARKLET_VERSION) : seen < BOOKMARKLET_VERSION ? t('bookmarkletVersionOld', BOOKMARKLET_VERSION) : t('bookmarkletVersionOk', BOOKMARKLET_VERSION)}
+        </p>
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
           {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
           <a ref={linkRef} className="btn bookmarklet" draggable="true" onClick={(event) => { event.preventDefault(); toast(t('portalDragHint')); }}>

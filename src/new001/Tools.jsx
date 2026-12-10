@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Bot, CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Minus, Pencil, Plus, QrCode, RefreshCw, ScrollText, Send, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, Bot, CalendarClock, CalendarDays, Clock, Copy, Download, Eraser, FileText, Image as ImageIcon, Minus, Pencil, Plus, QrCode, RefreshCw, ScrollText, Send, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Dialog, DialogHead, download, useToast } from './ui.jsx';
 import { useFavorites } from './favorites.js';
@@ -23,7 +23,7 @@ export function useExports(ws) {
   const name = fileName(false);
   const guard = () => {
     if (!ws.courses.length) { toast(t('sheetEmpty'), 'error'); return false; }
-    if (ws.conflicts.length) toast(t('stillClash'));
+    if ((ws.courseConflicts || ws.conflicts).length) toast(t('stillClash'));
     return true;
   };
   const busy = useRef(false);
@@ -417,7 +417,7 @@ export function ScheduleDialog({ ws, onClose }) {
  * 所有工具的定義（手機清單與電腦版果凍選單共用）。
  * 回傳 { groups: [{ id, title, items: [{ id, icon, label, onClick, danger, end }] }], input }。
  */
-export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onCompare, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null, onAssistant = null, assistantEnd = '', onManual = null }) {
+export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, onRename, onExport, onDataLog, onCompare, onImport, exportAllowed = true, onGoogleCalendar = null, onFeedback = null, onStats = null, onShortcuts = null, onAssistant = null, assistantEnd = '', onManual = null, onPlanner = null, onEvents = null, eventsEnd = '', onWhatsNew = null }) {
   const toast = useToast();
   const { t } = useI18n();
   const exports = useExports(ws);
@@ -429,6 +429,15 @@ export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, 
       id: 'assistant',
       title: t('groupAssistant'),
       items: [{ id: 'assistant', icon: Bot, label: t('assistantName'), end: assistantEnd, onClick: onAssistant }],
+    }] : []),
+    // 1.9.0：自動排課與自訂行程。
+    ...(onPlanner || onEvents ? [{
+      id: 'plan',
+      title: t('groupPlan'),
+      items: [
+        ...(onPlanner ? [{ id: 'planner', icon: Sparkles, label: t('plannerTitle'), onClick: onPlanner }] : []),
+        ...(onEvents ? [{ id: 'events', icon: CalendarClock, label: t('eventsTitle'), end: eventsEnd, onClick: onEvents }] : []),
+      ],
     }] : []),
     {
       id: 'export',
@@ -476,6 +485,7 @@ export function useToolGroups({ ws, onShare, onShareSheet, onSchedule, onGuide, 
         ...(onFeedback ? [{ id: 'feedback', icon: Send, label: t('feedbackItem'), onClick: onFeedback }] : []),
         ...(onStats ? [{ id: 'stats', icon: RefreshCw, label: t('statsItem'), onClick: onStats }] : []),
         ...(onShortcuts ? [{ id: 'shortcuts', icon: Clock, label: t('shortcutsItem'), onClick: onShortcuts }] : []),
+        ...(onWhatsNew ? [{ id: 'whatsNew', icon: Sparkles, label: t('whatsNewItem'), onClick: onWhatsNew }] : []),
       ],
     },
   ];

@@ -4,17 +4,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCatalogDirectory } from '../lib/catalogLocation.js';
 import {
+  MAX_EVENTS,
   TERM_SCHEDULES_STORAGE_KEY,
   createTermScheduleState,
   getWorkspace,
   isValidTerm,
   loadTermScheduleState,
+  normalizeEvents,
   termKey,
   updateWorkspace,
 } from '../lib/termScheduleStore.js';
 import { createScheduleBackup, parseScheduleBackup } from '../lib/scheduleBackup.js';
 import { MAX_BACKUP_BYTES, WORKSPACE_BACKUP_FORMAT, mergeWorkspaceBackup, validateWorkspaceState } from '../lib/workspaceBackup.js';
-import { appendSheets, conflictsIn, conflictsWith, courseKey, courseName, credits, freshRooms, toScheduleEntry } from './model.js';
+import { appendSheets, conflictsIn, conflictsWith, courseKey, courseName, credits, eventAsCourse, freshRooms, toScheduleEntry } from './model.js';
 import { translator } from './i18n.js';
 import { PORTAL_SHEET_ID, isPortalSheet } from '../../shared/portalSchedule.js';
 
@@ -157,7 +159,14 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     updateSheets((list) => list.map((sheet) => (sheet.id === activeSheet.id && !isPortalSheet(sheet) ? { ...sheet, courses: updater(sheet.courses || []) } : sheet)));
   }, [updateSheets, activeSheet.id]);
 
-  const conflicts = useMemo(() => conflictsIn(enriched), [enriched]);
+  // 自訂行程（打工、社團）：這個學期的每張工作表都會顯示，也一起檢查衝堂。
+  const events = useMemo(() => workspace.events || [], [workspace.events]);
+  const eventCourses = useMemo(() => events.map(eventAsCourse), [events]);
+  const conflicts = useMemo(() => conflictsIn([...enriched, ...eventCourses]), [enriched, eventCourses]);
+  // 找課、課程詳情的衝堂判斷：課程加上自訂行程。
+  const busyCourses = useMemo(() => (eventCourses.length ? [...enriched, ...eventCourses] : enriched), [enriched, eventCourses]);
+  // 只有課程之間的衝堂（匯出用：匯出的課表不畫自訂行程）。
+  const courseConflicts = useMemo(() => (eventCourses.length ? conflictsIn(enriched) : conflicts), [conflicts, enriched, eventCourses.length]);
   const totalCredits = useMemo(() => enriched.reduce((sum, course) => sum + credits(course), 0), [enriched]);
 
   const hasCourse = useCallback((course) => courses.some((item) => courseKey(item) === courseKey(course)), [courses]);
@@ -167,11 +176,29 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
   const addCourse = useCallback((course) => {
     if (readOnly) return { ok: false, reason: 'readonly' };
     if (hasCourse(course)) return { ok: false, reason: 'exists' };
-    const clashes = conflictsWith(course, courses);
+    const clashes = conflictsWith(course, [...courses, ...eventCourses]);
     if (clashes.length && !allowConflict) return { ok: false, reason: 'conflict', clashes };
     updateCourses((list) => [...list, toScheduleEntry(course, term, list.length)]);
     return { ok: true, clashes };
-  }, [allowConflict, courses, hasCourse, readOnly, term, updateCourses]);
+  }, [allowConflict, courses, eventCourses, hasCourse, readOnly, term, updateCourses]);
+
+  /** 新增或修改自訂行程（id 相同就取代）。回傳 false 表示格式不對或已達上限。 */
+  const saveEvent = useCallback((event) => {
+    const id = event.id || `e${Date.now().toString(36)}`;
+    const [clean] = normalizeEvents([{ ...event, id }]);
+    if (!clean) return false;
+    const exists = events.some((item) => item.id === id);
+    if (!exists && events.length >= MAX_EVENTS) return false;
+    setState((previous) => updateWorkspace(previous, term, (ws) => {
+      const list = ws.events || [];
+      return { ...ws, events: list.some((item) => item.id === id) ? list.map((item) => (item.id === id ? clean : item)) : [...list, clean] };
+    }));
+    return true;
+  }, [events, setState, term]);
+
+  const removeEvent = useCallback((id) => {
+    setState((previous) => updateWorkspace(previous, term, (ws) => ({ ...ws, events: (ws.events || []).filter((item) => item.id !== id) })));
+  }, [setState, term]);
 
   const removeCourse = useCallback((course) => {
     if (readOnly) return false;
@@ -419,7 +446,8 @@ export function useWorkspace({ controller = null, t = translator('zh') } = {}) {
     ready: Boolean(state) && catalog.status !== 'loading',
     terms, term, setTerm, catalog, catalogByKey,
     sheets, activeSheet, setActiveSheet, addSheet, duplicateSheet, renameSheet, deleteSheet, moveSheet, readOnly,
-    courses: enriched, totalCredits, conflicts, hasCourse, addCourse, removeCourse, clearSheet,
+    courses: enriched, totalCredits, conflicts, courseConflicts, hasCourse, addCourse, removeCourse, clearSheet,
+    events, eventCourses, busyCourses, saveEvent, removeEvent,
     allowConflict, setAllowConflict, importShared, addSharedSheet, importCourses, exportBackup, importBackup, previewBackup, loadDetails,
     setPortalSheet, applyPortalChanges, loadTermCatalog, state, undo, snapshot, restoreUndo,
     courseName,

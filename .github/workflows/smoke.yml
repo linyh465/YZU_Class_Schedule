@@ -1,0 +1,39 @@
+name: Smoke test
+
+# 1.9.0：正式站冒煙測試（只讀、不登入）。每天台灣時間 09:00 跑一次，也可以在部署後手動執行。
+# 部署腳本（scripts/deploy_web.ps1、deploy_web.sh）部署完也會在本機跑同一個測試。
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '預期的版本（例如 1.9.0；留空不比對）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Production smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+
+      - name: Install Playwright (Chromium only, not saved to package.json)
+        run: |
+          npm install --no-save --no-fund --no-audit playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Run smoke test
+        env:
+          RELEASE: ${{ github.event.inputs.release }}
+        run: |
+          if [ -n "$RELEASE" ]; then node scripts/smoke.mjs https://yzu-class.piyou.me --release "$RELEASE"; else node scripts/smoke.mjs https://yzu-class.piyou.me; fi

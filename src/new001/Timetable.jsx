@@ -29,7 +29,11 @@ export function blockNeeds(root) {
 
 function layout(courses, conflicts) {
   const clashKeys = new Set(conflicts.flatMap((item) => item.courses.map(courseKey)));
-  const blocks = blocksFor(courses).map((block) => ({ ...block, clash: clashKeys.has(courseKey(block.course)) }));
+  // 自訂行程可能橫跨好幾天：只把真的衝堂的那幾段標成衝堂（課程維持原本的做法，整門課都標示）。
+  const clashCodes = new Set(conflicts.flatMap((item) => item.courses.filter((course) => course.custom).map((course) => `${courseKey(course)}|${item.code}`)));
+  const eventClash = (block) => Array.from({ length: block.end - block.start + 1 }, (_, index) => block.day * 100 + block.start + index)
+    .some((code) => clashCodes.has(`${courseKey(block.course)}|${code}`));
+  const blocks = blocksFor(courses).map((block) => ({ ...block, clash: block.course.custom ? eventClash(block) : clashKeys.has(courseKey(block.course)) }));
   const usesSaturday = blocks.some((block) => block.day === 6);
   const lastPeriod = Math.max(10, ...blocks.map((block) => block.end));
   // 同一天重疊的區塊分欄並排。
@@ -64,8 +68,19 @@ function BlockButton({ block, onOpen, style, full = false }) {
   const category = block.clash ? 'clash' : courseCategory(course);
   // 匯出（full）時每個區塊都列出教師與課號；畫面上單節課的區塊較矮，只列地點。
   const tall = full || block.end - block.start >= 1;
-  const room = roomOf(block, lang);
   const sep = lang === 'en' ? ' · ' : '・';
+  // 自訂行程（打工、社團）：虛線框，只列名稱與備註；衝堂時同樣標成衝堂。
+  if (course.custom) {
+    const sub = course.note || t('eventTag');
+    return (
+      <button type="button" className={`block evt ${block.clash ? 'evt-clash' : ''} ${tall ? '' : 'short'}`} data-start={block.start} data-end={block.end} style={style} onClick={() => onOpen(course)}
+        aria-label={`${t('eventAria', name, dayLabel(block.day, lang, 'long'), block.start, block.end, block.clash)}`} title={`${name}${sep}${sub}`}>
+        <span className="name">{name}</span>
+        <span className="sub">{block.clash ? `${t('clash')}${sep}` : ''}{sub}</span>
+      </button>
+    );
+  }
+  const room = roomOf(block, lang);
   // 地點放在教師前面：格子太小被截斷時，先被截掉的是教師而不是地點。
   return (
     <button type="button" className={`block ${category} ${tall ? '' : 'short'}`} data-start={block.start} data-end={block.end} style={style} onClick={() => onOpen(course)}
@@ -150,6 +165,18 @@ export function DayView({ courses, conflicts, day, setDay, onOpen }) {
     const previous = today[index - 1];
     if (previous && block.start > previous.end + 1) {
       rows.push(<div key={`gap-${index}`} className="gap">{t('freePeriod', PERIOD_TIMES[previous.end][1], PERIOD_TIMES[block.start][0])}</div>);
+    }
+    if (block.course.custom) {
+      rows.push(
+        <div key={`${courseKey(block.course)}-${block.start}`} className="agenda-row">
+          <div className="agenda-time">{PERIOD_TIMES[block.start][0]}<small>{PERIOD_TIMES[block.end][1]}</small></div>
+          <button type="button" className={`block evt ${block.clash ? 'evt-clash' : ''}`} onClick={() => onOpen(block.course)}>
+            <span className="name" style={{ fontSize: 17 }}>{courseName(block.course, lang)}</span>
+            <span className="sub">{[t('periodsLabel', block.start, block.end), block.course.note || t('eventTag')].join(lang === 'en' ? ' · ' : '・')}{block.clash ? ` · ${t('clash')}` : ''}</span>
+          </button>
+        </div>,
+      );
+      return;
     }
     rows.push(
       <div key={`${courseKey(block.course)}-${block.start}`} className="agenda-row">

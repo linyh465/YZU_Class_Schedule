@@ -2,6 +2,36 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.9.0 — 2026-12-10 — Auto-schedule, custom events, drop preview, error monitoring
+
+### 使用者看得到的變化
+
+- 自動排課（工具 → 排課 → 自動排課）：選想修的課，每門課可以換成同課號的其他班，也可以鎖定某一班。依偏好（避開早八、少到校、少空堂、中午留空、避開晚上、哪幾天不排課）找出不衝堂的方案並排名，滿意的方案存成新工作表。只在你的裝置上計算。
+- 自訂行程（工具 → 排課 → 自訂行程）：把打工、社團等固定行程加到課表上，這個學期每張工作表都看得到；找課的「只要不衝堂」「空堂找課」和加選時也會一起檢查衝堂。不會出現在匯出、分享或行事曆裡。
+- 選課助手的退選列多了「預演」：啟動或立即執行前，先列出這一輪會退哪些、加哪些，以及各自的條件（有名額才換課、額滿就等待），確認後才真的執行。
+- 用舊版書籤匯入 Portal 課表時，會提醒你刪掉舊書籤再重新加入（書籤不會跟著網站更新）。
+- 更新後第一次打開會顯示「本版新功能」，之後可以在工具 → 本版新功能再看。
+
+### What you'll notice
+
+- Auto-schedule (Tools → Planning → Auto-schedule): pick the courses you want, let each switch to another section or lock one, and get conflict-free plans ranked by your preferences (no 8 am, fewer days, fewer gaps, free lunch, no evenings, days off). Save the plan you like as a new worksheet. Everything runs on your device.
+- Custom events (Tools → Planning → Custom events): add work, clubs and other regular commitments to the timetable of every worksheet this semester; "No conflicts", "Fits my free time" and adding courses check them too. They are not exported, shared or added to calendars.
+- The registration assistant's drop list has a Preview: before starting or running now, it lists what the next round would drop and add and under which conditions, and runs only after you confirm.
+- Importing the Portal timetable with an old bookmark now reminds you to delete it and add it again (bookmarks do not update with the site).
+- After an update, "What's new" opens once; you can reopen it from Tools → What's new.
+
+### Details
+
+- Custom events (#22): stored per semester in the workspace (`workspaces[term].events`: up to 20, name 30 characters, note 60, slots 101–613), synced with the rest of the schedule and kept in JSON backups. `updateWorkspace` keeps the events when an update does not mention them, so sheet-only updates (including the classic UI) never drop them. On the timetable they are dashed blocks; only the clashing segments are hatched. Exports, share links, ICS and Google Calendar still contain courses only, and export conflict hatching ignores events.
+- Auto-schedule (#16–18, #28, `src/new001/planner.js`): groups by course code, by default only sections of the same department, optional lock per course; hard constraints are custom events and days off; backtracking with the fewest-options group first, branch-and-bound on the monotone part of the penalty, at most 200,000 nodes, top 5 plans by courses placed then penalty (8 am days, evening periods, days on campus, gaps, lunch). Courses that cannot fit are listed per plan.
+- Drop preview: `previewRound` in `src/new001/assistant.js` follows the server rules (`cloud/botPortal.js selectCourses`): unlinked drops first; linked drops only when the seat board shows a free seat from the last 30 minutes, otherwise wait; already-enrolled groups are done. It replaces the old confirm box for unlinked drops; 「立即執行」 also previews when the drop list is not empty.
+- Bookmarklet version: the bookmarklet sends `bv` (`BOOKMARKLET_VERSION = 4` in `shared/portalSchedule.js`); a missing or older `bv` shows the reminder, and 我的 → Portal 課表 shows whether this device last used the latest bookmark.
+- What's new: `scripts/whatsNew.js` reads the 「使用者看得到的變化」 / "What you'll notice" sections of this file at build time (`VITE_WHATS_NEW`, latest 5 versions). First-time visitors are not shown it.
+- Front-end error monitoring (#94): uncaught errors, unhandled rejections and errors caught by dialog error boundaries are sent to `POST /api/seats/client-error` (production cloud build only, at most 5 per page, same error once). URLs keep only origin and path (no query or `#portal=`/share data), emails, 7+ digit numbers and 32+ character tokens are masked, in the browser and again on the server (`shared/clientErrors.js`). The server caps 300 reports per hour per instance, writes each error at most once a minute and 100 distinct errors per hour to `clientErrors/{fingerprint}` (30-day TTL), and logs them for Cloud Error Reporting (service `yzu-web`). /admin 系統運行 lists the latest 50. No sign-in or App Check is required for this route.
+- App Check (S3) monitor mode: `cloud/deploy_seats.sh` now keeps the service's current `APPCHECK_MODE` and defaults to `monitor` (was `off`). `scripts/setup_appcheck.mjs` creates the reCAPTCHA Enterprise site key, registers it with Firebase App Check and writes `.env.production.local`, so the next site build sends App Check tokens. Firestore enforcement and `enforce` mode stay off.
+- Smoke test: `scripts/smoke.mjs` checks the home page, security headers, `version.json` (optionally the release), the catalog and the seat service, then with Playwright searches a course, checks the time-filter dialog is on top (F1) and opens Auto-schedule, failing on page errors. `deploy_web.ps1`/`deploy_web.sh` run it after deploying (`-SkipSmoke` / `SKIP_SMOKE=1` to skip); `.github/workflows/smoke.yml` runs it daily and on demand.
+- `cloud/deploy_seats.sh` enables the Firestore TTL for `clientErrors`.
+
 ## 1.8.3 — 2026-12-10 — Portal bookmarklet works from any Portal page
 
 - Bookmarklet: on any Portal (portalx) page without a timetable frame (for example the home page) it now opens the timetable the same way the Portal menu does (logs the 「課表」 click, S5, then opens the single sign-on page `IFrameSub.aspx`, which lands on portalfun's `My_Schedule_XP.aspx`); click the bookmark again there. Before, it showed 「找不到課表」 or opened an unrelated frame. Already-open timetable or grades frames are still opened directly, and on the Portal sign-in page it asks you to sign in first.

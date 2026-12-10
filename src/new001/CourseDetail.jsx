@@ -13,7 +13,7 @@ export default function CourseDetail({ course, ws, seatsCtx, user = null, isAdmi
   const { t, lang } = useI18n();
   const source = ws.catalogByKey.get(courseKey(course)) || course;
   const added = ws.hasCourse(source);
-  const clashes = added ? [] : conflictsWith(source, ws.courses);
+  const clashes = added ? [] : conflictsWith(source, ws.busyCourses || ws.courses);
   const message = selectionMessage(source);
   const seat = seatsCtx?.board?.[courseKey(source)];
   const watching = seatsCtx?.watches?.some((item) => item.key === courseKey(source));
