@@ -24,6 +24,13 @@
 }
 .n1 *, .n1 *::before, .n1 *::after { box-sizing: border-box; }
 .n1 button, .n1 input, .n1 select, .n1 textarea { font: inherit; color: inherit; }
+/* 原生表單控制項跟著主題：夜間時下拉框、選項清單、日期與捲軸改用深色。
+   沒有 class 的 <select> 原本用瀏覽器預設白底，但字色繼承夜間淺色，會看不到字。 */
+.n1 { color-scheme: light; }
+.n1[data-theme='night'] { color-scheme: dark; }
+.n1[data-theme='night'] select { background-color: var(--raised); border: 1px solid var(--line); border-radius: 4px; }
+.n1[data-theme='night'] option, .n1[data-theme='night'] optgroup { background-color: var(--surface); color: var(--ink); }
+.n1[data-theme='night'] option:disabled { color: var(--muted); }
 .n1 a { color: var(--accent); }
 .n1 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .n1 .mono { font-family: var(--mono); }
