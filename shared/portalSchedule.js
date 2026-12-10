@@ -117,6 +117,7 @@ export function parsePortalHash(hash) {
 /**
  * 書籤小工具（在使用者自己的瀏覽器、Portal 的頁面上執行）：
  * 1. 在目前頁面或同網域的框架裡找課表／成績表；都沒有時開啟課表所在的框架網址（再點一次書籤）。
+ *    在 Portal（portalx）的其他頁面，則和選單的「課表」一樣記錄點選（S5）後開單一登入頁，轉到課表頁（再點一次書籤）。
  * 2. 頁面有「學年 學期」下拉選單時，逐一切換（同網域的表單送出）取回每個學期的課表。
  * 3. 只帶回表格文字，經網址的 #portal=... 送回本站，由使用者確認後才寫入。
  * 這個函式會被轉成字串放進書籤，不能引用外部變數。
@@ -157,9 +158,18 @@ function portalBookmarklet(target, maxRows, maxCell) {
     }
   }
   if (!grab(doc)) {
-    // Portal 的課表在另一個網域（portalfun）的框架裡，書籤讀不到；改開框架本身的網址，載入後再點一次。
+    // Portal 的課表在另一個網域（portalfun）的框架裡，書籤讀不到；改開框架本身的網址（單一登入頁），載入後再點一次。
+    const px = /(^|\.)portalx\.yzu\.edu\.tw$/i.test(location.hostname);
     const f = [...d.querySelectorAll('iframe,frame')].filter((x) => x.src && !/^about:/.test(x.src)).sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
-    if (f) { say('正在開啟課表頁，載入完成後請再點一次書籤。'); setTimeout(() => { location.href = f.src; }, 1200); } else say('找不到課表。請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');
+    if (f && (!px || /IFrameSub|portalfun/i.test(f.src))) { say('正在開啟課表頁，載入完成後請再點一次書籤。'); setTimeout(() => { location.href = f.src; }, 1200); return; }
+    // 在 Portal 的其他頁面：和左側選單的「課表」相同，先記錄點選（S5），再開單一登入頁，它會轉到 portalfun 的課表頁。
+    if (px && !/login/i.test(location.pathname)) {
+      say('正在開啟課表頁，載入完成後請再點一次書籤。');
+      const go = () => { location.href = '/PortalSocialVB/IFrameSub.aspx'; };
+      fetch('/PortalSocialVB/FMain/ClickMenuLog.aspx?type=App_&SysCode=S5', { credentials: 'include' }).then(() => setTimeout(go, 300), go);
+      return;
+    }
+    say(px ? '請先登入 Portal，再點這個書籤。' : '找不到課表。請先在 Portal 點「課表」或「學習檔案 → 歷年成績」，再點這個書籤。');
     return;
   }
   const w = window.open('about:blank', '_blank');

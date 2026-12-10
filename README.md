@@ -88,6 +88,12 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 - 解除連動或手動加入的課，會在每一輪加選之前先退選。啟動前會再確認一次。
 - 伺服器驗證退選列：最多 12 門、課號格式正確，連動只能指向加選清單裡的課，同一門課不能同時加選又退選。
 
+### Portal 課表的來源
+
+- **目前學期（自動）**：有選課機器人權限、已儲存帳密的人，網站用選課系統（isdna1）的「課程清單」更新 Portal 課表。只有選課系統開放期間查得到。
+- **所有學期（書籤小工具）**：使用者在自己的瀏覽器登入 Portal 後，在任何一頁點書籤，會自動開到課表頁（`portalfun…/VC2/Student/console/My_Schedule_XP.aspx`），再點一次就帶回下拉選單裡的每個學期，確認後才寫入。
+- **為什麼不由伺服器登入 Portal**：Portal 的登入頁有 Google reCAPTCHA，伺服器代登入等於繞過防機器人機制。課表頁也只接受 Portal 的單一登入，只登入「全校課程查詢」打不開（2026-12-10 實測），所以不做伺服器自動登入。
+
 ## ✨ 核心特色 (Key Features)
 
 ### 📊 多工作表排課 (Multi-Sheet Scheduling)
