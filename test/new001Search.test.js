@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_SLOTS, filterCourses, matchesQuery, matchesSlots, searchTokens, slotSummary } from '../src/new001/model.js';
 import { parseInvitePayload } from '../src/new001/invites.js';
-import { ADMIN_ONLY_FEATURES, FEATURES, SUPER_ADMIN_EMAIL, resolvePermissions, withAdminOnlyFeatures } from '../shared/permissionRules.js';
+import { ADMIN_ONLY_FEATURES, FEATURES, isSuperAdmin, resolvePermissions, withAdminOnlyFeatures } from '../shared/permissionRules.js';
 
 const course = (overrides = {}) => ({
   cos_id: 'CS352',
@@ -92,10 +92,12 @@ describe('選課機器人權限', () => {
   it('最高管理員一律開啟；其他帳號依管理員分配', () => {
     assert.equal(ADMIN_ONLY_FEATURES.length, 0);
     assert.ok(FEATURES.some(({ key }) => key === 'courseBot'));
-    const admin = withAdminOnlyFeatures({ schedule: true }, { email: SUPER_ADMIN_EMAIL, emailVerified: true });
-    const granted = withAdminOnlyFeatures({ schedule: true, courseBot: true }, { email: 'someone@example.test', emailVerified: true });
-    const other = withAdminOnlyFeatures({ schedule: true }, { email: 'someone@example.test', emailVerified: true });
-    const unverified = withAdminOnlyFeatures({}, { email: SUPER_ADMIN_EMAIL, emailVerified: false });
+    // S5：管理員看 ID token 的 admin claim，而且 email 必須已驗證。
+    const admin = withAdminOnlyFeatures({ schedule: true }, isSuperAdmin({ admin: true, email_verified: true }));
+    const granted = withAdminOnlyFeatures({ schedule: true, courseBot: true }, isSuperAdmin({ email_verified: true }));
+    const other = withAdminOnlyFeatures({ schedule: true }, isSuperAdmin({ email_verified: true }));
+    const unverified = withAdminOnlyFeatures({}, isSuperAdmin({ admin: true, email_verified: false }));
+    assert.equal(isSuperAdmin({ admin: 'true', email_verified: true }), false);
     assert.equal(admin.courseBot, true);
     assert.equal(admin.schedule, true);
     assert.equal(granted.courseBot, true);

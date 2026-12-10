@@ -87,6 +87,7 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
   const signedIn = Boolean(seats?.signedInSchool);
   const [editing, setEditing] = useState(false);
   const [store, setStore] = useState(canBot);
+  const [consent, setConsent] = useState(false);
   const [form, setForm] = useState({ account: '', password: '', code: '' });
   const [challenge, setChallenge] = useState(null);
   const [manual, setManual] = useState(false);
@@ -118,7 +119,7 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
     const ok = await act(async () => {
       if (keepLocal) await saveVault({ account, password: form.password }, localPass).then(() => setLocalSaved(true));
       if (canBot && store) {
-        setBot(await botApi.saveCredentials(user, account, form.password));
+        setBot(await botApi.saveCredentials(user, account, form.password, consent));
         if (canSeat) {
           try { await seats.storedLogin(); } catch (e) { toast(`${t('assistantSeatConnectFailed')} ${errorMessage(e, lang)}`, 'error'); }
         }
@@ -128,7 +129,7 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
     }, canBot && store ? t('assistantSaved') : t('schoolSignedInToast'));
     if (ok) {
       setForm({ account: '', password: '', code: '' });
-      setEditing(false); setKeepLocal(false); setLocalPass(''); setChallenge(null);
+      setEditing(false); setKeepLocal(false); setLocalPass(''); setChallenge(null); setConsent(false);
     } else if (needCaptcha) {
       if (autoCode) setManual(true);
       loadCaptcha();
@@ -137,12 +138,17 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
 
   const accountHint = bot?.accountHint || seats?.accountHint || '';
   const expires = seats?.expiresAt ? seats.expiresAt.toLocaleDateString(lang === 'en' ? 'en-US' : 'zh-TW') : '';
+  const retention = bot?.retention;
+  const retentionDate = retention?.purgeAt ? new Date(retention.purgeAt).toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const retentionText = !canBot || !retention ? '' : retention.done ? t('botRetentionDone') : retention.approved ? t('botRetentionApproved', retentionDate) : t('botRetention', retentionDate);
+  const needConsent = canBot && store;
   return (
     <div className="assist-tab">
       <div className="assist-status">
         {canSeat && <StatusPill ok={signedIn} label={t('assistantSeatLabel')} detail={signedIn ? t('assistantSeatOn', seats.accountHint, expires) : t('assistantSeatOff')} />}
         {canBot && <StatusPill ok={credentialsSet} label={t('assistantBotLabel')} detail={credentialsSet ? t('assistantBotOn', bot.accountHint) : t('assistantBotOff')} />}
       </div>
+      {retentionText && <p className="note" style={{ marginTop: 0 }}>{retentionText}</p>}
 
       {!showForm && (
         <div className="assist-actions">
@@ -214,9 +220,15 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
             {localSaved && <p className="note">{t('botLocalSaved')} <button type="button" className="btn ghost sm" onClick={() => { clearVault(); setLocalSaved(false); toast(t('vaultCleared')); }}>{t('vaultClear')}</button></p>}
           </details>
           <p className="note">{canBot && store ? t('botCredentialsNote') : t('assistantNoStoreNote')}</p>
+          {needConsent && (
+            <label className="row" style={{ gap: 8, cursor: 'pointer', alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required style={{ marginTop: 3 }} />
+              <span className="note" style={{ margin: 0 }}>{t('botConsent')}</span>
+            </label>
+          )}
           <div className="actions">
             {(editing || accountHint) && <button type="button" className="btn" onClick={() => { setEditing(false); setError(''); }}>{t('cancel')}</button>}
-            <button type="submit" className="btn primary" disabled={busy || (needCaptcha && !challenge)}><KeyRound size={15} />{busy ? t('working') : canBot && store ? t('assistantSaveConnect') : t('signInAction')}</button>
+            <button type="submit" className="btn primary" disabled={busy || (needCaptcha && !challenge) || (needConsent && !consent)} title={needConsent && !consent ? t('botConsentRequired') : undefined}><KeyRound size={15} />{busy ? t('working') : canBot && store ? t('assistantSaveConnect') : t('signInAction')}</button>
           </div>
         </form>
       )}

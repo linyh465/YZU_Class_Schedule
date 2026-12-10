@@ -13,11 +13,15 @@ import { createServer } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getAppCheck } from 'firebase-admin/app-check';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { GoogleAuth, OAuth2Client } from 'google-auth-library';
-import { ALL_USERS_KEY, SUPER_ADMIN_EMAIL, normalizeEmail, resolvePermissions } from '../shared/permissionRules.js';
+import { ALL_USERS_KEY, isEmailKey, normalizeEmail, resolvePermissions } from '../shared/permissionRules.js';
 import { createPortalClient, PortalError } from './seatPortal.js';
-import { loadKey, openJson, sealJson } from './seatCrypto.js';
+import { keyIdOf, kmsDecrypt, loadKeyring, needsRotation, openJson, sealJson } from './seatCrypto.js';
+import {
+  approveRetention, recordRetentionRun, retentionDecision, retentionForUser, retentionSummary, revokeRetention,
+} from './credentialRetention.js';
 import { createPusher, mergeSubscriptions, removeSubscription, validateSubscription } from './seatPush.js';
 import { BotError, createBotClient } from './botPortal.js';
 import { createCaptchaReader } from './captchaOcr.js';
@@ -48,6 +52,12 @@ import {
 } from './seatLogic.js';
 
 const PURGE_AT = process.env.SEAT_SESSION_PURGE_AT || '2027-03-02T12:00:00+08:00';
+// S5：最高管理員的 email 只放在伺服器的環境變數（寄通知、比對機器人擁有者用），不再寫在前端程式裡。
+// 請求是否來自管理員一律看 Firebase custom claim（admin: true），由 scripts/set_admin_claim.js 設定。
+const SUPER_ADMIN_EMAIL = normalizeEmail(process.env.SUPER_ADMIN_EMAIL || '');
+if (!isEmailKey(SUPER_ADMIN_EMAIL)) throw new Error('SUPER_ADMIN_EMAIL must be set to the super admin email');
+// S3：App Check。off（不檢查）／monitor（只記錄）／enforce（沒有有效 token 就拒絕）。
+const APPCHECK_MODE = ['off', 'monitor', 'enforce'].includes(process.env.APPCHECK_MODE) ? process.env.APPCHECK_MODE : 'off';
 const TICK_AUDIENCE = process.env.SEAT_TICK_AUDIENCE || '';
 const TICK_INVOKER = process.env.SEAT_TICK_INVOKER || '';
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -86,7 +96,10 @@ const db = getFirestore();
 const auth = getAuth();
 const oidc = new OAuth2Client();
 const portal = createPortalClient();
-const key = loadKey();
+// S1：金鑰環（Cloud KMS 包起來的資料金鑰；沒設定時沿用舊的 SEAT_COOKIE_KEY）。
+const key = await loadKeyring(process.env, {
+  decrypt: async (name, ciphertext) => kmsDecrypt(name, ciphertext, await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getClient()),
+});
 const pusher = createPusher();
 const mailer = createMailer();
 const alertGate = createAlertGate();
@@ -140,19 +153,44 @@ async function readJson(request, limit = MAX_BODY) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'seats/bad-json'); }
 }
 
-async function authenticate(request) {
+async function authenticate(request, { sensitive = false } = {}) {
   const match = String(request.headers.authorization || '').match(/^Bearer (.+)$/);
   if (!match) throw new HttpError(401, 'seats/unauthenticated');
   let token;
-  // 只驗證 token 的簽章與效期。不使用 verifyIdToken(token, true)（撤銷檢查）：它要呼叫 Firebase Auth API，
-  // 服務帳戶 yzu-seats-run 只有 Firestore 權限，呼叫會失敗，1.7.0 曾因此讓最高管理員的每個請求都回 401。
+  // 一般請求只驗證 token 的簽章與效期；撤銷檢查只用在敏感操作（S4，見 assertNotRevoked）。
   try { token = await auth.verifyIdToken(match[1]); } catch { throw new HttpError(401, 'seats/unauthenticated'); }
   if (token.firebase?.sign_in_provider !== 'google.com' || !token.email_verified) throw new HttpError(403, 'seats/forbidden');
-  return { uid: token.uid, email: normalizeEmail(token.email) };
+  if (sensitive) await assertNotRevoked(match[1]);
+  const user = { uid: token.uid, email: normalizeEmail(token.email), admin: token.admin === true };
+  if (user.admin) rememberAdminUid(user.uid);
+  return user;
+}
+
+let revocationWarnedAt = 0;
+/**
+ * S4：敏感操作（帳密、退選、管理員）檢查 token 是否已被撤銷或帳號已停用，被停用的帳號不能再用到 token 過期。
+ * 需要服務帳戶有 roles/firebaseauth.viewer（cloud/deploy_seats.sh 會設定）。
+ * 只有「確定已撤銷／停用」才拒絕；權限不足或 Auth API 暫時故障時照常放行並通知管理員，
+ * 避免重演 1.7.0（服務帳戶沒有 Auth 權限，最高管理員的每個請求都回 401）。
+ */
+async function assertNotRevoked(rawToken) {
+  try {
+    await auth.verifyIdToken(rawToken, true);
+  } catch (error) {
+    const code = String(error?.code || '');
+    if (code === 'auth/id-token-revoked' || code === 'auth/user-disabled' || code === 'auth/user-not-found') {
+      throw new HttpError(401, 'seats/revoked', '登入已失效，請重新登入。');
+    }
+    log('WARNING', 'Token revocation check unavailable', { code: code || null });
+    if (Date.now() - revocationWarnedAt > 6 * 60 * 60_000) {
+      revocationWarnedAt = Date.now();
+      alertAdmin('auth:revocation', `無法檢查登入是否已被撤銷（${code || '未知錯誤'}），敏感操作暫時只驗證簽章。請確認 yzu-seats-run 有 roles/firebaseauth.viewer。`).catch(() => {});
+    }
+  }
 }
 
 function requireSuperAdmin(user) {
-  if (user.email !== SUPER_ADMIN_EMAIL) throw new HttpError(403, 'seats/forbidden');
+  if (!user.admin) throw new HttpError(403, 'seats/forbidden');
 }
 
 async function permissionsFor(email, cache = null) {
@@ -728,7 +766,7 @@ async function telegramLink(user) {
 async function notifySettings(user) {
   const permissions = await permissionsFor(user.email);
   const data = (await db.doc(`seatNotify/${user.uid}`).get()).data() || {};
-  const admin = user.email === SUPER_ADMIN_EMAIL;
+  const admin = user.admin === true;
   return {
     emailAvailable: mailer.enabled,
     // Email 通知需要權限（預設關閉）；站內通知與網頁推播所有登入的人都有。
@@ -753,7 +791,7 @@ async function putNotifySettings(user, body) {
 
 async function testEmail(user) {
   if (!mailer.enabled) throw new HttpError(503, 'seats/email-unavailable', 'Email 通知尚未設定。');
-  if (user.email !== SUPER_ADMIN_EMAIL && !(await permissionsFor(user.email)).email) throw new HttpError(403, 'seats/email-forbidden', '管理員尚未開放你的 Email 通知。');
+  if (!user.admin && !(await permissionsFor(user.email)).email) throw new HttpError(403, 'seats/email-forbidden', '管理員尚未開放你的 Email 通知。');
   const last = lastEmailTest.get(user.uid) || 0;
   if (Date.now() - last < PUSH_TEST_COOLDOWN_MS) throw new HttpError(429, 'seats/cooldown', '每分鐘最多寄一次測試信。');
   lastEmailTest.set(user.uid, Date.now());
@@ -817,11 +855,11 @@ async function adminTelegramTest(user) {
 // ---------- 選課機器人（管理員在權限頁分配；最高管理員一律可用） ----------
 
 function requireAdmin(user) {
-  if (user.email !== SUPER_ADMIN_EMAIL) throw new HttpError(403, 'seats/forbidden', '僅限管理員。');
+  if (!user.admin) throw new HttpError(403, 'seats/forbidden', '僅限管理員。');
 }
 
 async function requireCourseBot(user) {
-  if (user.email === SUPER_ADMIN_EMAIL) return;
+  if (user.admin) return;
   const permissions = await permissionsFor(user.email);
   if (!permissions.courseBot) throw new HttpError(403, 'bot/forbidden', '管理員尚未開放你的選課機器人權限。');
 }
@@ -831,9 +869,19 @@ const credentialContext = (uid) => `bot-credentials:${uid}`;
 const jarContext = (uid) => `bot-jar:${uid}`;
 const toIso = (value) => (value?.toDate ? value.toDate().toISOString() : value || null);
 
+/** 管理員登入時記下 UID（S5：不必再用 email 向 Firebase Auth 查詢）。 */
+function rememberAdminUid(uid) {
+  if (adminUid === uid) return;
+  adminUid = uid;
+  controlRef().set({ adminUid: uid }, { merge: true }).catch(() => {});
+}
+
 async function getAdminUid() {
   if (adminUid) return adminUid;
-  try { adminUid = (await auth.getUserByEmail(SUPER_ADMIN_EMAIL)).uid; } catch { adminUid = null; }
+  try { adminUid = (await loadControl()).adminUid || null; } catch { adminUid = null; }
+  if (!adminUid) {
+    try { adminUid = (await auth.getUserByEmail(SUPER_ADMIN_EMAIL)).uid; } catch { adminUid = null; }
+  }
   return adminUid;
 }
 
@@ -841,7 +889,7 @@ async function botStatus(user) {
   await requireCourseBot(user);
   // 選課時段依管理員發布的時程判斷（每 5 分鐘最多讀一次）。
   await announceApi().loadPublished(SYNC_TERM).catch(() => null);
-  const admin = user.email === SUPER_ADMIN_EMAIL;
+  const admin = user.admin === true;
   const bot = (await botRef(user.uid).get()).data() || {};
   const term = SYNC_TERM;
   const sync = term ? (await db.doc(`seatSync/${term}`).get()).data() || {} : {};
@@ -853,9 +901,12 @@ async function botStatus(user) {
     const next = nextWindow(windows, new Date());
     return { state: windowState(windows, new Date()), start: next ? new Date(next.start).toISOString() : null, end: next?.end ? new Date(next.end).toISOString() : null };
   })();
+  const retention = retentionForUser((await loadControl()).credentialPurge, (await currentPurgeAt()).getTime());
   return {
     credentialsSet: Boolean(bot.sealedCredentials),
     accountHint: bot.accountHint || '',
+    // S1：帳密的預定刪除時間與管理員是否已核准。
+    retention,
     active: Boolean(bot.active),
     term: bot.term || term,
     intervalMin: bot.intervalMin || 5,
@@ -905,7 +956,12 @@ async function putBotCredentials(user, body) {
   if (!/^[A-Za-z0-9._-]{3,40}$/.test(account) || !password || password.length > 128) {
     throw new HttpError(400, 'bot/bad-request', '請輸入選課系統的帳號與密碼。');
   }
+  // S1：使用者必須明確同意保存期限與用途；過了本學期的刪除時間就不再接受新的帳密。
+  if (body.consent !== true) throw new HttpError(400, 'bot/consent-required', '請先勾選同意帳密的保存方式與期限。');
   const now = new Date();
+  if (now >= await currentPurgeAt()) {
+    throw new HttpError(409, 'bot/retention-closed', '本學期的選課已結束，暫停保存帳密；下學期開放後再設定。');
+  }
   const previous = (await botRef(user.uid).get()).data() || {};
   await botRef(user.uid).set({
     sealedCredentials: sealJson({ account, password }, key, credentialContext(user.uid)),
@@ -913,6 +969,8 @@ async function putBotCredentials(user, body) {
     accountHint: `${account.slice(0, 3)}***`,
     credentialsSet: true,
     log: appendLog(previous.log, '已更新帳密（伺服器加密保存）。', now),
+    consentAt: Timestamp.fromDate(now),
+    savedAt: Timestamp.fromDate(now),
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   log('INFO', 'Bot credentials saved', { uid: user.uid });
@@ -1869,13 +1927,11 @@ async function purgeAll() {
     await Promise.all(watching.docs.map((doc) => doc.ref.set({ active: false, courses: [], sessionValid: false }, { merge: true })));
     if (Date.now() > deadline) break;
   }
-  // 選課機器人的帳密與登入也一併刪除。
+  // 選課機器人：停止執行並丟掉登入 cookie；帳密要等最高管理員核准後才刪除（S1，見 credentialRetentionTick）。
   for (;;) {
-    const bots = await db.collection('courseBots').where('credentialsSet', '==', true).limit(100).get();
+    const bots = await db.collection('courseBots').where('active', '==', true).limit(100).get();
     if (bots.empty) break;
-    await Promise.all(bots.docs.map((doc) => doc.ref.set({
-      sealedCredentials: FieldValue.delete(), sealedJar: FieldValue.delete(), credentialsSet: false, active: false, accountHint: '',
-    }, { merge: true })));
+    await Promise.all(bots.docs.map((doc) => doc.ref.set({ sealedJar: FieldValue.delete(), active: false }, { merge: true })));
     if (Date.now() > deadline) break;
   }
   if (purged) await alertAdmin('purge', `已依清除時間刪除 ${purged} 筆學校登入。`);
@@ -1962,7 +2018,9 @@ async function tick() {
 async function tickLocked() {
   const started = Date.now();
   const now = new Date();
-  // 到期清除：第三階段結束後（或管理員設定的時間）刪除所有學校登入、追蹤與選課機器人帳密。
+  // S1：選課機器人帳密的保存期限（到期且經管理員核准才刪除）。失敗不影響其他排程。
+  await credentialRetentionTick(now).catch((error) => log('WARNING', 'Credential retention failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) }));
+  // 到期清除：第三階段結束後（或管理員設定的時間）刪除所有學校登入與追蹤，並停止選課機器人。
   if (now >= await currentPurgeAt()) return purgeAll();
 
   const control = await loadControl();
@@ -2588,11 +2646,204 @@ async function adminCatalogAction(user, body) {
   return adminCatalog(user);
 }
 
+// ---------- S1：選課機器人帳密的保存期限、刪除與金鑰輪替 ----------
+
+const RETENTION_BUDGET_MS = 60_000;
+
+/** 目前保存的帳密數量與各金鑰的份數（不讀出任何內容）。 */
+async function credentialCounts() {
+  const snap = await db.collection('courseBots').where('credentialsSet', '==', true).select('sealedCredentials', 'savedAt', 'updatedAt').get();
+  const byKey = {};
+  let needs = 0;
+  let oldest = null;
+  let newest = null;
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (!data.sealedCredentials) continue;
+    const id = keyIdOf(data.sealedCredentials);
+    byKey[id] = (byKey[id] || 0) + 1;
+    if (needsRotation(data.sealedCredentials, key)) needs += 1;
+    const at = (data.savedAt || data.updatedAt)?.toMillis?.() || null;
+    if (at && (!oldest || at < oldest)) oldest = at;
+    if (at && (!newest || at > newest)) newest = at;
+  }
+  const stored = Object.values(byKey).reduce((sum, n) => sum + n, 0);
+  return {
+    stored, byKey, currentKey: key.current, needsRotation: needs,
+    oldestSavedAt: oldest ? new Date(oldest).toISOString() : null,
+    newestSavedAt: newest ? new Date(newest).toISOString() : null,
+  };
+}
+
+/** 刪除所有保存的帳密（分頁處理，最多 60 秒）。回傳刪除前後的數量。 */
+async function purgeCredentials({ trigger, by }) {
+  const before = (await credentialCounts()).stored;
+  const deadline = Date.now() + RETENTION_BUDGET_MS;
+  let deleted = 0;
+  const now = new Date();
+  for (;;) {
+    const bots = await db.collection('courseBots').where('credentialsSet', '==', true).limit(100).get();
+    if (bots.empty) break;
+    await Promise.all(bots.docs.map((doc) => doc.ref.set({
+      sealedCredentials: FieldValue.delete(), sealedJar: FieldValue.delete(), credentialsSet: false, active: false, accountHint: '',
+      log: appendLog(doc.data().log, '依保存期限（管理員核准）刪除伺服器上的帳密，機器人停止。', now),
+      purgedAt: Timestamp.fromDate(now),
+    }, { merge: true })));
+    deleted += bots.size;
+    if (Date.now() > deadline) break;
+  }
+  const remaining = (await credentialCounts()).stored;
+  return { before, deleted, remaining, trigger, by };
+}
+
+async function credentialRetentionTick(now) {
+  const purgeAtMs = (await currentPurgeAt()).getTime();
+  const control = await loadControl();
+  const state = control.credentialPurge || {};
+  const decision = retentionDecision(state, purgeAtMs, now.getTime());
+  if (decision.action === 'remind') {
+    const { stored } = await credentialCounts();
+    await controlRef().set({ credentialPurge: { ...state, remindedFor: new Date(purgeAtMs).toISOString() } }, { merge: true });
+    if (stored) {
+      await alertAdmin('credentials:approval', `選課機器人帳密已到預定刪除時間（${new Date(purgeAtMs).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })}），目前保存 ${stored} 份。請到 /admin「帳密保存」核准刪除；核准前會繼續保留。`);
+    }
+    return;
+  }
+  if (decision.action !== 'purge') return;
+  const run = await purgeCredentials({ trigger: 'scheduled', by: state.approval?.by || null });
+  const next = recordRetentionRun(state, run, purgeAtMs, now.getTime());
+  await controlRef().set({ credentialPurge: next }, { merge: true });
+  await audit({ kind: 'credential-purge', system: 'isdna1', email: state.approval?.by || null, action: 'purge', trigger: 'schedule', detail: `刪除前 ${run.before} 份、刪除 ${run.deleted} 份、刪除後剩 ${run.remaining} 份` });
+  await alertAdmin('purge:credentials', `已依核准刪除選課機器人帳密：刪除前 ${run.before} 份、刪除 ${run.deleted} 份、刪除後剩 ${run.remaining} 份。`);
+}
+
+/** 把用舊金鑰加密的帳密、機器人登入與學校登入重新加密到目前的金鑰（最多 60 秒，沒做完可以再按一次）。 */
+async function rotateSealedData() {
+  const deadline = Date.now() + RETENTION_BUDGET_MS;
+  let rotated = 0;
+  let failed = 0;
+  const bots = await db.collection('courseBots').where('credentialsSet', '==', true).get();
+  for (const doc of bots.docs) {
+    if (Date.now() > deadline) break;
+    const data = doc.data();
+    const patch = {};
+    try {
+      if (needsRotation(data.sealedCredentials, key)) {
+        patch.sealedCredentials = sealJson(openJson(data.sealedCredentials, key, credentialContext(doc.id)), key, credentialContext(doc.id));
+      }
+      if (needsRotation(data.sealedJar, key)) {
+        patch.sealedJar = sealJson(openJson(data.sealedJar, key, jarContext(doc.id)), key, jarContext(doc.id));
+      }
+    } catch {
+      failed += 1;
+      continue;
+    }
+    if (Object.keys(patch).length) { await doc.ref.set(patch, { merge: true }); rotated += 1; }
+  }
+  const sessions = await db.collection('seatSessions').get();
+  for (const doc of sessions.docs) {
+    if (Date.now() > deadline) break;
+    const data = doc.data();
+    if (!needsRotation(data.sealed, key)) continue;
+    try {
+      await doc.ref.update({ sealed: sealJson(openJson(data.sealed, key, doc.id), key, doc.id) });
+      rotated += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { rotated, failed };
+}
+
+async function adminCredentials(user) {
+  requireAdmin(user);
+  const purgeAtMs = (await currentPurgeAt()).getTime();
+  const control = await loadControl();
+  return retentionSummary(control.credentialPurge, purgeAtMs, Date.now(), await credentialCounts());
+}
+
+async function adminCredentialsAction(user, body) {
+  requireAdmin(user);
+  const action = String(body?.action || '');
+  const now = new Date();
+  const purgeAtMs = (await currentPurgeAt()).getTime();
+  const state = (await loadControl()).credentialPurge || {};
+  if (action === 'approve') {
+    let next;
+    try { next = approveRetention(state, purgeAtMs, String(body?.purgeAt || ''), user.email, now); } catch (error) { throw new HttpError(409, error.code, error.message); }
+    await controlRef().set({ credentialPurge: next }, { merge: true });
+    await audit({ kind: 'credential-purge', system: 'isdna1', uid: user.uid, email: user.email, action: 'approve', trigger: 'user', detail: `核准於 ${next.approval.purgeAt} 刪除` });
+  } else if (action === 'revoke') {
+    await controlRef().set({ credentialPurge: { ...revokeRetention(state), approval: FieldValue.delete() } }, { merge: true });
+    await audit({ kind: 'credential-purge', system: 'isdna1', uid: user.uid, email: user.email, action: 'revoke', trigger: 'user', detail: '撤回刪除核准' });
+  } else if (action === 'purge-now') {
+    // 立即刪除本身就是管理員的明確同意；畫面上要再輸入目前的份數，避免誤按。
+    const { stored } = await credentialCounts();
+    if (Number(body?.confirmCount) !== stored) throw new HttpError(409, 'retention/confirm', '份數不符，請重新整理後再確認。');
+    const run = await purgeCredentials({ trigger: 'manual', by: user.email });
+    await controlRef().set({ credentialPurge: recordRetentionRun(state, run, purgeAtMs, now.getTime()) }, { merge: true });
+    await audit({ kind: 'credential-purge', system: 'isdna1', uid: user.uid, email: user.email, action: 'purge', trigger: 'user', detail: `立即刪除：刪除前 ${run.before} 份、刪除 ${run.deleted} 份、刪除後剩 ${run.remaining} 份` });
+  } else if (action === 'rotate') {
+    const result = await rotateSealedData();
+    await audit({ kind: 'credential-rotate', system: 'isdna1', uid: user.uid, email: user.email, action: 'rotate', trigger: 'user', detail: `重新加密到 ${key.current}：${result.rotated} 筆，失敗 ${result.failed} 筆` });
+    return { ...(await adminCredentials(user)), rotateResult: result };
+  } else {
+    throw new HttpError(400, 'admin/bad-request', '不支援的操作。');
+  }
+  return adminCredentials(user);
+}
+
+// ---------- S8：CSP 違規回報（Report-Only，只記錄，不影響網站） ----------
+
+let cspReports = { hour: 0, count: 0 };
+async function cspReport(request) {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (cspReports.hour !== hour) cspReports = { hour, count: 0 };
+  if (cspReports.count >= 200) return { ok: true };
+  cspReports.count += 1;
+  let body = {};
+  try { body = await readJson(request, 8 * 1024); } catch { return { ok: true }; }
+  const report = body['csp-report'] || body;
+  const clip = (value) => String(value || '').slice(0, 200);
+  log('WARNING', 'CSP report', {
+    directive: clip(report['violated-directive'] || report['effective-directive']),
+    blocked: clip(report['blocked-uri']),
+    page: clip(String(report['document-uri'] || '').split('?')[0].split('#')[0]),
+    sample: clip(report['script-sample']),
+  });
+  return { ok: true };
+}
+
+// ---------- S3：App Check ----------
+
+const APPCHECK_EXEMPT = new Set(['/api/seats/tick', '/api/seats/telegram/webhook', '/api/seats/csp-report', '/api/seats/push/key', '/api/seats/public-stats']);
+let appCheckLogged = 0;
+
+async function verifyAppCheck(request, pathname) {
+  if (APPCHECK_MODE === 'off' || APPCHECK_EXEMPT.has(pathname)) return;
+  const token = String(request.headers['x-firebase-appcheck'] || '');
+  let ok = false;
+  if (token) {
+    try { await getAppCheck().verifyToken(token); ok = true; } catch { ok = false; }
+  }
+  if (ok) return;
+  if (Date.now() - appCheckLogged > 60_000) {
+    appCheckLogged = Date.now();
+    log('WARNING', 'App Check token missing or invalid', { route: pathname, mode: APPCHECK_MODE, present: Boolean(token) });
+  }
+  if (APPCHECK_MODE === 'enforce') throw new HttpError(401, 'seats/app-check', '無法確認請求來自本網站，請重新整理頁面後再試。');
+}
+
 // ---------- 路由 ----------
 
+const SENSITIVE = { sensitive: true };
+
 const routes = {
+  'GET /api/seats/admin/credentials': async (request) => adminCredentials(await authenticate(request, SENSITIVE)),
+  'POST /api/seats/admin/credentials': async (request) => adminCredentialsAction(await authenticate(request, SENSITIVE), await readJson(request)),
+  'POST /api/seats/csp-report': async (request) => cspReport(request),
   'POST /api/seats/login/start': async (request) => startLogin(await authenticate(request)),
-  'POST /api/seats/login/finish': async (request) => finishLogin(await authenticate(request), await readJson(request)),
+  'POST /api/seats/login/finish': async (request) => finishLogin(await authenticate(request, SENSITIVE), await readJson(request)),
   'POST /api/seats/login/stored': async (request) => storedLogin(await authenticate(request)),
   'POST /api/seats/refresh': async (request) => refresh(await authenticate(request), await readJson(request)),
   'PUT /api/seats/watches': async (request) => putWatches(await authenticate(request), await readJson(request)),
@@ -2607,38 +2858,38 @@ const routes = {
   'GET /api/seats/notify': async (request) => notifySettings(await authenticate(request)),
   'PUT /api/seats/notify': async (request) => putNotifySettings(await authenticate(request), await readJson(request)),
   'POST /api/seats/notify/test-email': async (request) => testEmail(await authenticate(request)),
-  'POST /api/seats/admin/telegram-test': async (request) => adminTelegramTest(await authenticate(request)),
+  'POST /api/seats/admin/telegram-test': async (request) => adminTelegramTest(await authenticate(request, SENSITIVE)),
   'GET /api/seats/bot': async (request) => botStatus(await authenticate(request)),
-  'PUT /api/seats/bot/credentials': async (request) => putBotCredentials(await authenticate(request), await readJson(request)),
-  'DELETE /api/seats/bot/credentials': async (request) => deleteBotCredentials(await authenticate(request)),
+  'PUT /api/seats/bot/credentials': async (request) => putBotCredentials(await authenticate(request, SENSITIVE), await readJson(request)),
+  'DELETE /api/seats/bot/credentials': async (request) => deleteBotCredentials(await authenticate(request, SENSITIVE)),
   'PUT /api/seats/bot/config': async (request) => putBotConfig(await authenticate(request), await readJson(request)),
-  'POST /api/seats/bot/run': async (request) => runBotNow(await authenticate(request)),
+  'POST /api/seats/bot/run': async (request) => runBotNow(await authenticate(request, SENSITIVE)),
   'POST /api/seats/bot/test-login': async (request) => testBotLogin(await authenticate(request)),
   'POST /api/seats/bot/schedule': async (request) => botSchedule(await authenticate(request)),
   'POST /api/seats/bot/check': async (request) => checkBotCourses(await authenticate(request), await readJson(request)),
-  'POST /api/seats/bot/drop': async (request) => dropBotCourse(await authenticate(request), await readJson(request)),
+  'POST /api/seats/bot/drop': async (request) => dropBotCourse(await authenticate(request, SENSITIVE), await readJson(request)),
   'POST /api/seats/bot/sync': async (request) => syncBotEnrollment(await authenticate(request), await readJson(request)),
   'POST /api/seats/bot/reschedule': async (request) => rescheduleBotGroup(await authenticate(request), await readJson(request)),
   'POST /api/seats/bot/cancel': async (request) => cancelBot(await authenticate(request)),
-  'GET /api/seats/admin/overview': async (request) => adminOverview(await authenticate(request)),
-  'GET /api/seats/admin/audit': async (request) => adminAudit(await authenticate(request), request),
-  'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request), await readJson(request)),
-  'POST /api/seats/admin/emergency': async (request) => adminEmergency(await authenticate(request), await readJson(request)),
-  'GET /api/seats/admin/catalog': async (request) => adminCatalog(await authenticate(request)),
+  'GET /api/seats/admin/overview': async (request) => adminOverview(await authenticate(request, SENSITIVE)),
+  'GET /api/seats/admin/audit': async (request) => adminAudit(await authenticate(request, SENSITIVE), request),
+  'POST /api/seats/admin/poller': async (request) => adminPoller(await authenticate(request, SENSITIVE), await readJson(request)),
+  'POST /api/seats/admin/emergency': async (request) => adminEmergency(await authenticate(request, SENSITIVE), await readJson(request)),
+  'GET /api/seats/admin/catalog': async (request) => adminCatalog(await authenticate(request, SENSITIVE)),
   'GET /api/seats/admin/announce': async (request) => {
-    const user = await authenticate(request);
+    const user = await authenticate(request, SENSITIVE);
     requireAdmin(user);
     const term = new URL(String(request.url || ''), 'http://local').searchParams.get('term') || SYNC_TERM;
     if (!TERM_KEY.test(term)) throw new HttpError(400, 'announce/bad-request', '學期格式錯誤。');
     return announceApi().dashboard(term);
   },
   'POST /api/seats/admin/announce': async (request) => {
-    const user = await authenticate(request);
+    const user = await authenticate(request, SENSITIVE);
     requireAdmin(user);
     // 一份完整的選課時程與規則（中文）約 20 KB；只有最高管理員可以送，上限放寬到 64 KB。
     return announceApi().action(user, await readJson(request, 64 * 1024), SYNC_TERM);
   },
-  'POST /api/seats/admin/catalog': async (request) => adminCatalogAction(await authenticate(request), await readJson(request)),
+  'POST /api/seats/admin/catalog': async (request) => adminCatalogAction(await authenticate(request, SENSITIVE), await readJson(request)),
   'POST /api/seats/tick': async (request) => { await verifyScheduler(request); return tick(); },
 };
 
@@ -2648,6 +2899,7 @@ createServer(async (request, response) => {
   const handler = routes[`${request.method} ${pathname}`];
   if (!handler) return send(response, 404, { error: 'seats/not-found' });
   try {
+    await verifyAppCheck(request, pathname);
     return send(response, 200, await handler(request));
   } catch (error) {
     const mapped = error instanceof HttpError ? error : portalStatus(error);

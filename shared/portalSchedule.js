@@ -163,6 +163,8 @@ function portalBookmarklet(target, maxRows, maxCell) {
     return;
   }
   const w = window.open('about:blank', '_blank');
+  // S6：切斷新分頁與 Portal 分頁的關聯（新分頁拿不到 window.opener）。
+  if (w) { try { w.opener = null; } catch { /* 部分瀏覽器不允許，忽略 */ } }
   const send = (terms) => {
     const b = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 3, terms })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     if (w) w.location.href = target + b; else location.href = target + b;

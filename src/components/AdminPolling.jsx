@@ -263,7 +263,7 @@ export function AuditPanel({ user }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `yzu-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `yzu-audit-${new Date().toLocaleDateString('sv-SE')}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

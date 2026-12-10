@@ -3,7 +3,8 @@
 // Firestore：sheetInvites/{自動 ID}，格式與 firestore.rules 的 validInvite() 一致。
 // 只有寄件人與收件人（email 相符且已驗證）讀得到；接受或拒絕後由收件人刪除，寄件人也可以收回。
 import { useCallback, useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore';
+import { createWithQuota } from './writeQuota.js';
 import { normalizeEmail, isEmailKey } from '../lib/permissions.js';
 
 export const INVITE_MAX_PAYLOAD = 60_000;
@@ -86,7 +87,8 @@ export function useInvites({ user, db }) {
     if (outgoing.some((item) => item.toEmail === target && item.term === term && item.sheetName === sheet.name)) {
       throw new InviteError('invite/duplicate');
     }
-    await addDoc(collection(db, COLLECTION), {
+    // S2：與每小時的建立次數一起寫入（超過上限會丟出 quota/exceeded）。
+    await createWithQuota(db, user.uid, doc(collection(db, COLLECTION)), {
       fromUid: user.uid,
       fromEmail: email,
       fromName: String(fromName || user.displayName || email).slice(0, 100),
@@ -95,7 +97,7 @@ export function useInvites({ user, db }) {
       sheetName: String(sheet.name || '').slice(0, 40) || '課表',
       payload,
       createdAt: serverTimestamp(),
-    });
+    }, 'invite');
     return target;
   }, [db, user, email, outgoing]);
 

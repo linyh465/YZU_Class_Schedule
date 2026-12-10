@@ -13,7 +13,8 @@ import {
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp, setLogLevel } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-yzu-class';
-const ADMIN_EMAIL = 'yhlin0909@gmail.com';
+// S5：管理員看 admin custom claim；email 只是合成資料。
+const ADMIN_EMAIL = 'admin@example.test';
 
 function abort(message) {
   console.error(`[seatConfigRules] 中止：${message}`);
@@ -30,14 +31,17 @@ if (!hostMatch) abort('Emulator host 必須是本機位址。');
 const RULES_PATH = resolve(process.argv[2] ?? 'firestore.rules');
 let env;
 
-const token = (email, verified = true) => ({
+const token = (email, verified = true, admin = false) => ({
   email,
   email_verified: verified,
+  ...(admin ? { admin: true } : {}),
   firebase: { sign_in_provider: 'google.com' },
 });
-const adminDb = () => env.authenticatedContext('synthetic-admin', token(ADMIN_EMAIL)).firestore();
+const adminDb = () => env.authenticatedContext('synthetic-admin', token(ADMIN_EMAIL, true, true)).firestore();
 const userDb = () => env.authenticatedContext('synthetic-user', token('someone@example.com')).firestore();
-const unverifiedAdminDb = () => env.authenticatedContext('synthetic-admin-2', token(ADMIN_EMAIL, false)).firestore();
+const unverifiedAdminDb = () => env.authenticatedContext('synthetic-admin-2', token(ADMIN_EMAIL, false, true)).firestore();
+// 舊做法的管理員 email 但沒有 claim：不是管理員。
+const emailOnlyDb = () => env.authenticatedContext('synthetic-admin-3', token(ADMIN_EMAIL, true, false)).firestore();
 
 const config = (extra = {}) => ({
   adminTelegramChatId: '123456789',
@@ -84,6 +88,11 @@ describe('seatConfig/main', () => {
 
   it('email 未驗證的管理員帳號不能寫入', async () => {
     await assertFails(setDoc(doc(unverifiedAdminDb(), 'seatConfig/main'), config()));
+  });
+
+  it('S5：沒有 admin claim 的帳號（即使 email 相同）不是管理員', async () => {
+    await assertFails(setDoc(doc(emailOnlyDb(), 'seatConfig/main'), config()));
+    await assertFails(getDoc(doc(emailOnlyDb(), 'seatConfig/main')));
   });
 
   it('拒絕格式錯誤的 chat ID、多餘欄位、其他文件 ID 與刪除', async () => {

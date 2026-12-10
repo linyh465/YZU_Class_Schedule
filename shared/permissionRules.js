@@ -1,7 +1,8 @@
 // shared/permissionRules.js
 // 權限規則的純函式：前端（介面顯示）與伺服器（實際把關）共用，必須與 firestore.rules 的 featureOn() 一致。
 
-export const SUPER_ADMIN_EMAIL = 'yhlin0909@gmail.com';
+// S5：最高管理員不再以寫死的 email 判斷，而是 Firebase custom claim（admin: true），
+// 由 scripts/set_admin_claim.js 設定；firestore.rules 與 yzu-seats 都看同一個 claim。
 export const ALL_USERS_KEY = '_all';
 
 export const FEATURES = [
@@ -20,10 +21,10 @@ export const ADMIN_ONLY_FEATURES = [];
 /** 同時追蹤的課程上限（管理員可在 1–20 之間設定）。 */
 export const MAX_WATCHES_LIMIT = 20;
 
-/** 最高管理員一律擁有所有功能；其他帳號依 grants 決定。 */
-export function withAdminOnlyFeatures(permissions, user) {
+/** 最高管理員一律擁有所有功能；其他帳號依 grants 決定。admin 是 isSuperAdmin(claims) 的結果。 */
+export function withAdminOnlyFeatures(permissions, admin) {
   const result = { ...(permissions || {}) };
-  if (isSuperAdmin(user)) for (const { key } of FEATURES) result[key] = true;
+  if (admin === true) for (const { key } of FEATURES) result[key] = true;
   result.courseBot = result.courseBot === true;
   return result;
 }
@@ -49,8 +50,9 @@ export function isEmailKey(key) {
   return typeof key === 'string' && key === key.toLowerCase() && /^[^@/\s]+@[^@/\s]+$/.test(key);
 }
 
-export function isSuperAdmin(user) {
-  return Boolean(user?.emailVerified) && normalizeEmail(user?.email) === SUPER_ADMIN_EMAIL;
+/** claims：ID token 的 claims（user.getIdTokenResult()）；需要 admin claim 且 email 已驗證。 */
+export function isSuperAdmin(claims) {
+  return claims?.admin === true && claims?.email_verified === true;
 }
 
 function cleanSeatWatch(raw) {

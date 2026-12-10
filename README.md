@@ -28,6 +28,26 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 
 驗收正式網址、登入同步、跨帳號拒絕與首批發布後，將 GitHub Actions 的 `ENABLE_GCP_REDIRECT` 設為 `true` 並執行 Pages 部署。舊站有本機課表時，彈窗會提供所有學期的下載。若要恢復舊站，將該變數改回 `false` 並重跑 Pages 部署。
 
+### 資安設定（2026-12 起）
+
+依序完成，前一步沒做完不要做下一步：
+
+1. **設定管理員 claim**：管理員改以 Firebase custom claim（`admin: true`）判斷，程式裡不再有管理員 email。
+   ```sh
+   gcloud auth application-default login
+   node scripts/set_admin_claim.js --project "$YZU_GCP_PROJECT" 管理員的email
+   ```
+2. **部署 yzu-seats**：第一次要帶 `SUPER_ADMIN_EMAIL`（只放在伺服器環境變數，之後沿用）。腳本會建立 Cloud KMS 金鑰、包好的資料金鑰（`seat-wrapped-keys`），並給服務帳戶 `roles/firebaseauth.viewer`。
+   ```sh
+   SUPER_ADMIN_EMAIL=管理員的email bash cloud/deploy_seats.sh "$YZU_GCP_PROJECT"
+   ```
+3. **部署 Firestore 規則與網站**：`firebase deploy --only firestore,hosting`（新的規則看 admin claim，並限制每小時建立的邀請與短網址數量）。
+4. **重新加密**：到 /admin「帳密保存」按「重新加密到目前金鑰」，直到「需重新加密」為 0。之後要換金鑰時用 `ROTATE_SEAT_KEY=1 bash cloud/deploy_seats.sh …` 再按一次。
+5. **App Check（選用）**：在 Firebase 主控台註冊 reCAPTCHA Enterprise 網站金鑰，以 `VITE_APPCHECK_SITE_KEY` 建置網站；先用 `APPCHECK_MODE=monitor` 部署 yzu-seats 觀察紀錄，確認幾乎沒有缺 token 的請求後改成 `enforce`，再到主控台對 Firestore 開啟強制驗證。
+6. **CSP**：目前另外送一份不含 `style-src 'unsafe-inline'` 的 Report-Only 政策，違規會記在 yzu-seats 的紀錄（`CSP report`）。確認匯出 PDF／圖片以外沒有違規後再收緊正式政策。
+
+選課機器人帳密：使用者必須勾選同意才會保存；到了「學校登入清除時間」，只有管理員在「帳密保存」核准這個時間後才會自動刪除，未核准時會提醒管理員並繼續保留；過了刪除時間不再接受新的帳密。
+
 ## 🛡️ 管理員控制台（/admin）
 
 只有最高管理員能進入，各分頁：
@@ -42,6 +62,7 @@ firebase deploy --only firestore,hosting --project "$YZU_GCP_PROJECT"
 | 選課公告 | 官方公告來源（網址、學年度學期、類別、類型、啟用、自動監控、排程）、爬蟲執行日誌與歷史快照；擷取結果成為「待審核」版本，比較差異、編輯、核准發布、拒絕，所有版本保留可回復 |
 | 回饋 | 使用者回報的問題與建議，可標記狀態與回信 |
 | 系統運行 | 目前的同步模式（選課時段、熱門／其他系所間隔）、已套用的降載方案、最近 24 小時與 30 天的實際排程資料、資源用量 |
+| 帳密保存 | 選課機器人目前保存的帳密份數、預定刪除時間、核准狀態、刪除後預計剩餘份數與刪除紀錄；核准／撤回、立即刪除、重新加密到目前金鑰 |
 
 ### 選課公告與時程（不必改程式就能更新每學期的選課規則）
 

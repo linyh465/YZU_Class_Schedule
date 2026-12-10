@@ -8,6 +8,7 @@
 - One drop, one add: for each course in priority order the bot drops only the courses blocking it, adds it right away, then moves on. It never drops everything first. A linked drop happens only when the course to add has a free seat on the seat board (data from the last 30 minutes); otherwise the course shows 「等待名額」 and nothing is dropped. If the add fails, every course dropped for it is added back; if that also fails, the bot stops and notifies you.
 - Pressing 「啟動」 first syncs the Portal timetable from the registration system's course list, then checks clashes again. Newly found clashes go into the drop list and the bot waits for you to press 「啟動」 again.
 - The old per-course 「換班：先退選」 selector and the separate 「立即退選」 panel are folded into the drop list (each row has 「退選」 to drop now). Saved bots that still use `dropKey` keep working and show the swap as a linked drop.
+- Includes the security fixes S1–S8 from `claude/security-hardening` (PR 16: credential consent, admin-approved deletion, write quotas, App Check, token revocation, KMS-protected keys). They were already running in production as 1.8.0 from that branch; this release merges them into `main` so the next deploy keeps them.
 - Server: `PUT /api/seats/bot/config` accepts `drops: [{ key, deptNo, name, forKeys, auto }]` (max 12, keys validated, links must point at courses in the add list, a course cannot be both added and dropped); status returns `drops` and `dropStatus`.
 
 ## 1.7.1 — 2026-12-01 — Admin sign-in fix, export pill alignment, version display
