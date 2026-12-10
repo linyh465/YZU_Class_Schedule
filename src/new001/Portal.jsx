@@ -61,6 +61,28 @@ export function usePortal({ ws, user, canQuery }) {
     } finally { setBusy(false); }
   }, [busy, canQuery, lang, remember, t, toast, user, ws]);
 
+  /**
+   * 選課助手啟用前：同步一次 Portal 課表（選課系統的課程清單），回傳已選的課（含上課時間）給衝堂比對用。
+   * 不顯示訊息，由呼叫端決定；失敗時回傳 { ok: false, error }。
+   */
+  const fetchForBot = useCallback(async () => {
+    if (!user || !canQuery) return { ok: false, found: null };
+    try {
+      const result = await botApi.schedule(user);
+      const catalog = await ws.loadTermCatalog(result.term);
+      const { found, ambiguous } = parsePortalCourses(result.text, catalog);
+      if (ambiguous.length) {
+        remember({ at: result.fetchedAt, via: 'registration', ok: false, missing: ambiguous });
+        return { ok: false, term: result.term, found, ambiguous };
+      }
+      const count = ws.setPortalSheet(result.term, found, { via: 'registration', fetchedAt: result.fetchedAt });
+      remember({ at: result.fetchedAt, via: 'registration', ok: true, terms: { [result.term]: count } });
+      return { ok: true, term: result.term, found, count };
+    } catch (error) {
+      return { ok: false, found: null, error };
+    }
+  }, [canQuery, remember, user, ws]);
+
   // 這台裝置第一次（且可以查詢）時自動查一次；之後只能手動重新查詢。
   useEffect(() => {
     if (autoRan.current || fetched || !ws.ready || !user || !canQuery) return;
@@ -68,7 +90,7 @@ export function usePortal({ ws, user, canQuery }) {
     queryRegistration({ quiet: true });
   }, [canQuery, fetched, queryRegistration, user, ws.ready]);
 
-  return { hidden, setHidden, fetched, remember, busy, queryRegistration, canQuery };
+  return { hidden, setHidden, fetched, remember, busy, queryRegistration, fetchForBot, canQuery };
 }
 
 /** 依學期比對書籤送來的資料；回傳 [{ term, courses, available }]。 */

@@ -54,7 +54,70 @@ export function normalizeBotConfig(body) {
       }),
     };
   });
-  return { term, intervalMin, groups };
+  const drops = normalizeDrops(body?.drops, groups);
+  return { term, intervalMin, groups, drops };
+}
+
+// ---------- 退選列（和加選分開，但會連動：先退一堂、再加一堂） ----------
+
+/** 退選列最多幾門課；每門課最多連動幾門要加選的課。 */
+export const BOT_MAX_DROPS = 12;
+export const BOT_MAX_DROP_LINKS = 8;
+/** 名額資料（seatBoard）超過這個時間就當成「不知道有沒有名額」，不退選。 */
+export const SEAT_MAX_AGE_MS = 30 * 60_000;
+
+/**
+ * 退選列：[{ key, deptNo, name, forKeys }]。
+ *  - forKeys 不是空的：「連動」退選，只有在加選其中一門課、而且那門課有名額時，才退掉這門課並立刻加選。
+ *  - forKeys 是空的：「單獨」退選，在這一輪加選之前一門一門退。
+ * 要退選的課不能同時是要加選的課；forKeys 只能指向這次設定裡要加選的課。
+ */
+export function normalizeDrops(rawDrops, groups) {
+  if (rawDrops == null) return [];
+  if (!Array.isArray(rawDrops) || rawDrops.length > BOT_MAX_DROPS) throw fail('bot/bad-request', `退選列最多 ${BOT_MAX_DROPS} 門課。`);
+  const targets = new Set(groups.flatMap((group) => group.courses.map((course) => course.key)));
+  const seen = new Set();
+  return rawDrops.map((drop) => {
+    const key = String(drop?.key || '');
+    const deptNo = String(drop?.deptNo || '');
+    if (!COURSE_KEY.test(key) || !DEPT_NO.test(deptNo) || seen.has(key) || targets.has(key)) throw fail('bot/bad-request', '退選列的課資料錯誤或重複。');
+    seen.add(key);
+    const links = Array.isArray(drop?.forKeys) ? drop.forKeys.map(String) : [];
+    if (links.length > BOT_MAX_DROP_LINKS || links.some((link) => !targets.has(link))) throw fail('bot/bad-request', '退選列連動的加選課程錯誤。');
+    return { key, deptNo, name: String(drop?.name || key).slice(0, 80), forKeys: [...new Set(links)], auto: drop?.auto === true };
+  });
+}
+
+/**
+ * 每門要加選的課要先退掉哪些課：退選列裡連動到它的課，加上舊設定的「換班」（course.dropKey）。
+ * 回傳新的 groups（每門課多一個 drops: [{ key, deptNo }]），不改動原本的資料。
+ */
+export function attachDrops(groups, drops = []) {
+  return (groups || []).map((group) => ({
+    ...group,
+    courses: group.courses.map((course) => {
+      const linked = (drops || []).filter((drop) => (drop.forKeys || []).includes(course.key)).map(({ key, deptNo }) => ({ key, deptNo }));
+      if (course.dropKey && !linked.some((drop) => drop.key === course.dropKey)) linked.unshift({ key: course.dropKey, deptNo: course.dropDeptNo || course.deptNo });
+      return { ...course, drops: linked };
+    }),
+  }));
+}
+
+/** 這一輪要單獨退選的課（沒有連動、還沒退掉的）。 */
+export function standaloneDrops(bot) {
+  return (bot?.drops || []).filter((drop) => !(drop.forKeys || []).length && bot?.dropStatus?.[drop.key]?.state !== 'dropped');
+}
+
+/**
+ * 名額：看板（seatBoard/{學期}.courses）上這門課的人數。
+ * 有名額回傳 true、額滿 false；沒有資料或資料太舊（SEAT_MAX_AGE_MS）回傳 null。
+ */
+export function seatAvailability(board, key, nowMs = Date.now(), maxAgeMs = SEAT_MAX_AGE_MS) {
+  const entry = board?.[key];
+  if (!entry || !Number.isFinite(Number(entry.l)) || !Number.isFinite(Number(entry.e))) return null;
+  const at = toMs(entry.at);
+  if (!at || nowMs - at > maxAgeMs) return null;
+  return Number(entry.l) > 0 && Number(entry.e) < Number(entry.l);
 }
 
 const toMs = (value) => {
@@ -391,7 +454,7 @@ export function planCatalogSync({ depts, synced = {}, priority = [], now, max = 
 }
 
 export function formatBotFailure(result, course, term) {
-  const tail = result.restore === 'lost' ? '⚠ 換班時原本的課沒能加回，機器人已停止，請立刻到選課系統確認。' : '機器人會依設定的間隔繼續嘗試。';
+  const tail = result.restore === 'lost' ? '⚠ 先退選的課沒能加回，機器人已停止，請立刻到選課系統確認。' : '機器人會依設定的間隔繼續嘗試。';
   return `【選課機器人】${course?.name || result.key}（${result.key.replace('_', ' ')}）・${term} 未選上\n系統訊息：${result.message || '（沒有訊息）'}\n${tail}`;
 }
 

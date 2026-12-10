@@ -4,8 +4,10 @@
 //  - 依權限顯示分頁：學校帳號（任一權限）、自動加選（選課機器人）、餘額追蹤（餘額查詢）；兩個權限都沒有時工具頁不會出現這個入口。
 //  - 自動加選依衝堂自動分組：衝堂或同一門課不同班的課在同一組擇一，依清單順序優先；選上後該組停止，全部完成時自動停止。
 //  - 加選或換班成功後直接更新 Portal 課表（不再向學校多查一次）。
+//  - 退選列：和加選清單分開，但會連動。啟動前先同步一次 Portal 課表，和要加選的課衝堂（或同課號不同班）的已選課程
+//    自動放進退選列；執行時一門一門處理：先退掉擋住它的課、立刻加選它，不會先全部退選再全部加選。
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, Ban, History, KeyRound, ListChecks, LogOut, Pause, Play, PlugZap, RefreshCw, RotateCcw, School, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BellRing, Bot, CalendarPlus, Ban, History, KeyRound, Link2Off, ListChecks, LogOut, MinusCircle, Pause, Play, PlugZap, RefreshCw, RotateCcw, School, Trash2, X } from 'lucide-react';
 import { Dialog, DialogHead, useToast } from './ui.jsx';
 import { courseKey, courseName } from './model.js';
 import { isPortalSheet } from '../../shared/portalSchedule.js';
@@ -14,13 +16,25 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { autoGroups, findCourseByCode, limitProblem, portalChangesFromBot, rowsFromBot, sheetRows } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, rowsFromBot, sheetRows } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
 // BUG-004：進入選課機器人時自動同步實際選課狀態（距離上次同步 10 分鐘以上才同步；可在畫面上關閉）。
 const AUTO_SYNC_KEY = 'yzu_new001_bot_autosync';
 const AUTO_SYNC_AFTER_MS = 10 * 60_000;
+// 使用者從退選列移除的課（這台裝置、依學期記住），不會再被衝堂比對自動加回來。
+const DISMISSED_KEY = 'yzu_new001_bot_drop_dismissed_v1';
+
+function readDismissed(term) {
+  try { return new Set((JSON.parse(localStorage.getItem(DISMISSED_KEY) || '{}') || {})[term] || []); } catch { return new Set(); }
+}
+function writeDismissed(term, set) {
+  try {
+    const all = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '{}') || {};
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify({ ...all, [term]: [...set].slice(-40) }));
+  } catch { /* 只影響本機 */ }
+}
 
 function readAutoSync() {
   try { return localStorage.getItem(AUTO_SYNC_KEY) !== '0'; } catch { return true; }
@@ -213,16 +227,65 @@ function AccountTab({ user, seats, bot, canSeat, canBot, reloadBot, setBot }) {
   );
 }
 
-/** 已選的課（換班、退選用）：這學期的 Portal 課表；沒有的話用目前的工作表。 */
+/** 課程 → 退選列用的資料（含上課時間，衝堂比對用）。 */
+const asEnrolled = (course, lang) => ({
+  key: courseKey(course), id: String(course.cos_id || course.baseId || ''), name: courseName(course, lang), deptNo: String(course.deptNo || course.dept_no || ''), times: course.times || [],
+});
+
+/** 已選的課（退選列用）：這學期的 Portal 課表；沒有的話用目前的工作表。 */
 function enrolledCourses(ws, lang) {
   const portal = ws.sheets.find(isPortalSheet);
-  return (portal ? portal.courses || [] : ws.courses).map((course) => ({
-    key: courseKey(course), id: String(course.cos_id || course.baseId || ''), name: courseName(course, lang), deptNo: String(course.deptNo || course.dept_no || ''),
-  }));
+  return (portal ? portal.courses || [] : ws.courses).map((course) => asEnrolled(course, lang));
+}
+
+/** 退選列：已選、要退掉的課。連動的課只在加選它擋住的課（而且有名額）時才退；沒有連動的課在加選前先退。 */
+function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, onDismiss, onAdd }) {
+  const { t, lang } = useI18n();
+  const [pick, setPick] = useState('');
+  const nameOf = (key) => rows.find((row) => row.key === key)?.name || key.replace('_', ' ');
+  const targetKeys = new Set(rows.map((row) => row.key));
+  const choices = enrolled.filter((item) => !targetKeys.has(item.key) && !drops.some((drop) => drop.key === item.key));
+  return (
+    <section className="bot-section bot-drops">
+      <div className="label"><MinusCircle size={15} aria-hidden="true" /> {t('botDropList')}</div>
+      <p className="note" style={{ margin: 0 }}>{t('botDropListNote')}</p>
+      {!drops.length ? <p className="note">{t('botDropListEmpty')}</p> : (
+        <div className="assist-group">
+          {drops.map((drop) => {
+            const state = bot.dropStatus?.[drop.key];
+            return (
+              <div key={drop.key} className="bot-row on">
+                <span className="bot-name">{drop.name}<small className="mono">{drop.key.replace('_', ' ')}{drop.deptNo ? ` · ${drop.deptNo}` : ''}</small>
+                  <small className="bot-msg">{drop.forKeys.length ? t('botDropLinked', drop.forKeys.map(nameOf).join('、')) : t('botDropAlone')}</small>
+                  {state?.message && <small className={`bot-msg ${state.state === 'dropped' ? 'selected' : state.state === 'failed' ? 'failed' : ''}`}>{t('botLastResult')}：{when(state.at, lang)} {state.message}</small>}
+                </span>
+                {drop.forKeys.length > 0 && (
+                  <button type="button" className="btn ghost sm" title={t('botDropUnlinkHint')} onClick={() => setDrops(drops.map((item) => (item.key === drop.key ? { ...item, forKeys: [], auto: false } : item)))}>
+                    <Link2Off size={13} />{t('botDropUnlink')}
+                  </button>
+                )}
+                <button type="button" className="btn ghost sm danger" disabled={busy || !bot.credentialsSet} title={t('botDropNowHint')} onClick={() => onDropNow(drop)}><Trash2 size={13} />{t('botDropAction')}</button>
+                <button type="button" className="btn ghost sm icon" aria-label={t('botRemove', drop.name)} title={t('botRemove', drop.name)} onClick={() => onDismiss(drop.key)}><X size={14} /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {choices.length > 0 && drops.length < DROP_LIMIT && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <select className="field sm" style={{ flex: '1 1 220px' }} aria-label={t('botDropAdd')} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">{t('botDropPick')}</option>
+            {choices.map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
+          </select>
+          <button type="button" className="btn sm" disabled={!pick} onClick={() => { onAdd(choices.find((item) => item.key === pick)); setPick(''); }}>{t('botDropAdd')}</button>
+        </div>
+      )}
+    </section>
+  );
 }
 
 /** 自動加選：清單（依優先順序）、依衝堂自動分組、設定與操作。 */
-function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
+function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops, onPortal }) {
   const toast = useToast();
   const { t, lang } = useI18n();
   const [intervalMin, setIntervalMin] = useState(bot.intervalMin || 5);
@@ -231,14 +294,22 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
   const [autoSync, setAutoSync] = useState(readAutoSync);
   const [quick, setQuick] = useState('');
   const [busy, setBusy] = useState(false);
-  const [dropTarget, setDropTarget] = useState('');
   const lookup = useCallback((key) => ws.catalogByKey.get(key), [ws.catalogByKey]);
   const groups = useMemo(() => autoGroups(rows, lookup), [rows, lookup]);
   const problem = limitProblem(groups, t);
   const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
+  const term = termKey(ws.term);
+  const [dismissed, setDismissed] = useState(() => readDismissed(term));
+  // 已選的課和要加選的課衝堂（或同課號不同班）時，自動放進退選列並連動。
+  useEffect(() => {
+    const { drops: next } = mergeDrops(drops, conflictDrops(rows, enrolled, lookup), rows, dismissed);
+    if (JSON.stringify(next) !== JSON.stringify(drops)) setDrops(next);
+  }, [rows, enrolled, lookup, dismissed]); // eslint-disable-line react-hooks/exhaustive-deps
   // 只比較組的內容（舊設定的組代碼和自動分組的代碼不同，不算變更）。
-  const signature = (list) => JSON.stringify(list.map((group) => group.courses.map((course) => `${course.key}>${course.dropKey || ''}`)));
-  const dirty = signature(groups) !== signature(bot.groups || []) || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false) || rearm !== (bot.rearmOnDrop === true);
+  const signature = (list) => JSON.stringify(list.map((group) => group.courses.map((course) => course.key)));
+  const dropSignature = (list) => JSON.stringify((list || []).map((drop) => `${drop.key}>${[...(drop.forKeys || [])].sort().join(',')}`).sort());
+  const dirty = signature(groups) !== signature(bot.groups || []) || dropSignature(drops) !== dropSignature(dropsFromBot(bot))
+    || intervalMin !== (bot.intervalMin || 5) || windowOnly !== (bot.windowOnly !== false) || rearm !== (bot.rearmOnDrop === true);
   const done = new Set(bot.doneGroups || []);
   const held = new Set(bot.heldGroups || []);
   // 畫面上的組對應到伺服器上課號相同的組（舊設定的組代碼可能不同；還沒儲存的組沒有伺服器狀態）。
@@ -258,7 +329,10 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
       return true;
     } catch (e) { toast(errorMessage(e, lang), 'error'); return false; } finally { setBusy(false); }
   };
-  const payload = (active) => ({ term: termKey(ws.term), intervalMin, groups: groups.map(({ id, courses }) => ({ id, courses })), active, windowOnly, rearmOnDrop: rearm });
+  const payload = (active, list = drops) => ({
+    term, intervalMin, groups: groups.map(({ id, courses }) => ({ id, courses: courses.map(({ key, deptNo, name }) => ({ key, deptNo, name })) })),
+    drops: dropsPayload(list), active, windowOnly, rearmOnDrop: rearm,
+  });
   const syncNow = async () => {
     setBusy(true);
     try {
@@ -290,13 +364,58 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
     run(async () => {
       const status = await botApi.cancel(user);
       setRows([]);
+      setDrops([]);
       return status;
     }, t('botCancelled'));
   };
-  const save = (active) => {
+  const save = async (active) => {
     if (problem) { toast(problem, 'error'); return; }
     if (active && !groups.length) { toast(t('botNeedTargets'), 'error'); return; }
-    run(() => botApi.saveConfig(user, payload(active)), active ? t('botStarted') : t('botSaved'));
+    let list = drops;
+    if (active) {
+      // 啟用前先同步一次 Portal 課表，用最新的已選課程找出衝堂的課，放進退選列。
+      setBusy(true);
+      const synced = await portal?.fetchForBot?.().catch(() => null);
+      setBusy(false);
+      if (synced?.ok) toast(t('botPreSynced', synced.term, synced.count));
+      else if (synced?.error && synced.error.code !== 'bot/too-soon') toast(t('botPreSyncFailed', errorMessage(synced.error, lang)), 'error');
+      const fresh = synced?.found && synced.term === term ? synced.found.map((course) => asEnrolled(course, lang)) : enrolled;
+      const merged = mergeDrops(drops, conflictDrops(rows, fresh, lookup), rows, dismissed);
+      list = merged.drops;
+      setDrops(list);
+      // 有新的衝堂課放進退選列時先停下來，讓使用者確認後再按一次「啟動」。
+      if (merged.added.length) { toast(t('botDropsAdded', merged.added.length), 'error'); return; }
+      // 沒有連動的課不等名額就會退選：啟動前再確認一次。
+      const alone = list.filter((drop) => !drop.forKeys.length && bot.dropStatus?.[drop.key]?.state !== 'dropped');
+      if (alone.length && !window.confirm(t('botDropAloneConfirm', alone.map((drop) => `${drop.name}（${drop.key.replace('_', ' ')}）`).join('、')))) return;
+    }
+    run(() => botApi.saveConfig(user, payload(active, list)), active ? t('botStarted') : t('botSaved'));
+  };
+  const dropNow = (course) => {
+    if (!window.confirm(t('botDropConfirm', `${course.name}（${course.key.replace('_', ' ')}）`))) return;
+    run(async () => {
+      const status = await botApi.drop(user, course.key);
+      const dropped = status.drop?.status === 'dropped';
+      toast(status.drop?.message || t('botRan'), dropped ? 'info' : 'error');
+      if (dropped && status.term && ws.applyPortalChanges(status.term, { drop: [course.key] }, { via: 'bot' })) toast(t('assistantPortalApplied', 1));
+      if (dropped) setDrops(drops.filter((item) => item.key !== course.key));
+      return status;
+    });
+  };
+  const dismissDrop = (key) => {
+    const next = new Set(dismissed);
+    next.add(key);
+    setDismissed(next);
+    writeDismissed(term, next);
+    setDrops(drops.filter((item) => item.key !== key));
+  };
+  const addDrop = (course) => {
+    if (!course) return;
+    const next = new Set(dismissed);
+    next.delete(course.key);
+    setDismissed(next);
+    writeDismissed(term, next);
+    setDrops([...drops, { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false }]);
   };
   const runNow = () => run(async () => {
     if (!groups.length) throw Object.assign(new Error(t('botNeedTargets')), { code: 'bot/no-targets' });
@@ -358,6 +477,8 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
         </label>
       </section>
 
+      <DropSection bot={bot} drops={drops} setDrops={setDrops} rows={rows} enrolled={enrolled} busy={busy} onDropNow={dropNow} onDismiss={dismissDrop} onAdd={addDrop} />
+
       <section className="bot-section">
         <div className="label">{t('assistantTargets')}</div>
         <p className="note" style={{ margin: 0 }}>{t('assistantGroupsNote')}</p>
@@ -400,6 +521,9 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
                           {state?.attempts ? ` · ${t('botAttempts', state.attempts)}` : ''}
                         </small>
                         {check && <small className={`bot-msg ${check.status === 'found' ? 'selected' : 'missing'}`}>{t('botCheckLine', when(bot.check.at, lang), check.message)}</small>}
+                        {drops.some((drop) => drop.forKeys.includes(row.key)) && (
+                          <small className="bot-msg">{t('botDropsFirst', drops.filter((drop) => drop.forKeys.includes(row.key)).map((drop) => drop.key.replace('_', ' ')).join('、'))}</small>
+                        )}
                       </span>
                       {state && !stale && <span className={`bot-state ${state.state}`} title={state.message}>{t('botState')[state.state] || t('botStateExtra')[state.state] || state.state}</span>}
                       {group.courses.length > 1 && (
@@ -407,20 +531,6 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
                           <button type="button" className="btn ghost sm icon" disabled={position === 0} aria-label={t('assistantUp')} title={t('assistantUp')} onClick={() => move(index, -1)}><ArrowUp size={13} /></button>
                           <button type="button" className="btn ghost sm icon" disabled={position === group.courses.length - 1} aria-label={t('assistantDown')} title={t('assistantDown')} onClick={() => move(index, 1)}><ArrowDown size={13} /></button>
                         </span>
-                      )}
-                      {enrolled.some((item) => item.key !== row.key) && (
-                        <label className="bot-group bot-swap" title={t('botSwapHint')}>
-                          <span>{t('botSwap')}</span>
-                          <select className="field sm" value={row.dropKey || ''} onChange={(e) => {
-                            const picked = enrolled.find((item) => item.key === e.target.value);
-                            setRows(rows.map((item, i) => (i === index ? { ...item, dropKey: picked?.key || '', dropDeptNo: picked?.deptNo || '' } : item)));
-                          }}>
-                            <option value="">{t('botSwapNone')}</option>
-                            {enrolled.filter((item) => item.key !== row.key)
-                              .sort((a, b) => Number(b.id === row.key.split('_')[0]) - Number(a.id === row.key.split('_')[0]))
-                              .map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
-                          </select>
-                        </label>
                       )}
                       <button type="button" className="btn ghost sm icon" aria-label={t('botRemove', row.name)} title={t('botRemove', row.name)} onClick={() => setRows(rows.filter((_, i) => i !== index))}><X size={14} /></button>
                     </div>
@@ -470,31 +580,6 @@ function BotTab({ user, ws, bot, setBot, rows, setRows, onPortal }) {
           : <button type="button" className="btn" disabled={busy} onClick={() => save(false)}>{t('botSave')}</button>}
         <button type="button" className="btn primary" disabled={busy || !bot.credentialsSet} onClick={() => save(true)}><Play size={14} />{bot.active ? t('botUpdate') : t('botStart')}</button>
       </section>
-
-      {enrolled.length > 0 && (
-        <details className="assist-more">
-          <summary>{t('botDropTitle')}</summary>
-          <p className="note" style={{ margin: 0 }}>{t('botDropNote')}</p>
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <select className="field sm" style={{ flex: '1 1 220px' }} aria-label={t('botDropTitle')} value={dropTarget} onChange={(e) => setDropTarget(e.target.value)}>
-              <option value="">{t('botDropPick')}</option>
-              {enrolled.map((item) => <option key={item.key} value={item.key}>{item.key.replace('_', ' ')} {item.name}</option>)}
-            </select>
-            <button type="button" className="btn sm danger" disabled={busy || !dropTarget || !bot.credentialsSet} onClick={() => {
-              const course = enrolled.find((item) => item.key === dropTarget);
-              if (!course || !window.confirm(t('botDropConfirm', `${course.name}（${course.key.replace('_', ' ')}）`))) return;
-              run(async () => {
-                const status = await botApi.drop(user, course.key);
-                const dropped = status.drop?.status === 'dropped';
-                toast(status.drop?.message || t('botRan'), dropped ? 'info' : 'error');
-                if (dropped && status.term && ws.applyPortalChanges(status.term, { drop: [course.key] }, { via: 'bot' })) toast(t('assistantPortalApplied', 1));
-                setDropTarget('');
-                return status;
-              });
-            }}><Trash2 size={14} />{t('botDropAction')}</button>
-          </div>
-        </details>
-      )}
 
       <details className="assist-more">
         <summary><History size={13} aria-hidden="true" /> {t('botHistory')}</summary>
@@ -562,11 +647,12 @@ function SeatTab({ seats, ws, onOpenCourse, onTrack, onNotify, goAccount }) {
   );
 }
 
-export default function AssistantDialog({ user, ws, seats, canSeat, canBot, onOpenCourse, onTrack, onNotify, onClose }) {
+export default function AssistantDialog({ user, ws, seats, portal, canSeat, canBot, onOpenCourse, onTrack, onNotify, onClose }) {
   const toast = useToast();
   const { t, lang } = useI18n();
   const [bot, setBotState] = useState(null);
   const [rows, setRows] = useState(null);
+  const [drops, setDrops] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
   const portalRef = useRef(null);
@@ -583,7 +669,7 @@ export default function AssistantDialog({ user, ws, seats, canSeat, canBot, onOp
       const status = await botApi.status(user);
       setBot(status);
       setError('');
-      if (reset) setRows(rowsFromBot(status));
+      if (reset) { setRows(rowsFromBot(status)); setDrops(dropsFromBot(status)); }
     } catch (e) { setError(errorMessage(e, lang)); }
   }, [canBot, lang, setBot, user]);
 
@@ -617,7 +703,7 @@ export default function AssistantDialog({ user, ws, seats, canSeat, canBot, onOp
             </div>
           )}
           {tab === 'account' && <AccountTab user={user} seats={seats} bot={bot} canSeat={canSeat} canBot={canBot} setBot={setBot} reloadBot={() => loadBot()} />}
-          {tab === 'bot' && canBot && bot && rows && <BotTab user={user} ws={ws} bot={bot} setBot={setBotState} rows={rows} setRows={setRows} onPortal={(status) => portalRef.current?.(status)} />}
+          {tab === 'bot' && canBot && bot && rows && <BotTab user={user} ws={ws} portal={portal} bot={bot} setBot={setBotState} rows={rows} setRows={setRows} drops={drops} setDrops={setDrops} onPortal={(status) => portalRef.current?.(status)} />}
           {tab === 'seat' && canSeat && <SeatTab seats={seats} ws={ws} onOpenCourse={onOpenCourse} onTrack={onTrack} onNotify={onNotify} goAccount={() => setTab('account')} />}
         </>
       )}
