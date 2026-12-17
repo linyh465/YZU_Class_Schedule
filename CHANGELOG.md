@@ -27,6 +27,7 @@
 - `expireSession`: on a timeout with saved credentials it reconnects and the tick re-runs the same department query with the new session. If that fails, the session is removed but the watch list stays active with `reconnect.pending`; each tick retries due watches (up to 5 sign-ins per tick) before planning queries. Only the final give-up (or no saved credentials while tracking) sends "tracking paused".
 - The admin's all-school seat sync also reconnects with saved credentials before alerting.
 - Course bot (isdna1) behavior is unchanged.
+
 ## 1.9.2 — 2026-12-17 — Reorder bot groups
 
 ### 使用者看得到的變化
