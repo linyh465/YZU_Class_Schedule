@@ -34,15 +34,18 @@
 ### 使用者看得到的變化
 
 - 機器人在等你的年級開放時，打開選課助手不再自動同步選課清單，按「啟動」前也不再先同步 Portal 課表，「立即執行」會直接提示要等到幾點：這些動作在開放前一定會被學校拒絕，卻都會多登入一次。
+- 全校選課人數同步遇到查不到人數表格的系所時會跳過它、繼續同步其他系所，不再整輪中斷（之前整輪卡住，連動退選拿不到名額資料）。
 - 管理頁的選課機器人卡片：等待開放時顯示「等待開放（時間）」，不再誤寫成「異常登入暫停中」；「下次約」改成暫停結束的時間。
 
 ### What you'll notice
 
 - While the bot waits for your year to open, opening the assistant no longer syncs the course list, Start no longer syncs the Portal timetable first, and Run now just tells you when it will start. Before opening, the school rejects all of these anyway, and each one was an extra sign-in.
+- The whole-school seat sync now skips a department whose results have no seat table and carries on with the rest, instead of stopping the whole round (which had left the bot's linked drops without seat data).
 - On the admin page, a bot waiting for its opening shows "Waiting to open (time)" instead of "paused after an unusual sign-in", and "Next" shows when the pause ends.
 
 ### Details
 
+- Whole-school seat sync: a department whose result page has no 選課人數 column or no grade menu (`portal/no-seat-column`, `portal/no-degree`, `isSkippableDeptError` in `cloud/seatLogic.js`) is skipped and marked synced instead of aborting the round. Dept 311 hit this every round since 12/11; being the oldest it always came first, so the seat board stopped updating and the bot's linked drops never had seat data. Skipped departments are listed in the `catalog-sync` audit detail.
 - `waitingOpen` in `src/new001/Assistant.jsx` (`pauseReason === 'out-of-period'` and `pausedUntil` in the future). `AdminPolling.jsx` uses `pauseReason` when the backend sends it, otherwise treats a pause longer than 11 minutes as waiting (abnormal sign-in pauses are 10 minutes). The admin API now also returns `pauseReason` and a `nextAt` that respects `pausedUntil` (takes effect with the next backend deploy).
 
 ## 1.9.3 — 2026-12-17 — Re-check clashes in the drop list
