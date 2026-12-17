@@ -319,7 +319,7 @@ const controlRef = () => db.doc('seatControl/config');
 // FEATURE-001：選課公告來源、爬蟲與時程版本管理（cloud/announceService.js）。第一次用到時才建立。
 let announceService = null;
 const announceApi = () => (announceService ??= createAnnounceService({
-  db, Timestamp, FieldValue, HttpError, audit, log, controlRef, loadControl, notifyAdmin: (text, level) => notifyAdmin(text, level),
+  db, Timestamp, FieldValue, HttpError, audit, log, controlRef, loadControl, notifyAdmin: (text, level) => notifyAdmin(text, level), currentTerm: SYNC_TERM,
 }));
 async function loadControl() {
   return (await controlRef().get()).data() || {};

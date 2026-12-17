@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { checkUrl, createCrawler, isPublicAddress, robotsAllows, safeFetch, safeLookup } from '../cloud/announceFetch.js';
-import { backoffMs, extractRegistration, isSourceDue, nextCrawlMs, normalizeSource, parseAnnouncementHtml, parseDate, proposeRegistration } from '../cloud/announceLogic.js';
+import { backoffMs, extractRegistration, isSourceDue, missingScheduleNotice, nextCrawlMs, normalizeSource, parseAnnouncementHtml, parseDate, proposeRegistration } from '../cloud/announceLogic.js';
 import { createAnnounceService } from '../cloud/announceService.js';
 import { cleanText, diffRegistration, isOfficialUrl, normalizeRegistration } from '../shared/registrationSchema.js';
 import { REGISTRATION_115_2, getRegistrationInfo, setPublishedRegistration } from '../shared/registrationInfo.js';
@@ -424,5 +424,54 @@ describe('Codex 回饋：重新檢查舊的公告詳細頁', () => {
     assert.equal(second.changedItems, 1);
     assert.ok(second.drafts >= 1);
     setPublishedRegistration('115-2', null);
+  });
+});
+
+describe('新學期還沒有核准的時程：提醒管理員', () => {
+  const day = 24 * 3_600_000;
+  it('有內建資料或已核准就不提醒；同一學期 3 天內不重複', () => {
+    const now = Date.parse('2027-06-01T00:00:00Z');
+    assert.equal(missingScheduleNotice({ term: '115-2', hasBuiltin: true, hasPublished: false, nowMs: now }), null);
+    assert.equal(missingScheduleNotice({ term: '116-1', hasBuiltin: false, hasPublished: true, nowMs: now }), null);
+    assert.match(missingScheduleNotice({ term: '116-1', hasBuiltin: false, hasPublished: false, nowMs: now }), /116-1 還沒有核准的選課時程.*公告來源/);
+    assert.match(missingScheduleNotice({ term: '116-1', hasBuiltin: false, hasPublished: false, pendingCount: 2, nowMs: now }), /2 個待審核版本/);
+    assert.equal(missingScheduleNotice({ term: '116-1', hasBuiltin: false, hasPublished: false, nowMs: now, lastRemindedMs: now - 2 * day }), null);
+    assert.ok(missingScheduleNotice({ term: '116-1', hasBuiltin: false, hasPublished: false, nowMs: now, lastRemindedMs: now - 3 * day }));
+  });
+
+  it('排程每輪檢查目前學期：沒有時程時通知一次、核准後不再通知；內建資料的學期不通知', async () => {
+    const make = (currentTerm) => {
+      const fake = fakeFirestore();
+      const notices = [];
+      const control = {};
+      const service = createAnnounceService({
+        db: fake.db, Timestamp: fake.Timestamp, HttpError, log: () => {}, audit: async () => {}, notifyAdmin: async (text) => { notices.push(text); },
+        controlRef: () => ({ set: async (value) => Object.assign(control, value) }), loadControl: async () => control, currentTerm,
+      });
+      return { ...fake, service, notices };
+    };
+    const builtin = make('115-2');
+    await builtin.service.tick(new Date(), Date.now() + 60_000);
+    assert.equal(builtin.notices.length, 0, '115-2 有程式內建的資料');
+
+    const { service, notices, store } = make('116-1');
+    const start = new Date('2027-06-01T00:00:00Z');
+    await service.tick(start, Date.now() + 60_000);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0], /116-1 還沒有核准的選課時程/);
+    await service.tick(new Date(start.getTime() + 2 * 3_600_000), Date.now() + 60_000);
+    assert.equal(notices.length, 1, '同一學期 3 天內不重複提醒');
+    assert.ok(store.get('registrationTerms/116-1').missingRemindedAt);
+    const view = await service.dashboard('116-1');
+    assert.equal(view.missingSchedule, true);
+
+    // 建立並核准版本後不再提醒
+    const admin = { uid: 'admin', email: 'admin@example.com' };
+    await service.action(admin, { action: 'version-create', term: '116-1' }, '116-1');
+    await service.action(admin, { action: 'version-approve', term: '116-1', version: 1, confirm: true }, '116-1');
+    assert.equal((await service.dashboard('116-1')).missingSchedule, false);
+    await service.remindMissingSchedule('116-1', new Date(start.getTime() + 10 * day));
+    assert.equal(notices.length, 1);
+    setPublishedRegistration('116-1', null);
   });
 });

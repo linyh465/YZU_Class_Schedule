@@ -206,9 +206,73 @@ export const EVENT_KINDS = Object.freeze([
 
 const DATE_TOKEN = /(\d{3,4}\s*[/.\-年]\s*\d{1,2}\s*[/.\-月]\s*\d{1,2}\s*日?|\d{1,2}\s*[/月]\s*\d{1,2}\s*日?)\s*(?:[(（][一二三四五六日][)）])?\s*((?:上午|中午|下午|晚上)?\s*\d{1,2}\s*[:：時點]\s*(?:\d{2})?\s*分?)?/g;
 
+// 分年級開放（例如第二階段「首日僅大四、大五、延修生、研究所及研修生」，大三以下隔天中午才加入）。
+// 網站用兩個時程表示：selection-N-senior（高年級與研究生先開放，只有開始時間）、selection-N(-all)（大三以下加入到階段結束）。
+const PHASE_RE = /第\s*[一二三1-3]\s*階段|初選|加退選/;
+const SENIOR_RE = /大四|大五|延修|研究所|研究生|碩士|博士|研修生|應屆畢業/;
+const LOWER_RE = /大三\s*(?:[(（]含[)）])?\s*以下|大一\s*(?:至|到|~|～|－|-)\s*(?:大)?三|大一、大二(?:、|及|和)大三|一至三年級|其[他餘]年級/;
+const OPEN_WORD_RE = /起|開放|開始|加入|選課/;
+const FIRST_DAY_RE = /(?:首日|第一天|第\s*1\s*天)[^。；;，,\n]{0,8}?(?:僅|只|限)/;
+
+function dateTokens(text, term) {
+  return [...String(text).matchAll(DATE_TOKEN)]
+    .map((match) => ({ date: parseDate(match[1], term), time: match[2] ? parseTime(match[2]) : null, index: match.index, end: match.index + match[0].length }))
+    .filter((token) => token.date);
+}
+
+function addDays(date, days) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+/**
+ * 階段選課那一行（加上後面幾行補充說明）有沒有分年級開放。
+ * 回傳 null（沒有分年級）或 { group: 'senior' | 'lower' } （這一行只講其中一批）或
+ * { group: 'split', lower: 大三以下開始的日期 token | null, clause: 高年級先開放的說明 }。
+ */
+function gradeSplit(text, start) {
+  const firstDay = FIRST_DAY_RE.exec(text);
+  const senior = SENIOR_RE.test(text);
+  const lower = LOWER_RE.exec(text);
+  let lowerToken = null;
+  if (lower) {
+    const after = lower.index + lower[0].length;
+    const tokens = dateTokens(text, start.term).filter((token) => token.index !== start.index);
+    // 「大三以下自 12/18(五)12:00 起」：說明後面 25 字內的日期；或「12/18 12:00 起開放大三以下」：說明前面 12 字內的日期。
+    const between = (from, to) => text.slice(from, to);
+    lowerToken = tokens.find((token) => token.index >= after && token.index - after <= 25 && !between(after, token.index).includes('\n'))
+      || tokens.filter((token) => token.end <= lower.index && lower.index - token.end <= 12 && !between(token.end, lower.index).includes('\n')).pop() || null;
+    // 要有「起、開放、開始、加入」這類開放的字眼，才是大三以下的開放時間（不是「大一至大三每學期 16–25 學分」這種規則）。
+    if (lowerToken && !OPEN_WORD_RE.test(text.slice(Math.min(lowerToken.index, lower.index), Math.max(lowerToken.end, after) + 12))) lowerToken = null;
+    if (lowerToken && lowerToken.date < start.date) lowerToken = null;
+  }
+  // 「第二階段：12/17 ~ 12/23，大三以下自 12/18 起」：先寫階段時間、後面才補大三以下的開始日期，也算分年級。
+  const laterLower = lower && lowerToken && lowerToken.date > start.date && start.index < lower.index;
+  if (!firstDay && !(senior && lower) && !laterLower) {
+    // 只講其中一批（例如「第二階段（大四、大五、延修生、研究所）：12/17 12:00 ~」）：年級寫在日期前面才算，
+    // 避免「研究生請另洽研究所」這類順帶提到的字把整個階段誤判成只有高年級。
+    const heading = text.slice(0, start.index);
+    if (SENIOR_RE.test(heading) && !LOWER_RE.test(heading)) return { group: 'senior' };
+    if (LOWER_RE.test(heading) && !SENIOR_RE.test(heading)) return { group: 'lower' };
+    return null;
+  }
+  let clause = '';
+  if (firstDay) {
+    const rest = text.slice(firstDay.index);
+    const stops = [rest.search(/[。；;\n]/), lower && lower.index > firstDay.index ? lower.index - firstDay.index : -1].filter((at) => at > 0);
+    const stop = stops.length ? Math.min(...stops) : -1;
+    clause = rest.slice(0, Math.min(60, stop === -1 ? rest.length : stop));
+  }
+  return { group: 'split', lower: lowerToken, clause: cleanText(clause.replace(/\s+/g, '').replace(/[，,、:：]+$/, ''), 80) };
+}
+
 /**
  * 從公告純文字擷取結構化的選課資訊（候選值，一律要管理員審核）：
- * { term: { year, semester } | null, dates: [{ id, title, startDate, endDate?, startTime?, endTime?, line }], credits: { min, max } | null }
+ * { term: { year, semester } | null, dates: [{ id, title, startDate, endDate?, startTime?, endTime?, audience?, line }], credits: { min, max } | null }
+ * 分年級開放的階段會拆成 selection-N-senior 與 selection-N(-all) 兩個時程（見 gradeSplit）。
  */
 export function extractRegistration(text, hint = {}) {
   const source = String(text || '');
@@ -216,12 +280,21 @@ export function extractRegistration(text, hint = {}) {
   const term = termMatch ? { year: termMatch[1], semester: { 一: '1', 二: '2', 三: '3' }[termMatch[2]] || termMatch[2] } : (hint.year ? { year: String(hint.year), semester: String(hint.semester || '') } : null);
   const dates = [];
   const used = new Set();
-  for (const rawLine of source.split(/\n+/)) {
-    const line = rawLine.trim();
-    if (!line || line.length > 400) continue;
+  const lines = source.split(/\n+/).map((line) => line.trim());
+  const consumed = new Set();
+  const push = (entry) => {
+    if (used.has(entry.id)) return;
+    used.add(entry.id);
+    dates.push(entry);
+  };
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line || line.length > 400 || consumed.has(index)) continue;
     const kind = EVENT_KINDS.find((item) => item.test.test(line));
-    if (!kind || used.has(kind.id)) continue;
-    const tokens = [...line.matchAll(DATE_TOKEN)].map((match) => ({ date: parseDate(match[1], term), time: match[2] ? parseTime(match[2]) : null })).filter((token) => token.date);
+    if (!kind) continue;
+    const phase = /^selection-(\d)/.exec(kind.id)?.[1];
+    if (used.has(kind.id) && !phase) continue;
+    const tokens = dateTokens(line, term);
     if (!tokens.length) continue;
     const [start, end] = tokens;
     const entry = { id: kind.id, title: kind.title, startDate: start.date, line: line.slice(0, 200) };
@@ -230,8 +303,48 @@ export function extractRegistration(text, hint = {}) {
       entry.endDate = end.date;
       if (end.time) entry.endTime = end.time;
     }
-    used.add(kind.id);
-    dates.push(entry);
+    if (!phase) {
+      push(entry);
+      continue;
+    }
+    // 階段選課：同一行或後面最多 3 行（遇到下一個階段為止）的分年級說明。
+    const notes = [];
+    for (let next = index + 1; next < lines.length && next <= index + 3; next += 1) {
+      const extra = lines[next];
+      if (!extra || PHASE_RE.test(extra) || extra.length > 400) break;
+      // 只收分年級開放的說明：「首日僅…」，或提到大三以下且有日期與開放字眼。
+      if (FIRST_DAY_RE.test(extra) || (LOWER_RE.test(extra) && dateTokens(extra, term).length && OPEN_WORD_RE.test(extra))) {
+        notes.push(next);
+        consumed.add(next);
+      }
+    }
+    const context = [line, ...notes.map((next) => lines[next])].join('\n');
+    const split = gradeSplit(context, { ...start, term });
+    const seniorId = `selection-${phase}-senior`;
+    const seniorTitle = `第${'一二三'[Number(phase) - 1] || phase}階段優先選課開放`;
+    if (!split || split.group === 'lower') {
+      if (split?.group === 'lower') entry.audience = '大三以下。';
+      push(entry);
+    } else if (split.group === 'senior') {
+      push({ ...entry, id: seniorId, title: seniorTitle, audience: '大四、大五、延修生、研究所及研修生。' });
+    } else {
+      const senior = { id: seniorId, title: seniorTitle, startDate: start.date, audience: `${split.clause || '大四、大五、延修生、研究所及研修生先開放'}。`, line: context.slice(0, 200) };
+      if (start.time) senior.startTime = start.time;
+      const inferred = !split.lower;
+      const lowerStart = split.lower || { date: addDays(start.date, 1), time: start.time };
+      // 階段結束：主行裡最晚的日期（排除大三以下開始的日期）。
+      const last = tokens.filter((token) => token.index !== split.lower?.index).reduce((latest, token) => (`${token.date} ${token.time || ''}` > `${latest.date} ${latest.time || ''}` ? token : latest), start);
+      const all = { id: kind.id, title: kind.title, startDate: lowerStart.date, line: context.slice(0, 200) };
+      const time = lowerStart.time || start.time;
+      if (time) all.startTime = time;
+      if (last !== start && last.date >= lowerStart.date) {
+        all.endDate = last.date;
+        if (last.time) all.endTime = last.time;
+      }
+      all.audience = `大三以下自 ${shortDate(lowerStart.date)}${time ? ` ${time}` : ''} 起加入${inferred ? '（依「首日」推算，請核對公告）' : ''}。`;
+      push(senior);
+      push(all);
+    }
   }
   const creditMatch = /(\d{1,2})\s*[~～\-－至到]\s*(\d{1,2})\s*學分/.exec(source);
   const credits = creditMatch && Number(creditMatch[1]) <= Number(creditMatch[2]) ? { min: Number(creditMatch[1]), max: Number(creditMatch[2]) } : null;
@@ -264,6 +377,8 @@ export function proposeRegistration(current, extracted, { term, sourceUrl, sourc
     if (item.endDate) next.endDate = item.endDate; else delete next.endDate;
     if (item.startTime) next.startTime = item.startTime;
     if (item.endTime) next.endTime = item.endTime;
+    // 分年級的說明：新時程直接用擷取到的文字；既有時程已寫了年級說明（管理員或內建資料）就保留原文。
+    if (item.audience && (index < 0 || !/大[一二三四五]|研究/.test(next.audience || ''))) next.audience = item.audience;
     if (sourceKey) next.source = sourceKey;
     if (index >= 0) events[index] = next; else events.push(next);
     changed.push(item.id);
@@ -273,4 +388,20 @@ export function proposeRegistration(current, extracted, { term, sourceUrl, sourc
   if (extracted?.credits) base.credits = { ...(base.credits || {}), min: extracted.credits.min, max: extracted.credits.max };
   base.checkedAt = new Date().toISOString().slice(0, 10);
   return { data: normalizeRegistration(base), changed };
+}
+
+/** 新學期還沒有核准的選課時程時，多久提醒管理員一次。 */
+export const MISSING_SCHEDULE_REMIND_MS = 3 * 86_400_000;
+
+/**
+ * 目前學期（網站課程資料的學期）沒有已核准的時程、也沒有程式內建的資料時，回傳要通知管理員的文字；不用提醒時回傳 null。
+ * 網站會顯示「尚未公布」、選課機器人的「只在選課時段執行」沒有時段可等（會一直嘗試，不會在開放瞬間準時出發）。
+ */
+export function missingScheduleNotice({ term, hasBuiltin, hasPublished, pendingCount = 0, lastRemindedMs = 0, nowMs }) {
+  if (!term || hasBuiltin || hasPublished) return null;
+  if (lastRemindedMs && nowMs - lastRemindedMs < MISSING_SCHEDULE_REMIND_MS) return null;
+  const next = pendingCount
+    ? `目前有 ${pendingCount} 個待審核版本，請到 /admin「選課公告」核對後核准。`
+    : '爬蟲還沒擷取到這學期的時程，請到 /admin「選課公告」確認公告來源有設定這學期，或手動建立版本。';
+  return `［選課公告］${term} 還沒有核准的選課時程：網站看不到各階段時間，選課機器人也無法在開放瞬間準時出發。${next}`;
 }

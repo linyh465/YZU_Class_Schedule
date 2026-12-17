@@ -2,6 +2,27 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.9.6 — 2026-12-17 — Announcement crawler understands grade-split opening times
+
+### 使用者看得到的變化
+
+- 管理員：選課公告爬蟲現在認得「首日僅開放大四、大五、延修生、研究所及研修生」「大三以下自 12/18 12:00 起」這類分年級開放的說明，待審核版本會拆成「第 N 階段優先選課開放」（高年級與研究生先開放）和「第 N 階段全校選課」（大三以下加入到階段結束）兩項，和程式內建的 115-2 資料同一種寫法。公告只寫「首日僅…」沒寫大三以下何時開始時，會推算為隔天同一時間，並在說明註明「依『首日』推算，請核對公告」。一樣要管理員核准才會生效。
+- 管理員：目前學期（網站課程資料的學期）沒有核准的選課時程、也沒有程式內建的資料時，會通知管理員（同一學期每 3 天最多一次，核准後就停止），/admin「選課公告」也會顯示紅色提醒。
+- 一般使用者與選課機器人的行為不變；核准含分年級的時程後，機器人沿用 1.9.1 的「等到自己年級開放」。
+
+### What you'll notice
+
+- Admins: the announcement crawler now recognizes grade-split openings such as "first day for seniors, graduate students… only; years 1–3 from 12/18 12:00". The pending version splits the phase into "Phase N priority opening" and "Phase N all-school selection", the same shape as the built-in 115-2 data. If the notice only says "first day only", years 1–3 are assumed to start the next day at the same time, and the note says to check the notice. Nothing takes effect until an admin approves it.
+- Admins: when the current term has no approved schedule and no built-in data, you get a reminder (at most every 3 days per term, stopping once a version is approved), and /admin → Announcements shows a red banner.
+- Nothing changes for students or the course bot; once a grade-split schedule is approved, the bot waits for its own grade as in 1.9.1.
+
+### Details
+
+- `extractRegistration` (`cloud/announceLogic.js`): for `selection-N` lines it reads the same line plus up to 3 following note lines (stopping at the next phase). Grade-split notes are `首日／第一天…僅／只／限`, or both senior (大四、大五、延修、研究所…) and years 1–3 (大三以下、大一至大三…) wording, or a later "大三以下 … 起" date. A split emits `selection-N-senior` (start only) and `selection-N`/`selection-N-all` (years 1–3 start → phase end). A phase line that names only one group before its dates (「第二階段（大四…）：」) maps to that event. Note lines used for a split are not reused for other events (e.g. 「同步確認選課清單」 no longer takes the confirmation date). Lines that merely mention 大一至大三 without a date and an opening word (e.g. credit rules) are ignored.
+- `proposeRegistration` copies the extracted `audience` to new events, or to existing events whose text does not already mention a grade.
+- `missingScheduleNotice` and `remindMissingSchedule` (`cloud/announceService.js`): checked at most hourly per instance in the announcement step of the scheduler tick; the last reminder is stored in `registrationTerms/{term}.missingRemindedAt`. The dashboard returns `missingSchedule`.
+- `cloud/botLogic.js` and the bot's scheduling are unchanged.
+
 ## 1.9.5 — 2026-12-17 — Seat tracking stays signed in only when needed and reconnects on its own
 
 ### 使用者看得到的變化
