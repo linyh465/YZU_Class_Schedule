@@ -75,8 +75,9 @@ const catalog = [
   { cos_id: 'EEA232', cos_class: 'A', cos_cname: '電子電路實驗（二）', dept_no: '311', times: [] },
   { cos_id: 'CS354', cos_class: 'A', cos_cname: '電腦與網路安全概論', dept_no: '304', times: [] },
   { cos_id: 'CS354', cos_class: 'B', cos_cname: '電腦與網路安全概論', dept_no: '304', times: [] },
-  { cos_id: 'CS205', cos_class: 'A', cos_cname: '資料結構', dept_no: '304', times: [] },
-  { cos_id: 'GE101', cos_class: 'C', cos_cname: '通識：音樂欣賞', dept_no: '901', times: [] },
+  { cos_id: 'CS205', cos_class: 'A', cos_cname: '資料結構', dept_no: '304', times: waiting ? [{ schd_time: '203' }] : [] },
+  // waiting：通識和資料結構同一個時段（星期二 3–4 節），用來測退選列的衝堂連動。
+  { cos_id: 'GE101', cos_class: 'C', cos_cname: '通識：音樂欣賞', dept_no: '901', times: waiting ? [{ schd_time: '203' }, { schd_time: '204' }] : [] },
 ];
 // waiting：目前工作表是規劃中的課；Portal 課表（已選上）只有 GE101 C。
 const planned = waiting ? catalog.slice(3).concat(catalog[0]) : [];
