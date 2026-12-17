@@ -32,7 +32,7 @@ export function useSeats({ user, db, permissions, term }) {
 
   const expiresAt = mine?.sessionExpiresAt?.toDate ? mine.sessionExpiresAt.toDate() : null;
   const signedInSchool = Boolean(mine?.sessionValid && expiresAt && expiresAt > new Date());
-  // 1.9.3：登入逾時、伺服器正在用儲存的帳密自動重新連線（追蹤清單保留）。
+  // 1.9.4：登入逾時、伺服器正在用儲存的帳密自動重新連線（追蹤清單保留）。
   const reconnect = mine?.reconnect || null;
   const reconnecting = Boolean(!signedInSchool && reconnect?.pending && !reconnect?.gaveUp);
   const reconnectNextAt = reconnect?.nextAt?.toDate ? reconnect.nextAt.toDate() : null;

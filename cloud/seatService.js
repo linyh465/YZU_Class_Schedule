@@ -525,7 +525,7 @@ async function addWatchHistory(uid, entries) {
 }
 
 /**
- * 學校登入失效時的處理（1.9.3）：
+ * 學校登入失效時的處理（1.9.4）：
  * 1. 有儲存選課助手帳密：自動重新連線，成功就不打擾使用者，呼叫端可以立刻用新的登入繼續查詢。
  * 2. 重新連線暫時失敗（或還在等下一次重試）：保留追蹤清單，標記 reconnect.pending，之後的排程會自動重試；
  *    只在第一次失敗時通知一次。
@@ -672,7 +672,7 @@ async function saveSeatSession(uid, email, account, jar, expiresAt) {
 /**
  * 選課助手：用伺服器加密保存的那一組帳密（自動選課用的）登入「全校課程查詢系統」，不必再輸入帳密與驗證碼。
  * trigger：'user'（使用者按「連線」，失敗時丟出錯誤）或 'auto'（排程發現登入失效時自動重新連線）。
- * 1.9.3：自動重新連線的頻率由 seatWatches/{uid}.reconnect 控制（見 seatLogic.reloginAllowed）：
+ * 1.9.4：自動重新連線的頻率由 seatWatches/{uid}.reconnect 控制（見 seatLogic.reloginAllowed）：
  * 成功後 5 分鐘內不再自動登入；失敗時 5、10、20、40、60 分鐘後重試，連續 6 次或帳密錯誤就停止。
  * @returns {Promise<'ok'|'no-stored'|'wait'|'failed'|'gave-up'>}
  */
@@ -755,7 +755,7 @@ async function refresh(user, body) {
   }
   lastRefresh.set(user.uid, Date.now());
   let session = await loadSession(user.uid);
-  // 1.9.3：登入已逾時但有儲存帳密：先自動重新連線再查。
+  // 1.9.4：登入已逾時但有儲存帳密：先自動重新連線再查。
   if (!session && await storedRelogin(user.uid, user.email, 'auto') === 'ok') session = await loadSession(user.uid);
   if (!session) throw new HttpError(409, 'seats/no-session', '請先登入學校帳號。');
   const seats = {};
@@ -804,7 +804,7 @@ async function putWatches(user, body) {
     const old = previous.find((item) => item.key === course.key);
     return { ...course, lastCheckedAt: old?.lastCheckedAt || null, lastSeat: old?.lastSeat || null, notifiedAt: old?.notifiedAt || null };
   });
-  // 1.9.3：開始追蹤時學校登入已逾時（但沒有按登出）：交給排程用儲存的帳密自動重新連線。
+  // 1.9.4：開始追蹤時學校登入已逾時（但沒有按登出）：交給排程用儲存的帳密自動重新連線。
   const reconnectNow = merged.length > 0 && !current.sessionValid && !current.reconnect?.loggedOut && !current.reconnect?.gaveUp
     && Boolean((await botRef(user.uid).get()).data()?.sealedCredentials);
   await ref.set({
@@ -1890,7 +1890,7 @@ async function syncCatalog(priority, deadline, control = {}) {
   const started = Date.now();
   const uid = await getAdminUid();
   let session = uid ? await loadSession(uid) : null;
-  // 1.9.3：管理員有儲存選課助手帳密時，先自動重新連線。
+  // 1.9.4：管理員有儲存選課助手帳密時，先自動重新連線。
   if (!session && uid && await storedRelogin(uid, SUPER_ADMIN_EMAIL, 'auto') === 'ok') session = await loadSession(uid);
   if (!session) {
     const lastAlert = state.sessionAlertAt?.toMillis?.() || 0;
@@ -1947,7 +1947,7 @@ async function syncCatalog(priority, deadline, control = {}) {
     await audit({ kind: 'catalog-sync', system: 'portalfun', uid, term: SYNC_TERM, ok: false, code: error?.code || 'error', trigger: 'tick' });
     if (isSessionExpiredError(error)) {
       result.sessionUid = uid;
-      // 1.9.3：先自動重新連線（同時處理管理員自己的追蹤）；成功就不通知，下一輪照常同步。
+      // 1.9.4：先自動重新連線（同時處理管理員自己的追蹤）；成功就不通知，下一輪照常同步。
       const reconnected = await expireSession(uid, await permissionsFor(SUPER_ADMIN_EMAIL), SUPER_ADMIN_EMAIL);
       if (!reconnected) {
         await notifyAdmin('【全校人數同步】學校登入已失效，同步暫停。請到 YZU Classes 重新登入。', 'warn');
@@ -2033,7 +2033,7 @@ async function purgeAll() {
 }
 
 /**
- * 替本輪沒用到、閒置滿 KEEPALIVE_AFTER_MIN 分鐘的學校登入保持連線，避免學校閒置登出（1.9.3 起以 20 分鐘為準）。
+ * 替本輪沒用到、閒置滿 KEEPALIVE_AFTER_MIN 分鐘的學校登入保持連線，避免學校閒置登出（1.9.4 起以 20 分鐘為準）。
  * 管理員已關閉餘額查詢權限的使用者，直接刪除保存的登入。
  */
 async function keepSessionsAlive(now, touched, deadline, grantCache) {
@@ -2176,7 +2176,7 @@ async function tickLocked() {
     // 管理員暫停或已過管理員設定的結束時間。
     if (data.adminPaused || isExpired(data.pollUntil, now)) continue;
     if (!data.sessionValid) {
-      // 1.9.3：登入逾時、正在等自動重新連線的追蹤：到了重試時間就再連一次，成功就照常查詢。
+      // 1.9.4：登入逾時、正在等自動重新連線的追蹤：到了重試時間就再連一次，成功就照常查詢。
       if (!data.reconnect?.pending || !(data.courses || []).length || relogins >= MAX_RELOGINS_PER_TICK || Date.now() > started + TICK_BUDGET_MS / 2) continue;
       const outcome = await storedRelogin(doc.id, data.email || '', 'auto');
       if (outcome === 'ok' || outcome === 'failed' || outcome === 'gave-up') relogins += 1;
@@ -2215,7 +2215,7 @@ async function tickLocked() {
     if (Date.now() > fetchDeadline) break;
     let jobDone = false;
     for (const uid of job.uids) {
-      // 1.9.3：登入逾時而自動重新連線成功時，用新的登入立刻再查一次（同一輪，不必等下一次間隔）。
+      // 1.9.4：登入逾時而自動重新連線成功時，用新的登入立刻再查一次（同一輪，不必等下一次間隔）。
       for (let attempt = 0; attempt < 2 && !jobDone; attempt += 1) {
         if (!sessions.has(uid)) sessions.set(uid, await loadSession(uid));
         const session = sessions.get(uid);

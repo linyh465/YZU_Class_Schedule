@@ -2,7 +2,7 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
-## 1.9.3 — 2026-12-17 — Seat tracking reconnects automatically after a school timeout
+## 1.9.4 — 2026-12-17 — Seat tracking reconnects automatically after a school timeout
 
 ### 使用者看得到的變化
 
