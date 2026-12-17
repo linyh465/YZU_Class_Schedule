@@ -31,7 +31,7 @@ import {
   BOT_MIN_INTERVAL_MIN, CAPTCHA_FAIL_LIMIT, ENROLL_SYNC_COOLDOWN_MS, appendHistory, appendLog, markDropped, nextBotRunMs, reconcileEnrollment,
   rescheduleGroup, scheduleState, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
   isOpeningMoment, laterOpeningInWindow, nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
-  boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
+  boardUnchanged, seatSignature, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
   attachDrops, seatAvailability, standaloneDrops,
 } from './botLogic.js';
 import { getRegistrationInfo } from '../shared/registrationInfo.js';
@@ -50,7 +50,7 @@ import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
   normalizeWatchList, planTick, seatOpened, sessionExpiry,
-  MAX_RELOGINS_PER_TICK, recordRelogin, reloginAllowed,
+  MAX_RELOGINS_PER_TICK, keepAlivePlan, recordRelogin, reloginAllowed,
 } from './seatLogic.js';
 
 const PURGE_AT = process.env.SEAT_SESSION_PURGE_AT || '2027-03-02T12:00:00+08:00';
@@ -255,6 +255,16 @@ async function loadSession(uid, snap = null) {
 
 async function saveJar(uid, jar) {
   await db.doc(`seatSessions/${uid}`).update({ sealed: sealJson(jar, key, uid), lastOkAt: FieldValue.serverTimestamp() });
+}
+
+/**
+ * 1.9.4「需要時才登入」：要查詢時才取得學校登入。cookie 已經丟掉（或失效被刪）而且有儲存帳密時，現在自動登入。
+ * 使用者按過「登出」、重試已停止或沒有儲存帳密時回傳 null。
+ */
+async function sessionFor(uid, email = '') {
+  const session = await loadSession(uid);
+  if (session) return session;
+  return (await storedRelogin(uid, email, 'auto')) === 'ok' ? loadSession(uid) : null;
 }
 
 async function markSessionExpired(uid) {
@@ -700,7 +710,8 @@ async function storedRelogin(uid, email, trigger = 'auto') {
     await saveSeatSession(uid, email, credentials.account, jar, expiresAt);
     await watchRef.set({ storedLoginAt: Timestamp.now(), reconnect: recordRelogin(reconnect, { ok: true }, Date.now()) }, { merge: true });
     await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, detail: '使用選課助手儲存的帳密' });
-    if (trigger === 'auto') await addWatchHistory(uid, { type: 'loginOk', text: '學校登入逾時，已用儲存的帳密自動重新連線。' });
+    // 1.9.4：需要時才登入是常態，成功不寫追蹤歷史（稽核紀錄仍會留下）；從失敗恢復時才寫一筆。
+    if (trigger === 'auto' && (Number(reconnect?.failures) || 0) > 0) await addWatchHistory(uid, { type: 'loginOk', text: '已用儲存的帳密重新連線，追蹤繼續。' });
     return 'ok';
   } catch (error) {
     if (attempted) {
@@ -754,9 +765,8 @@ async function refresh(user, body) {
     throw new HttpError(429, 'seats/cooldown', '每分鐘最多查詢一次，看板上的資料仍可使用。');
   }
   lastRefresh.set(user.uid, Date.now());
-  let session = await loadSession(user.uid);
-  // 1.9.4：登入已逾時但有儲存帳密：先自動重新連線再查。
-  if (!session && await storedRelogin(user.uid, user.email, 'auto') === 'ok') session = await loadSession(user.uid);
+  // 1.9.4：需要時才登入（登入已逾時但有儲存帳密時，先自動登入再查）。
+  let session = await sessionFor(user.uid, user.email);
   if (!session) throw new HttpError(409, 'seats/no-session', '請先登入學校帳號。');
   const seats = {};
   const queried = [];
@@ -1889,9 +1899,8 @@ async function syncCatalog(priority, deadline, control = {}) {
   }
   const started = Date.now();
   const uid = await getAdminUid();
-  let session = uid ? await loadSession(uid) : null;
-  // 1.9.4：管理員有儲存選課助手帳密時，先自動重新連線。
-  if (!session && uid && await storedRelogin(uid, SUPER_ADMIN_EMAIL, 'auto') === 'ok') session = await loadSession(uid);
+  // 1.9.4：需要時才登入（管理員有儲存選課助手帳密時自動登入）。
+  const session = uid ? await sessionFor(uid, SUPER_ADMIN_EMAIL) : null;
   if (!session) {
     const lastAlert = state.sessionAlertAt?.toMillis?.() || 0;
     if (uid && now.getTime() - lastAlert > SYNC_ALERT_EVERY_MS) {
@@ -2056,10 +2065,24 @@ async function keepSessionsAlive(now, touched, deadline, grantCache) {
     }
     const watch = (await db.doc(`seatWatches/${uid}`).get()).data() || {};
     const email = session.email || watch.email || '';
-    // S4：沒有在追蹤課、24 小時內也沒開網站的人，不再替他保持登入（讓學校端自然逾時，需要時再登入）。
-    const lastSeenMs = (await db.doc(`users/${uid}`).get()).data()?.lastSeenAt?.toMillis?.() || 0;
-    if (!shouldKeepAlive({ isAdmin: uid === (await getAdminUid()), watchingCourses: watch.active ? (watch.courses || []).length : 0, lastSeenMs }, now)) {
-      result.skipped = (result.skipped || 0) + 1;
+    // 1.9.4「需要時才保持登入」：只有正在追蹤課（或全校同步需要）時才保持登入；沒有需要就讓學校端自然逾時，
+    // 有儲存帳密的人失效後只丟掉 cookie（不連學校），要查時再自動登入。
+    const plan = keepAlivePlan({
+      hasStoredCredentials: Boolean((await botRef(uid).get()).data()?.sealedCredentials),
+      watchingCourses: watch.active ? (watch.courses || []).length : 0,
+      isAdmin: uid === (await getAdminUid()),
+      idleMs: now.getTime() - (doc.data().lastOkAt?.toMillis?.() || 0),
+    });
+    if (plan === 'skip') { result.skipped = (result.skipped || 0) + 1; continue; }
+    if (plan === 'drop') {
+      // 只刪學校 cookie；seatWatches.sessionValid 保持 true，代表「已連線，需要時自動登入」。
+      await db.doc(`seatSessions/${uid}`).delete();
+      result.dropped = (result.dropped || 0) + 1;
+      continue;
+    }
+    if (plan === 'expire') {
+      await markSessionExpired(uid);
+      result.removed += 1;
       continue;
     }
     const permissions = await permissionsFor(email, grantCache);
@@ -2217,7 +2240,7 @@ async function tickLocked() {
     for (const uid of job.uids) {
       // 1.9.4：登入逾時而自動重新連線成功時，用新的登入立刻再查一次（同一輪，不必等下一次間隔）。
       for (let attempt = 0; attempt < 2 && !jobDone; attempt += 1) {
-        if (!sessions.has(uid)) sessions.set(uid, await loadSession(uid));
+        if (!sessions.has(uid)) sessions.set(uid, await sessionFor(uid, emailByUid.get(uid)));
         const session = sessions.get(uid);
         if (!session) break;
         try {

@@ -212,3 +212,16 @@ export function recordRelogin(state, { ok, code = null }, nowMs) {
     pending: !gaveUp,
   };
 }
+
+/**
+ * 1.9.4「需要時才保持登入」：每個閒置的學校登入這一輪要怎麼處理（不連網的純判斷）。
+ * - 有需要（正在追蹤課；或是全校同步用、但沒有儲存帳密的管理員）：每閒置 10 分鐘保持登入一次（keep）。
+ * - 沒有需要：不保持登入。閒置超過學校逾時（已經失效）後，有儲存帳密的人只丟掉 cookie（drop），
+ *   下次要查時再自動登入；沒有儲存帳密的人標記為已登出（expire），需要時再連線。還沒到逾時就先不動（skip）。
+ * @returns {'keep'|'skip'|'drop'|'expire'}
+ */
+export function keepAlivePlan({ hasStoredCredentials = false, watchingCourses = 0, isAdmin = false, idleMs = 0 }) {
+  if (watchingCourses > 0 || (isAdmin && !hasStoredCredentials)) return 'keep';
+  if (idleMs < SCHOOL_IDLE_TIMEOUT_MIN * 60_000) return 'skip';
+  return hasStoredCredentials ? 'drop' : 'expire';
+}
