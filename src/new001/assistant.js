@@ -72,6 +72,23 @@ export function autoGroups(rows, lookup) {
   });
 }
 
+/**
+ * 1.9.2：整組上移／下移。groups 是 autoGroups 的結果（順序＝組內第一門課在清單裡的位置），
+ * 回傳新的 rows：依新的組順序把每組的課接起來（組內順序不變）。沒辦法移動時回傳原本的 rows。
+ * 機器人依組的順序嘗試，所以最想要的組放最前面。
+ */
+export function moveGroup(rows, groups, groupIndex, step) {
+  const target = groupIndex + step;
+  if (!groups[groupIndex] || target < 0 || target >= groups.length) return rows;
+  const order = [...groups];
+  [order[groupIndex], order[target]] = [order[target], order[groupIndex]];
+  const byKey = new Map(rows.filter(Boolean).map((row) => [row.key, row]));
+  const next = order.flatMap((group) => group.courses.map((course) => byKey.get(course.key)).filter(Boolean));
+  // 不在任何組裡的列（理論上沒有）接在最後，不會遺失。
+  const used = new Set(next.map((row) => row.key));
+  return [...next, ...rows.filter((row) => row && !used.has(row.key))];
+}
+
 /** 超過伺服器上限時回傳原因（給畫面顯示），沒問題回傳 ''。 */
 export function limitProblem(groups, t) {
   const total = groups.reduce((sum, group) => sum + group.courses.length, 0);
@@ -137,6 +154,16 @@ export function sheetRows(ws, existing, nameOf) {
     .map((course) => ({ key: courseKey(course), deptNo: String(course.deptNo || course.dept_no || ''), name: nameOf(course), dropKey: '', dropDeptNo: '' }));
 }
 
+/**
+ * 1.9.1「從工作表挑選」：目前工作表上、還不在加選清單裡的課，一門一門讓使用者勾選（不再一次全部加入）。
+ * enrolledKeys：已選上的課（Portal 課表）；這些課標示「已選上」，預設不勾。
+ * 回傳 [{ row, enrolled }]，row 的格式和 sheetRows 相同。
+ */
+export function sheetPickList(ws, existing, enrolledKeys, nameOf) {
+  const enrolled = enrolledKeys instanceof Set ? enrolledKeys : new Set(enrolledKeys || []);
+  return sheetRows(ws, existing, nameOf).map((row) => ({ row, enrolled: enrolled.has(row.key) }));
+}
+
 // ---------- 退選列（和加選分開、但會連動：先退一堂、再加一堂） ----------
 
 /** 伺服器的上限（cloud/botLogic.js）：退選列最多 12 門。 */
@@ -192,6 +219,25 @@ export function mergeDrops(current, suggested, rows, dismissed = new Set()) {
     added.push(item.key);
   }
   return { drops: drops.slice(0, DROP_LIMIT), added: added.filter((key) => drops.slice(0, DROP_LIMIT).some((item) => item.key === key)) };
+}
+
+/**
+ * 1.9.3「重新比對衝堂」：以最新的衝堂結果為準，衝堂的課一律改成自動連動（包括之前移除、解除連動或手動加入的），
+ * 其他使用者自己加入的課保留（只留下仍在加選清單裡的連動）。呼叫端同時清掉這學期的「移除紀錄」。
+ */
+export function redetectDrops(current, suggested, rows) {
+  const targetKeys = new Set((rows || []).map((row) => row.key));
+  const byKey = new Map((suggested || []).map((item) => [item.key, item]));
+  const kept = (current || [])
+    .filter((item) => !byKey.has(item.key) && !targetKeys.has(item.key) && !item.auto)
+    .map((item) => ({ ...item, forKeys: (item.forKeys || []).filter((key) => targetKeys.has(key)) }));
+  return [...(suggested || []), ...kept].slice(0, DROP_LIMIT);
+}
+
+/** 1.9.3 手動加入退選列：和加選的課衝堂時直接連動（只在有名額時才退），否則是單獨退選。 */
+export function manualDrop(course, suggested) {
+  const linked = (suggested || []).find((item) => item.key === course.key);
+  return linked ? { ...linked } : { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false };
 }
 
 /** 機器人設定 → 畫面上的退選列（舊設定的「換班」也轉成連動的退選）。 */

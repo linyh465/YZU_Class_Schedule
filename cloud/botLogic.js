@@ -502,6 +502,37 @@ export function windowState(windows, now) {
   return 'closed';
 }
 
+/**
+ * 1.9.1：同一個時段裡、比現在晚開放的那一批（例如第二階段 12/17 12:00 先開放大四與研究生，
+ * 大三以下 12/18 12:00 才開放）。登入時學校回「不在此階段選課時程之內」，代表這個人屬於較晚的那一批，
+ * 機器人等到這個時間再試，不必每一輪都登入一次（每次登入都要辨識驗證碼）。
+ * 回傳毫秒；目前不在任何時段、或這個時段裡沒有較晚開放的一批時回傳 null（照原本的間隔重試）。
+ */
+export function laterOpeningInWindow(info, now) {
+  const ms = now.getTime();
+  const window = selectionWindows(info).find((item) => ms >= item.start && ms < (item.end ?? item.start + 24 * 3_600_000));
+  if (!window) return null;
+  const starts = (info?.events || [])
+    .filter((event) => String(event.id || '').match(/^selection-(\d+)/)?.[1] === String(window.phase))
+    .map((event) => taipei(event.startDate, event.startTime || '00:00'))
+    .filter((start) => start > ms && start < (window.end ?? Infinity));
+  return starts.length ? Math.min(...starts) : null;
+}
+
+/**
+ * 1.9.1：現在是不是某一批剛開放的前幾分鐘（例如 12/18 12:00:00–12:03:00）。
+ * 這幾分鐘裡，即使上一輪排程還在跑（被鎖住）或這一分鐘本來不必跑，也要讓剛到時間的機器人立刻執行，
+ * 否則可能晚 1–4 分鐘才開始加選。
+ */
+export function isOpeningMoment(info, now, spanMs = 3 * 60_000) {
+  const ms = now.getTime();
+  return (info?.events || []).some((event) => {
+    if (!/^selection-\d+/.test(String(event.id || ''))) return false;
+    const start = taipei(event.startDate, event.startTime || '00:00');
+    return ms >= start && ms < start + spanMs;
+  });
+}
+
 /** 下一個（或目前的）選課時段。 */
 export function nextWindow(windows, now) {
   const ms = now.getTime();

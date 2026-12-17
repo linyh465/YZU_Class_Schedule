@@ -30,7 +30,7 @@ import { NOTIFY_KIND_KEYS, allowedNotifyKinds, normalizeNotifyPrefs, wantsEmail 
 import {
   BOT_MIN_INTERVAL_MIN, CAPTCHA_FAIL_LIMIT, ENROLL_SYNC_COOLDOWN_MS, appendHistory, appendLog, markDropped, nextBotRunMs, reconcileEnrollment,
   rescheduleGroup, scheduleState, appendSeatHistory, applyBotResults, dueReminder, formatBotFailure, formatBotMessage, isBotDue, isFresh,
-  nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
+  isOpeningMoment, laterOpeningInWindow, nextResumeGroup, nextWindow, normalizeBotConfig, pendingGroups, planCatalogSync, reserveSync, rotateGroups, selectionWindows, windowState,
   boardUnchanged, seatSignature, shouldKeepAlive, syncIntervals, tickMetric, clampPriorityMin, needsFastTick, tickDue,
   attachDrops, seatAvailability, standaloneDrops,
 } from './botLogic.js';
@@ -49,7 +49,7 @@ import {
 import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
-  normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  normalizeWatchList, planTick, seatOpened, sessionExpiry, isSkippableDeptError,
 } from './seatLogic.js';
 
 const PURGE_AT = process.env.SEAT_SESSION_PURGE_AT || '2027-03-02T12:00:00+08:00';
@@ -920,6 +920,8 @@ async function botStatus(user) {
     log: bot.log || [],
     lastRunAt: toIso(bot.lastRunAt),
     pausedUntil: toIso(bot.pausedUntil),
+    // 1.9.1：暫停的原因（abnormal 異常登入、out-of-period 等較晚開放的年級），舊資料沒有這個欄位時當成異常登入。
+    pauseReason: bot.pauseReason || (bot.pausedUntil ? 'abnormal' : null),
     windowOnly: bot.windowOnly !== false,
     window,
     nextRunAt: (() => {
@@ -1653,12 +1655,26 @@ async function runBotCycleLocked(uid, bot, deadline, trigger) {
       await notifyBotOwner(uid, bot, 'botFailed', '選課失敗：帳號或密碼錯誤', '【選課機器人】帳號或密碼錯誤，已停止。請到 YZU Classes 重新設定帳密。');
     } else if (code === 'bot/abnormal') {
       update.pausedUntil = Timestamp.fromMillis(now.getTime() + 10 * 60_000);
+      update.pauseReason = 'abnormal';
       jar = null;
       note('選課系統回報異常登入，暫停 10 分鐘。');
       await notifyBotOwner(uid, bot, 'botFailed', '選課失敗：異常登入', '【選課機器人】選課系統回報異常登入，暫停 10 分鐘後再試。');
     } else if (code === 'bot/out-of-period' || code === 'bot/closed') {
       jar = null;
-      note(error.message);
+      // 1.9.1：驗證碼已經辨識成功（學校才會回這個訊息），連續失敗次數歸零；否則在較晚開放的年級等待的一整天裡，
+      // 偶爾幾輪驗證碼失敗會一直累積，到 3 次時機器人自己暫停，真正開放時反而不會執行。
+      update.captchaFails = 0;
+      const [academicYear, semester] = String(bot.term || '').split('-');
+      const later = code === 'bot/out-of-period' ? laterOpeningInWindow(getRegistrationInfo({ academicYear, semester }), now) : null;
+      if (later) {
+        // 同一個時段裡還有較晚開放的一批（例如大三以下 12/18 12:00）：等到那一刻再登入，不必每一輪都登入。
+        update.pausedUntil = Timestamp.fromMillis(later);
+        update.pauseReason = 'out-of-period';
+        const at = new Date(later).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+        note(`${error.message}你的年級較晚開放，機器人會在 ${at} 整自動開始加選，在那之前不再登入。`);
+      } else {
+        note(error.message);
+      }
     } else {
       note(`本輪失敗：${error?.message || code}`);
       log('WARNING', 'Bot cycle failed', { uid, code });
@@ -1828,10 +1844,22 @@ async function syncCatalog(priority, deadline, control = {}) {
       othersStaleMs: intervals.othersMin * 60_000,
     });
     const done = [];
+    const skipped = [];
     try {
       for (const deptNo of plan) {
         if (Date.now() > deadline) break;
-        const seats = await syncDepartment(session.jar, SYNC_TERM, deptNo, { record: false });
+        let seats;
+        try {
+          seats = await syncDepartment(session.jar, SYNC_TERM, deptNo, { record: false });
+        } catch (error) {
+          // 某個系所的查詢結果沒有人數表格（例如這學期沒有開課）：記成已同步、換下一個系所。
+          // 以前會中斷整輪，而且這個系所永遠排在最前面，之後每一輪都卡在它，全校同步就停住了。
+          if (!isSkippableDeptError(error?.code)) throw error;
+          log('WARNING', 'Catalog sync skipped department', { deptNo, code: error.code, detail: error.detail || null });
+          skipped.push(deptNo);
+          done.push(deptNo);
+          continue;
+        }
         if (seats) { fetched.set(`${SYNC_TERM}|${deptNo}`, seats); done.push(deptNo); }
       }
     } finally {
@@ -1851,7 +1879,7 @@ async function syncCatalog(priority, deadline, control = {}) {
     await ref.set({ lastRunAt: Timestamp.fromDate(now), lastError: null }, { merge: true });
     await audit({
       kind: 'catalog-sync', system: 'portalfun', uid, email: SUPER_ADMIN_EMAIL, term: SYNC_TERM, depts: done, count: done.length,
-      trigger: 'tick', durationMs: Date.now() - started,
+      trigger: 'tick', durationMs: Date.now() - started, ...(skipped.length ? { detail: `查不到人數表格、已跳過：${skipped.join(',')}` } : {}),
     });
   } catch (error) {
     await audit({ kind: 'catalog-sync', system: 'portalfun', uid, term: SYNC_TERM, ok: false, code: error?.code || 'error', trigger: 'tick' });
@@ -2006,7 +2034,19 @@ async function tick() {
     tx.set(ref, { tickLock: { token, until: Timestamp.fromMillis(Date.now() + TICK_BUDGET_MS + 30_000) } }, { merge: true });
     return 'ok';
   });
-  if (outcome !== 'ok') return { skipped: outcome };
+  if (outcome !== 'ok') {
+    // 1.9.1：某一批剛開放的前 3 分鐘，上一輪排程還沒跑完（locked）或這一分鐘本來不跑（idle）時，
+    // 仍然讓到時間的機器人立刻執行（每個機器人有自己的鎖，不會重複執行）。其他時候不多讀資料庫。
+    const [tickYear, tickSemester] = String(SYNC_TERM || '').split('-');
+    if (isOpeningMoment(getRegistrationInfo({ academicYear: tickYear, semester: tickSemester }), new Date())) {
+      const ran = await runOpeningBots().catch((error) => {
+        log('WARNING', 'Opening bot run failed', { code: error?.code ?? null, message: String(error?.message || '').slice(0, 200) });
+        return 0;
+      });
+      return { skipped: outcome, openingBots: ran };
+    }
+    return { skipped: outcome };
+  }
   try {
     return await tickLocked();
   } finally {
@@ -2014,6 +2054,16 @@ async function tick() {
       if ((await tx.get(ref)).data()?.tickLock?.token === token) tx.set(ref, { tickLock: FieldValue.delete() }, { merge: true });
     }).catch(() => {});
   }
+}
+
+/** 1.9.1：開放瞬間只跑選課機器人（不做全校同步、追蹤等其他工作）。 */
+async function runOpeningBots() {
+  const now = new Date();
+  if (now >= await currentPurgeAt()) return 0;
+  if (isEmergencyStopped(await loadControl())) return 0;
+  const site = await loadSite();
+  if (!site.flags.courseBot) return 0;
+  return runDueBots(now, Date.now() + BOT_BUDGET_MS);
 }
 
 async function tickLocked() {
@@ -2290,8 +2340,10 @@ async function adminOverview(user) {
       intervalMin: bot.intervalMin || 5,
       until: iso(bot.until),
       pausedUntil: iso(bot.pausedUntil),
+      // 1.9.4：暫停原因（out-of-period 等待開放、abnormal 異常登入）。
+      pauseReason: bot.pauseReason || (bot.pausedUntil ? 'abnormal' : null),
       lastRunAt: iso(bot.lastRunAt),
-      nextAt: new Date(nextRunAt(bot.lastRunAt, bot.intervalMin || 5, now)).toISOString(),
+      nextAt: new Date(Math.max(nextRunAt(bot.lastRunAt, bot.intervalMin || 5, now), Date.parse(iso(bot.pausedUntil) || '') || 0)).toISOString(),
       groups: (bot.groups || []).map((group) => ({ id: group.id, courses: group.courses.map((course) => course.key) })),
       doneGroups: bot.doneGroups || [],
     },

@@ -16,7 +16,7 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, previewRound, rowsFromBot, sheetRows } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, manualDrop, mergeDrops, moveGroup, portalChangesFromBot, redetectDrops, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
@@ -250,8 +250,14 @@ function enrolledCourses(ws, lang) {
   return (portal ? portal.courses || [] : ws.courses).map((course) => asEnrolled(course, lang));
 }
 
+/** 1.9.3：衝堂比對用的是哪一份課表（顯示在退選列，方便確認）。 */
+function enrolledSource(ws) {
+  const portal = ws.sheets.find(isPortalSheet);
+  return portal ? { portal: true, count: (portal.courses || []).length } : { portal: false, count: (ws.courses || []).length };
+}
+
 /** 退選列：已選、要退掉的課。連動的課只在加選它擋住的課（而且有名額）時才退；沒有連動的課在加選前先退。 */
-function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, onDismiss, onAdd }) {
+function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, onDismiss, onAdd, source, onRedetect }) {
   const { t, lang } = useI18n();
   const [pick, setPick] = useState('');
   const nameOf = (key) => rows.find((row) => row.key === key)?.name || key.replace('_', ' ');
@@ -261,6 +267,11 @@ function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, on
     <section className="bot-section bot-drops">
       <div className="label"><MinusCircle size={15} aria-hidden="true" /> {t('botDropList')}</div>
       <p className="note" style={{ margin: 0 }}>{t('botDropListNote')}</p>
+      {/* 1.9.3：比對對象與「重新比對衝堂」。 */}
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <small className="note" style={{ flex: '1 1 220px', margin: 0 }}>{source?.portal ? t('botDropSourcePortal', source.count) : t('botDropSourceSheet', source?.count || 0)}</small>
+        {rows.length > 0 && <button type="button" className="btn ghost sm" title={t('botDropRedetectHint')} onClick={onRedetect}><RefreshCw size={13} />{t('botDropRedetect')}</button>}
+      </div>
       {!drops.length ? <p className="note">{t('botDropListEmpty')}</p> : (
         <div className="assist-group">
           {drops.map((drop) => {
@@ -350,6 +361,8 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   const [rearm, setRearm] = useState(bot.rearmOnDrop === true);
   const [autoSync, setAutoSync] = useState(readAutoSync);
   const [quick, setQuick] = useState('');
+  // 1.9.1「從工作表挑選」：null 表示沒打開；打開時是勾選中的課號。
+  const [picker, setPicker] = useState(null);
   const [busy, setBusy] = useState(false);
   // 1.9.0 退選列預演：{ steps, warnings, action: 'start' | 'runNow' | null, list }。
   const [preview, setPreview] = useState(null);
@@ -358,6 +371,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   const groups = useMemo(() => autoGroups(rows, lookup), [rows, lookup]);
   const problem = limitProblem(groups, t);
   const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
+  const pickList = useMemo(() => sheetPickList(ws, rows, new Set(enrolled.map((course) => course.key)), (course) => courseName(course, lang)), [ws, rows, enrolled, lang]);
   const term = termKey(ws.term);
   const [dismissed, setDismissed] = useState(() => readDismissed(term));
   // 已選的課和要加選的課衝堂（或同課號不同班）時，自動放進退選列並連動。
@@ -408,12 +422,15 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   };
   // 進入頁面時自動同步一次（只讀課程清單）；失敗時伺服器會記下錯誤，畫面顯示「無法確認」，不會跳出錯誤。
   const autoSynced = useRef(false);
+  // 1.9.4：你的年級還沒開放（機器人在等下一批開放）時，學校一定會拒絕登入：不自動同步、啟動前也不同步，
+  // 避免每次打開選課助手或按啟動都多登入一次學校系統。
+  const waitingOpen = bot.pauseReason === 'out-of-period' && Boolean(bot.pausedUntil) && new Date(bot.pausedUntil) > new Date();
   useEffect(() => {
-    if (autoSynced.current || !autoSync || !bot.credentialsSet || !(bot.groups || []).length) return;
+    if (autoSynced.current || waitingOpen || !autoSync || !bot.credentialsSet || !(bot.groups || []).length) return;
     if (bot.lastSyncAt && Date.now() - new Date(bot.lastSyncAt).getTime() < AUTO_SYNC_AFTER_MS) return;
     autoSynced.current = true;
     botApi.sync(user, { auto: true }).then((status) => { if (status) { setBot(status); onPortal(status); } }).catch(() => {});
-  }, [autoSync, bot.credentialsSet, bot.groups, bot.lastSyncAt, onPortal, setBot, user]);
+  }, [autoSync, waitingOpen, bot.credentialsSet, bot.groups, bot.lastSyncAt, onPortal, setBot, user]);
   const reschedule = (group) => {
     const name = group.courses.map((course) => course.name || course.key).join('／');
     if (!window.confirm(t('botRescheduleConfirm', name))) return;
@@ -435,7 +452,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
     if (active) {
       // 啟用前先同步一次 Portal 課表，用最新的已選課程找出衝堂的課，放進退選列。
       setBusy(true);
-      const synced = await portal?.fetchForBot?.().catch(() => null);
+      const synced = waitingOpen ? null : await portal?.fetchForBot?.().catch(() => null);
       setBusy(false);
       if (synced?.ok) toast(t('botPreSynced', synced.term, synced.count));
       else if (synced?.error && synced.error.code !== 'bot/too-soon') toast(t('botPreSyncFailed', errorMessage(synced.error, lang)), 'error');
@@ -484,10 +501,21 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
     next.delete(course.key);
     setDismissed(next);
     writeDismissed(term, next);
-    setDrops([...drops, { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false }]);
+    // 1.9.3：和加選的課衝堂時直接連動（有名額才退），不再一律變成單獨退選。
+    setDrops([...drops, manualDrop(course, conflictDrops(rows, enrolled, lookup))]);
+  };
+  // 1.9.3「重新比對衝堂」：清掉這學期的移除紀錄，衝堂的課全部改回自動連動。
+  const redetect = () => {
+    const suggested = conflictDrops(rows, enrolled, lookup);
+    setDismissed(new Set());
+    writeDismissed(term, new Set());
+    setDrops(redetectDrops(drops, suggested, rows));
+    toast(suggested.length ? t('botDropRedetected', suggested.length) : t('botDropRedetectNone'), 'info');
   };
   // 「立即執行」也會真的退選：退選列有課時先預演。
   const runNow = () => {
+    // 1.9.4：等待開放時，立即執行只會被學校拒絕（還多登入一次），所以不送出。
+    if (waitingOpen) { toast(t('botWaitingOpen', when(bot.pausedUntil, lang)), 'error'); return; }
     if (groups.length && !problem && drops.length) { showPreview('runNow'); return; }
     runNowConfirmed();
   };
@@ -520,7 +548,9 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   return (
     <div className="assist-tab">
       {bot.active && <p className="note assist-sub">{t('botSubActive', bot.intervalMin)}</p>}
-      {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>}
+      {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && (bot.pauseReason === 'out-of-period'
+        ? <div className="banner info">{t('botWaitingOpen', when(bot.pausedUntil, lang))}</div>
+        : <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>)}
       {!bot.credentialsSet && <div className="banner info">{t('assistantNeedAccount')}</div>}
 
       {/* BUG-004：實際選課狀態（學校課程清單）與排程狀態分開顯示。 */}
@@ -551,7 +581,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
         </label>
       </section>
 
-      <DropSection bot={bot} drops={drops} setDrops={setDrops} rows={rows} enrolled={enrolled} busy={busy} onDropNow={dropNow} onDismiss={dismissDrop} onAdd={addDrop} />
+      <DropSection bot={bot} drops={drops} setDrops={setDrops} rows={rows} enrolled={enrolled} busy={busy} onDropNow={dropNow} onDismiss={dismissDrop} onAdd={addDrop} source={enrolledSource(ws)} onRedetect={redetect} />
 
       <section className="bot-section">
         <div className="label">{t('assistantTargets')}</div>
@@ -559,13 +589,43 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
         <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={addQuick}>
           <input className="field sm" style={{ flex: '1 1 180px' }} aria-label={t('botQuickLabel')} placeholder={t('botQuickPlaceholder')} value={quick} onChange={(e) => setQuick(e.target.value)} />
           <button type="submit" className="btn sm" disabled={!quick.trim()}>{t('botQuickAdd')}</button>
-          {ws.courses.length > 0 && <button type="button" className="btn sm" onClick={() => {
-            const extra = sheetRows(ws, rows, (course) => courseName(course, lang));
-            setRows([...rows, ...extra]);
-            toast(t('botSheetAdded', extra.length));
-          }}><CalendarPlus size={14} />{t('botAddSheet')}</button>}
+          {ws.courses.length > 0 && <button type="button" className="btn sm" aria-expanded={Boolean(picker)} onClick={() => {
+            // 1.9.1：不再一次把整張工作表加進來；先列出來讓使用者勾選（已選上的課預設不勾）。
+            if (picker) { setPicker(null); return; }
+            setPicker(new Set(pickList.filter((item) => !item.enrolled).map((item) => item.row.key)));
+          }}><CalendarPlus size={14} />{t('botPickSheet')}</button>}
           {rows.length > 0 && <button type="button" className="btn ghost sm" onClick={() => setRows([])}>{t('botClearAll')}</button>}
         </form>
+        {picker && (
+          <div className="bot-pick" role="group" aria-label={t('botPickTitle')} style={{ border: '1px solid var(--line, #8884)', borderRadius: 8, padding: 10, display: 'grid', gap: 6 }}>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <strong style={{ flex: '1 1 auto' }}>{t('botPickTitle')}</strong>
+              {pickList.length > 0 && <>
+                <button type="button" className="btn ghost sm" onClick={() => setPicker(new Set(pickList.map((item) => item.row.key)))}>{t('botPickAll')}</button>
+                <button type="button" className="btn ghost sm" onClick={() => setPicker(new Set())}>{t('botPickClear')}</button>
+              </>}
+            </div>
+            {!pickList.length ? <p className="note" style={{ margin: 0 }}>{t('botPickEmpty')}</p> : pickList.map(({ row, enrolled: isEnrolled }) => (
+              <label key={row.key} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={picker.has(row.key)} onChange={(e) => {
+                  const next = new Set(picker);
+                  if (e.target.checked) next.add(row.key); else next.delete(row.key);
+                  setPicker(next);
+                }} />
+                <span>{row.name} <small className="note">{row.key.replace('_', ' ')}</small>{isEnrolled && <small className="bot-msg selected" style={{ display: 'inline' }}> · {t('botPickEnrolled')}</small>}</span>
+              </label>
+            ))}
+            <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn ghost sm" onClick={() => setPicker(null)}>{t('botPickCancel')}</button>
+              <button type="button" className="btn sm" disabled={!picker.size} onClick={() => {
+                const extra = pickList.filter((item) => picker.has(item.row.key)).map((item) => item.row);
+                setRows([...rows, ...extra]);
+                setPicker(null);
+                toast(t('botSheetAdded', extra.length));
+              }}>{t('botPickAdd', picker.size)}</button>
+            </div>
+          </div>
+        )}
         {!rows.length ? <p className="note">{t('botNoCourses')}</p> : (
           <div className="assist-groups">
             {groups.map((group, groupIndex) => (
@@ -575,6 +635,13 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
                   <small>{group.courses.length > 1 ? t('assistantPickOne', group.courses.length) : t('assistantSingle')}{done.has(serverIdOf(group)) ? ` · ${t('assistantGroupDone')}` : ''}{held.has(serverIdOf(group)) ? ` · ${t('botGroupDropped')}` : ''}</small>
                   {held.has(serverIdOf(group)) && (
                     <button type="button" className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={busy} title={t('botRescheduleHint')} onClick={() => reschedule({ ...group, id: serverIdOf(group) })}><RotateCcw size={13} />{t('botReschedule')}</button>
+                  )}
+                  {/* 1.9.2：整組上移／下移（機器人依組的順序嘗試）。 */}
+                  {groups.length > 1 && (
+                    <span className="row" style={{ gap: 4, marginLeft: held.has(serverIdOf(group)) ? 0 : 'auto' }}>
+                      <button type="button" className="btn ghost sm icon" disabled={groupIndex === 0} aria-label={t('assistantGroupUp', groupIndex + 1)} title={t('assistantGroupUp', groupIndex + 1)} onClick={() => setRows(moveGroup(rows, groups, groupIndex, -1))}><ArrowUp size={13} /></button>
+                      <button type="button" className="btn ghost sm icon" disabled={groupIndex === groups.length - 1} aria-label={t('assistantGroupDown', groupIndex + 1)} title={t('assistantGroupDown', groupIndex + 1)} onClick={() => setRows(moveGroup(rows, groups, groupIndex, 1))}><ArrowDown size={13} /></button>
+                    </span>
                   )}
                 </div>
                 {group.chained && <p className="note warn" style={{ margin: '0 0 6px' }}>{t('assistantChained')}</p>}

@@ -2,6 +2,77 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.9.4 — 2026-12-17 — Fewer school sign-ins while waiting for your year to open
+
+### 使用者看得到的變化
+
+- 機器人在等你的年級開放時，打開選課助手不再自動同步選課清單，按「啟動」前也不再先同步 Portal 課表，「立即執行」會直接提示要等到幾點：這些動作在開放前一定會被學校拒絕，卻都會多登入一次。
+- 全校選課人數同步遇到查不到人數表格的系所時會跳過它、繼續同步其他系所，不再整輪中斷（之前整輪卡住，連動退選拿不到名額資料）。
+- 管理頁的選課機器人卡片：等待開放時顯示「等待開放（時間）」，不再誤寫成「異常登入暫停中」；「下次約」改成暫停結束的時間。
+
+### What you'll notice
+
+- While the bot waits for your year to open, opening the assistant no longer syncs the course list, Start no longer syncs the Portal timetable first, and Run now just tells you when it will start. Before opening, the school rejects all of these anyway, and each one was an extra sign-in.
+- The whole-school seat sync now skips a department whose results have no seat table and carries on with the rest, instead of stopping the whole round (which had left the bot's linked drops without seat data).
+- On the admin page, a bot waiting for its opening shows "Waiting to open (time)" instead of "paused after an unusual sign-in", and "Next" shows when the pause ends.
+
+### Details
+
+- Whole-school seat sync: a department whose result page has no 選課人數 column or no grade menu (`portal/no-seat-column`, `portal/no-degree`, `isSkippableDeptError` in `cloud/seatLogic.js`) is skipped and marked synced instead of aborting the round. Dept 311 hit this every round since 12/11; being the oldest it always came first, so the seat board stopped updating and the bot's linked drops never had seat data. Skipped departments are listed in the `catalog-sync` audit detail.
+- `waitingOpen` in `src/new001/Assistant.jsx` (`pauseReason === 'out-of-period'` and `pausedUntil` in the future). `AdminPolling.jsx` uses `pauseReason` when the backend sends it, otherwise treats a pause longer than 11 minutes as waiting (abnormal sign-in pauses are 10 minutes). The admin API now also returns `pauseReason` and a `nextAt` that respects `pausedUntil` (takes effect with the next backend deploy).
+
+## 1.9.3 — 2026-12-17 — Re-check clashes in the drop list
+
+### 使用者看得到的變化
+
+- 選課助手的退選列多了「重新比對衝堂」：在退選列按過「移除」的課，之後就不會再自動出現；按這個按鈕會清掉這學期的移除紀錄，和要加選的課衝堂（或同課號不同班）的已選課程全部改回「連動」，只在要加選的課有名額時才退。
+- 退選列會顯示衝堂是跟哪一份課表比對的（這學期的 Portal 課表或目前的工作表）。
+- 用「選擇要退選的課 → 加入退選列」手動加入的課，如果和要加選的課衝堂，會直接設為連動，不再一律變成不等名額的單獨退選。
+
+### What you'll notice
+
+- The drop list has "Re-check clashes": courses you removed from it never came back automatically; the button forgets those removals for this term and links every enrolled course that clashes with (or is another section of) a course you want, so it is dropped only when that course has a seat.
+- The drop list shows which timetable clashes are checked against (this term's Portal timetable or the current worksheet).
+- A course you add to the drop list by hand is linked when it clashes with a course you want, instead of always becoming an unlinked drop that does not wait for a seat.
+
+### Details
+
+- `redetectDrops` and `manualDrop` in `src/new001/assistant.js`; the dismissed list (`yzu_new001_bot_drop_dismissed_v1`, per term, this device) is cleared by the button.
+
+## 1.9.2 — 2026-12-17 — Reorder bot groups
+
+### 使用者看得到的變化
+
+- 選課助手的加選清單可以整組上移、下移：機器人依組的順序嘗試，把最想要的課放在第 1 組，開放瞬間就會先加選它。
+
+### What you'll notice
+
+- In the registration assistant you can now move a whole group up or down. The bot tries groups in order, so put the course you want most in group 1 and it is tried first when registration opens.
+
+### Details
+
+- `moveGroup` (`src/new001/assistant.js`) rebuilds the rows in the new group order (order inside a group unchanged); `autoGroups` orders groups by the position of their first course, so the new order survives saving. Saving the bot settings already clears `resumeGroupId`, so the next round starts from group 1.
+
+## 1.9.1 — 2026-12-17 — Registration bot waits for your year's opening, pick courses from a worksheet
+
+### 使用者看得到的變化
+
+- 選課機器人遇到「你的年級還沒開放」（例如第二階段大四、研究生 12/17 先開放，大三以下 12/18 12:00 才開放）時，不再每一輪都登入，而是等到你的年級開放的那一刻（12:00 整）自動開始加選；選課助手會顯示要等到幾點。
+- 選課助手的「從工作表挑選」：先列出目前工作表的課讓你一門一門勾選（已選上的課預設不勾），不再一次把整張工作表的課都加進來。
+
+### What you'll notice
+
+- When registration has not opened for your year yet (for example, phase 2 opens to seniors and graduate students on 12/17 and to years 1–3 at noon on 12/18), the registration bot no longer signs in every round; it waits and starts adding the moment your year opens. The assistant shows when it will start.
+- "Pick from worksheet" in the registration assistant lists the courses on the current worksheet so you can tick the ones you want (enrolled courses start unticked), instead of adding the whole worksheet at once.
+
+### Details
+
+- `laterOpeningInWindow` (`cloud/botLogic.js`): on `bot/out-of-period` inside an open window, the bot sets `pausedUntil` to the next start of the same phase (`selection-2-all` 2026-12-18 12:00) with `pauseReason: 'out-of-period'`; without a later start it retries at the usual interval as before. `bot/out-of-period` and `bot/closed` now reset `captchaFails` (the captcha was read correctly), so occasional captcha misses over a day of waiting can no longer add up to the 3-strike auto-pause.
+- `isOpeningMoment`: during the first 3 minutes after any `selection-*` start, a scheduler call that finds the previous tick still running (`locked`) or not due (`idle`) still runs due bots (`runOpeningBots`, bots only, same emergency-stop, site-flag and purge checks). Each bot keeps its own lock, so nothing runs twice. Before, the bot could start 1–4 minutes late.
+- The status API returns `pauseReason` (`abnormal` for the existing 10-minute pause after an "abnormal sign-in"; old data without the field is treated as `abnormal`).
+- `sheetPickList` (`src/new001/assistant.js`) and the picker in `Assistant.jsx` replace 「勾選目前工作表的課」.
+- Smoke test (`.github/workflows/smoke.yml`): GitHub-hosted runners get HTTP 403 from Cloudflare Bot Fight Mode on `yzu-class.piyou.me` (every run since 12/11 failed this way), so the scheduled run now tests the Firebase Hosting origin `https://inventory-app-486605.web.app` (same site and Cloud Run services, without Cloudflare). `workflow_dispatch` takes an optional `url`; the workflow also runs on PRs that change the smoke test. Deploy scripts still test the custom domain from your own computer.
+
 ## 1.9.0 — 2026-12-10 — Auto-schedule, custom events, drop preview, error monitoring
 
 ### 使用者看得到的變化

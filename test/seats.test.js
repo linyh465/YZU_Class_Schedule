@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   KEEPALIVE_AFTER_MIN, MAX_KEEPALIVES_PER_TICK, SCHOOL_IDLE_TIMEOUT_MIN, TICK_BUDGET_MS, TICK_EVERY_MIN,
   createAlertGate, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff, needsKeepalive,
-  normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  normalizeWatchList, planTick, seatOpened, sessionExpiry, isSkippableDeptError,
 } from '../cloud/seatLogic.js';
 import {
   MAX_PUSH_SUBSCRIPTIONS, createPusher, isAllowedPushEndpoint, mergeSubscriptions, removeSubscription, validateSubscription,
@@ -221,5 +221,15 @@ describe('既有輪詢邏輯', () => {
     const sealed = sealJson({ 'ASP.NET_SessionId': 'synthetic' }, key, 'uid-a');
     assert.deepEqual(openJson(sealed, key, 'uid-a'), { 'ASP.NET_SessionId': 'synthetic' });
     assert.throws(() => openJson(sealed, key, 'uid-b'));
+  });
+});
+
+describe('全校同步跳過查不到人數表格的系所', () => {
+  it('沒有人數欄位或年級選單時跳過該系所；登入失效與其他錯誤仍然中斷', () => {
+    assert.equal(isSkippableDeptError('portal/no-seat-column'), true);
+    assert.equal(isSkippableDeptError('portal/no-degree'), true);
+    assert.equal(isSkippableDeptError('portal/session-expired'), false);
+    assert.equal(isSkippableDeptError('portal/http-error'), false);
+    assert.equal(isSkippableDeptError(undefined), false);
   });
 });

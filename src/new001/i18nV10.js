@@ -111,6 +111,25 @@ export const zhV10 = {
   whatsNewSub: '這次更新多了什麼。之後可以在「工具 → 本版新功能」再看一次。',
   whatsNewEmpty: '目前沒有更新說明。',
   whatsNewOk: '知道了',
+  // 1.9.1：較晚開放的年級、從工作表挑選要加選的課
+  botWaitingOpen: (when) => `你的年級還沒開放選課（學校回覆不在此階段的選課時程內），機器人會在 ${when} 整自動開始加選，在那之前不再登入。`,
+  botPickSheet: '從工作表挑選',
+  botPickTitle: '勾選要加入加選清單的課',
+  botPickEnrolled: '已選上',
+  botPickAdd: (n) => `加入勾選的 ${n} 門`,
+  botPickAll: '全選',
+  botPickClear: '全不選',
+  botPickEmpty: '這張工作表的課都已經在加選清單裡了。',
+  botPickCancel: '取消',
+  assistantGroupUp: (n) => `第 ${n} 組往前移（優先嘗試）`,
+  assistantGroupDown: (n) => `第 ${n} 組往後移`,
+  // 1.9.3：重新比對衝堂
+  botDropSourcePortal: (n) => `衝堂比對的對象：這學期的 Portal 課表（${n} 門課）。課表不是最新的話，先到「我的 → Portal 課表」更新。`,
+  botDropSourceSheet: (n) => `找不到這學期的 Portal 課表，衝堂比對改用目前的工作表（${n} 門課）。請先到「我的 → Portal 課表」匯入。`,
+  botDropRedetect: '重新比對衝堂',
+  botDropRedetectHint: '清掉這學期在退選列按過「移除」的紀錄，和加選的課衝堂（或同課號不同班）的已選課程全部改回自動連動：只在要加選的課有名額時才退。',
+  botDropRedetected: (n) => `重新比對完成：${n} 門已選的課和加選的課衝堂，已設為連動退選。記得按「只儲存」或「啟動」。`,
+  botDropRedetectNone: '重新比對完成：要加選的課和 Portal 課表上的課沒有衝堂。',
 };
 
 export const enV10 = {
@@ -217,4 +236,23 @@ export const enV10 = {
   whatsNewSub: 'What changed in this update. You can open it again from Tools → What’s new.',
   whatsNewEmpty: 'No release notes yet.',
   whatsNewOk: 'Got it',
+  // 1.9.1: later-opening years, pick courses from the worksheet
+  botWaitingOpen: (when) => `Registration hasn't opened for your year yet (the system said you're outside this phase's schedule). The bot starts adding at ${when} sharp and won't sign in before then.`,
+  botPickSheet: 'Pick from worksheet',
+  botPickTitle: 'Tick the courses to add to the list',
+  botPickEnrolled: 'Enrolled',
+  botPickAdd: (n) => `Add ${n} ticked`,
+  botPickAll: 'All',
+  botPickClear: 'None',
+  botPickEmpty: 'Every course on this worksheet is already in the list.',
+  botPickCancel: 'Cancel',
+  assistantGroupUp: (n) => `Move group ${n} up (tried earlier)`,
+  assistantGroupDown: (n) => `Move group ${n} down`,
+  // 1.9.3: re-check clashes
+  botDropSourcePortal: (n) => `Clashes are checked against this term's Portal timetable (${n} courses). If it is out of date, update it under Me → Portal timetable first.`,
+  botDropSourceSheet: (n) => `No Portal timetable for this term, so clashes are checked against the current worksheet (${n} courses). Import it under Me → Portal timetable first.`,
+  botDropRedetect: 'Re-check clashes',
+  botDropRedetectHint: 'Forget the courses you removed from the drop list this term and link every enrolled course that clashes with (or is another section of) a course you want: it is dropped only when that course has a seat.',
+  botDropRedetected: (n) => `Re-checked: ${n} enrolled ${n === 1 ? 'course clashes' : 'courses clash'} with courses you want and ${n === 1 ? 'is' : 'are'} now linked. Remember to press Save only or Start.`,
+  botDropRedetectNone: 'Re-checked: none of the courses you want clash with your Portal timetable.',
 };
