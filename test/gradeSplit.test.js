@@ -1,4 +1,4 @@
-// 1.9.4：公告爬蟲辨識分年級開放（「首日僅大四…」），拆成 selection-N-senior 與 selection-N(-all) 兩個時程。
+// 1.9.5：公告爬蟲辨識分年級開放（「首日僅大四…」），拆成 selection-N-senior 與 selection-N(-all) 兩個時程。
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractRegistration, parseAnnouncementHtml, proposeRegistration } from '../cloud/announceLogic.js';

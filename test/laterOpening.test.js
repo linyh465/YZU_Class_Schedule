@@ -77,3 +77,36 @@ describe('整組上移／下移（moveGroup）', async () => {
     assert.equal(moveGroup(rows, groups, 2, 1), rows);
   });
 });
+
+describe('1.9.3 重新比對衝堂與手動加入退選列', async () => {
+  const { conflictDrops, redetectDrops, manualDrop, mergeDrops } = await import('../src/new001/assistant.js');
+  const catalog = new Map([
+    ['CS354_A', { times: [{ schd_time: '203' }, { schd_time: '204' }] }],
+    ['EE101_B', { times: [{ schd_time: '203' }] }],
+    ['GE200_A', { times: [{ schd_time: '501' }] }],
+    ['MA101_A', { times: [{ schd_time: '101' }] }],
+  ]);
+  const lookup = (key) => catalog.get(key);
+  const rows = [{ key: 'CS354_A', name: '資安' }];
+  const enrolled = [{ key: 'EE101_B', deptNo: '311', name: '電路', times: [] }, { key: 'GE200_A', deptNo: '901', name: '通識', times: [] }];
+  const suggested = conflictDrops(rows, enrolled, lookup);
+
+  it('衝堂的已選課程會被建議連動', () => {
+    assert.deepEqual(suggested.map((item) => [item.key, item.forKeys]), [['EE101_B', ['CS354_A']]]);
+  });
+  it('按過移除（dismissed）的課不會自動加回來，這是原本的行為', () => {
+    assert.deepEqual(mergeDrops([], suggested, rows, new Set(['EE101_B'])).drops, []);
+  });
+  it('重新比對：被移除、解除連動的衝堂課改回連動；其他手動加入的課保留', () => {
+    const current = [
+      { key: 'EE101_B', deptNo: '311', name: '電路', forKeys: [], auto: false },
+      { key: 'MA101_A', deptNo: '304', name: '微積分', forKeys: [], auto: false },
+    ];
+    const next = redetectDrops(current, suggested, rows);
+    assert.deepEqual(next.map((item) => [item.key, item.forKeys, item.auto]), [['EE101_B', ['CS354_A'], true], ['MA101_A', [], false]]);
+  });
+  it('手動加入：衝堂就連動，不衝堂才是單獨退選', () => {
+    assert.deepEqual(manualDrop({ key: 'EE101_B', deptNo: '311', name: '電路' }, suggested).forKeys, ['CS354_A']);
+    assert.deepEqual(manualDrop({ key: 'GE200_A', deptNo: '901', name: '通識' }, suggested).forKeys, []);
+  });
+});

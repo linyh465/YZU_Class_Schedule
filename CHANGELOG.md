@@ -2,7 +2,7 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
-## 1.9.4 — 2026-12-17 — Announcement crawler understands grade-split opening times
+## 1.9.5 — 2026-12-17 — Announcement crawler understands grade-split opening times
 
 ### 使用者看得到的變化
 
@@ -23,7 +23,7 @@
 - `missingScheduleNotice` and `remindMissingSchedule` (`cloud/announceService.js`): checked at most hourly per instance in the announcement step of the scheduler tick; the last reminder is stored in `registrationTerms/{term}.missingRemindedAt`. The dashboard returns `missingSchedule`.
 - `cloud/botLogic.js` and the bot's scheduling are unchanged.
 
-## 1.9.3 — 2026-12-17 — Seat tracking reconnects automatically after a school timeout
+## 1.9.4 — 2026-12-17 — Seat tracking reconnects automatically after a school timeout
 
 ### 使用者看得到的變化
 
@@ -48,6 +48,24 @@
 - `expireSession`: on a timeout with saved credentials it reconnects and the tick re-runs the same department query with the new session. If that fails, the session is removed but the watch list stays active with `reconnect.pending`; each tick retries due watches (up to 5 sign-ins per tick) before planning queries. Only the final give-up (or no saved credentials while tracking) sends "tracking paused".
 - The admin's all-school seat sync also reconnects with saved credentials before alerting.
 - Course bot (isdna1) behavior is unchanged.
+
+## 1.9.3 — 2026-12-17 — Re-check clashes in the drop list
+
+### 使用者看得到的變化
+
+- 選課助手的退選列多了「重新比對衝堂」：在退選列按過「移除」的課，之後就不會再自動出現；按這個按鈕會清掉這學期的移除紀錄，和要加選的課衝堂（或同課號不同班）的已選課程全部改回「連動」，只在要加選的課有名額時才退。
+- 退選列會顯示衝堂是跟哪一份課表比對的（這學期的 Portal 課表或目前的工作表）。
+- 用「選擇要退選的課 → 加入退選列」手動加入的課，如果和要加選的課衝堂，會直接設為連動，不再一律變成不等名額的單獨退選。
+
+### What you'll notice
+
+- The drop list has "Re-check clashes": courses you removed from it never came back automatically; the button forgets those removals for this term and links every enrolled course that clashes with (or is another section of) a course you want, so it is dropped only when that course has a seat.
+- The drop list shows which timetable clashes are checked against (this term's Portal timetable or the current worksheet).
+- A course you add to the drop list by hand is linked when it clashes with a course you want, instead of always becoming an unlinked drop that does not wait for a seat.
+
+### Details
+
+- `redetectDrops` and `manualDrop` in `src/new001/assistant.js`; the dismissed list (`yzu_new001_bot_drop_dismissed_v1`, per term, this device) is cleared by the button.
 
 ## 1.9.2 — 2026-12-17 — Reorder bot groups
 
