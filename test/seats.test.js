@@ -21,7 +21,7 @@ const NOW = new Date('2027-02-20T10:00:00+08:00');
 const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000);
 
 describe('保持學校登入（第 5 項）', () => {
-  it('閒置門檻加上兩輪排程，仍比學校 20 分鐘閒置登出短（1.9.4）', () => {
+  it('閒置門檻加上兩輪排程，仍比學校 20 分鐘閒置登出短（1.9.5）', () => {
     assert.equal(SCHOOL_IDLE_TIMEOUT_MIN, 20);
     assert.equal(KEEPALIVE_AFTER_MIN, 10);
     assert.ok(KEEPALIVE_AFTER_MIN + TICK_EVERY_MIN < SCHOOL_IDLE_TIMEOUT_MIN);
@@ -225,7 +225,7 @@ describe('既有輪詢邏輯', () => {
   });
 });
 
-describe('自動重新連線（1.9.4）', () => {
+describe('自動重新連線（1.9.5）', () => {
   const nowMs = NOW.getTime();
 
   it('沒有紀錄時可以立刻重新連線', () => {
@@ -289,7 +289,7 @@ describe('自動重新連線（1.9.4）', () => {
   });
 });
 
-describe('需要時才保持登入（1.9.4）', () => {
+describe('需要時才保持登入（1.9.5）', () => {
   const idle = (min) => min * 60_000;
 
   it('正在追蹤課時保持登入（不論有沒有儲存帳密）', () => {

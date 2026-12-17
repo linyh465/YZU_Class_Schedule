@@ -2,7 +2,7 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
-## 1.9.4 — 2026-12-17 — Seat tracking stays signed in only when needed and reconnects on its own
+## 1.9.5 — 2026-12-17 — Seat tracking stays signed in only when needed and reconnects on its own
 
 ### 使用者看得到的變化
 
