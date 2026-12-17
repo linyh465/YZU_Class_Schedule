@@ -57,3 +57,23 @@ describe('開放瞬間（isOpeningMoment）', async () => {
     assert.equal(isOpeningMoment(REGISTRATION_115_2, at('2026-12-17T19:00:00')), false);
   });
 });
+
+describe('整組上移／下移（moveGroup）', async () => {
+  const { moveGroup, autoGroups } = await import('../src/new001/assistant.js');
+  const rows = [
+    { key: 'A101_A', name: 'A' }, { key: 'B202_A', name: 'B1' }, { key: 'B202_B', name: 'B2' }, { key: 'C303_A', name: 'C' },
+  ];
+  const groups = autoGroups(rows, () => ({ times: [] }));
+  it('同課號不同班是一組，共三組', () => {
+    assert.deepEqual(groups.map((group) => group.courses.map((course) => course.key)), [['A101_A'], ['B202_A', 'B202_B'], ['C303_A']]);
+  });
+  it('第 3 組往前移：組內順序不變', () => {
+    const next = moveGroup(rows, groups, 2, -1);
+    assert.deepEqual(next.map((row) => row.key), ['A101_A', 'C303_A', 'B202_A', 'B202_B']);
+    assert.deepEqual(autoGroups(next, () => ({ times: [] })).map((group) => group.courses[0].key), ['A101_A', 'C303_A', 'B202_A']);
+  });
+  it('第 1 組不能再往前，最後一組不能再往後', () => {
+    assert.equal(moveGroup(rows, groups, 0, -1), rows);
+    assert.equal(moveGroup(rows, groups, 2, 1), rows);
+  });
+});

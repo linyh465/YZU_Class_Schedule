@@ -16,7 +16,7 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, moveGroup, portalChangesFromBot, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
@@ -610,6 +610,13 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
                   <small>{group.courses.length > 1 ? t('assistantPickOne', group.courses.length) : t('assistantSingle')}{done.has(serverIdOf(group)) ? ` · ${t('assistantGroupDone')}` : ''}{held.has(serverIdOf(group)) ? ` · ${t('botGroupDropped')}` : ''}</small>
                   {held.has(serverIdOf(group)) && (
                     <button type="button" className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={busy} title={t('botRescheduleHint')} onClick={() => reschedule({ ...group, id: serverIdOf(group) })}><RotateCcw size={13} />{t('botReschedule')}</button>
+                  )}
+                  {/* 1.9.2：整組上移／下移（機器人依組的順序嘗試）。 */}
+                  {groups.length > 1 && (
+                    <span className="row" style={{ gap: 4, marginLeft: held.has(serverIdOf(group)) ? 0 : 'auto' }}>
+                      <button type="button" className="btn ghost sm icon" disabled={groupIndex === 0} aria-label={t('assistantGroupUp', groupIndex + 1)} title={t('assistantGroupUp', groupIndex + 1)} onClick={() => setRows(moveGroup(rows, groups, groupIndex, -1))}><ArrowUp size={13} /></button>
+                      <button type="button" className="btn ghost sm icon" disabled={groupIndex === groups.length - 1} aria-label={t('assistantGroupDown', groupIndex + 1)} title={t('assistantGroupDown', groupIndex + 1)} onClick={() => setRows(moveGroup(rows, groups, groupIndex, 1))}><ArrowDown size={13} /></button>
+                    </span>
                   )}
                 </div>
                 {group.chained && <p className="note warn" style={{ margin: '0 0 6px' }}>{t('assistantChained')}</p>}

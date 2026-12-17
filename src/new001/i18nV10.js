@@ -121,6 +121,8 @@ export const zhV10 = {
   botPickClear: '全不選',
   botPickEmpty: '這張工作表的課都已經在加選清單裡了。',
   botPickCancel: '取消',
+  assistantGroupUp: (n) => `第 ${n} 組往前移（優先嘗試）`,
+  assistantGroupDown: (n) => `第 ${n} 組往後移`,
 };
 
 export const enV10 = {
@@ -237,4 +239,6 @@ export const enV10 = {
   botPickClear: 'None',
   botPickEmpty: 'Every course on this worksheet is already in the list.',
   botPickCancel: 'Cancel',
+  assistantGroupUp: (n) => `Move group ${n} up (tried earlier)`,
+  assistantGroupDown: (n) => `Move group ${n} down`,
 };
