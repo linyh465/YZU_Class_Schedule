@@ -6,7 +6,7 @@ import {
   KEEPALIVE_AFTER_MIN, MAX_KEEPALIVES_PER_TICK, SCHOOL_IDLE_TIMEOUT_MIN, TICK_BUDGET_MS, TICK_EVERY_MIN,
   createAlertGate, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff, needsKeepalive,
   normalizeWatchList, planTick, seatOpened, sessionExpiry,
-  MAX_RELOGIN_FAILURES, RELOGIN_MIN_GAP_MS, isFatalReloginError, recordRelogin, reloginAllowed, reloginBackoffMs,
+  MAX_RELOGIN_FAILURES, RELOGIN_MIN_GAP_MS, isFatalReloginError, keepAlivePlan, recordRelogin, reloginAllowed, reloginBackoffMs,
 } from '../cloud/seatLogic.js';
 import {
   MAX_PUSH_SUBSCRIPTIONS, createPusher, isAllowedPushEndpoint, mergeSubscriptions, removeSubscription, validateSubscription,
@@ -21,7 +21,7 @@ const NOW = new Date('2027-02-20T10:00:00+08:00');
 const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000);
 
 describe('保持學校登入（第 5 項）', () => {
-  it('閒置門檻加上兩輪排程，仍比學校 20 分鐘閒置登出短（1.9.4）', () => {
+  it('閒置門檻加上兩輪排程，仍比學校 20 分鐘閒置登出短（1.9.5）', () => {
     assert.equal(SCHOOL_IDLE_TIMEOUT_MIN, 20);
     assert.equal(KEEPALIVE_AFTER_MIN, 10);
     assert.ok(KEEPALIVE_AFTER_MIN + TICK_EVERY_MIN < SCHOOL_IDLE_TIMEOUT_MIN);
@@ -225,7 +225,7 @@ describe('既有輪詢邏輯', () => {
   });
 });
 
-describe('自動重新連線（1.9.4）', () => {
+describe('自動重新連線（1.9.5）', () => {
   const nowMs = NOW.getTime();
 
   it('沒有紀錄時可以立刻重新連線', () => {
@@ -286,5 +286,29 @@ describe('自動重新連線（1.9.4）', () => {
     const state = { failures: 2, nextAt: { toDate: () => new Date(nowMs + 60_000) } };
     assert.equal(reloginAllowed(state, nowMs).reason, 'backoff');
     assert.equal(reloginAllowed(state, nowMs + 60_000).ok, true);
+  });
+});
+
+describe('需要時才保持登入（1.9.5）', () => {
+  const idle = (min) => min * 60_000;
+
+  it('正在追蹤課時保持登入（不論有沒有儲存帳密）', () => {
+    assert.equal(keepAlivePlan({ watchingCourses: 1, hasStoredCredentials: true, idleMs: idle(12) }), 'keep');
+    assert.equal(keepAlivePlan({ watchingCourses: 3, idleMs: idle(12) }), 'keep');
+  });
+
+  it('沒有追蹤課就不保持登入，也不連學校', () => {
+    assert.equal(keepAlivePlan({ hasStoredCredentials: true, idleMs: idle(12) }), 'skip');
+    assert.equal(keepAlivePlan({ idleMs: idle(12) }), 'skip');
+  });
+
+  it('逾時後：有儲存帳密只丟掉 cookie（需要時再自動登入），沒有就標記已登出', () => {
+    assert.equal(keepAlivePlan({ hasStoredCredentials: true, idleMs: idle(20) }), 'drop');
+    assert.equal(keepAlivePlan({ idleMs: idle(25) }), 'expire');
+  });
+
+  it('管理員（全校同步）沒有儲存帳密時保持登入；有儲存帳密就需要時再登入', () => {
+    assert.equal(keepAlivePlan({ isAdmin: true, idleMs: idle(12) }), 'keep');
+    assert.equal(keepAlivePlan({ isAdmin: true, hasStoredCredentials: true, idleMs: idle(25) }), 'drop');
   });
 });
