@@ -46,9 +46,15 @@ export function TrackingDialog({ seats, ws, onOpenCourse, onSchool, onNotify, on
 
       {tab === 'now' && (
         <>
-          {!seats.signedInSchool && (
+          {!seats.signedInSchool && seats.reconnecting && (
+            <div className="banner info" style={{ marginBottom: 12 }} role="status">
+              <span style={{ flex: 1 }}>{t('trackReconnecting', seats.reconnectNextAt ? when(seats.reconnectNextAt, lang) : '')}</span>
+              <button type="button" className="btn" onClick={onSchool}>{t('trackSchool')}</button>
+            </div>
+          )}
+          {!seats.signedInSchool && !seats.reconnecting && (
             <div className="banner info" style={{ marginBottom: 12 }}>
-              <span style={{ flex: 1 }}>{t('trackNeedSchool')}</span>
+              <span style={{ flex: 1 }}>{t('trackNeedSchoolAuto')}</span>
               <button type="button" className="btn" onClick={onSchool}>{t('trackSchool')}</button>
             </div>
           )}

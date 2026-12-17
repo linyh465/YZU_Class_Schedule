@@ -2,6 +2,33 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.9.5 — 2026-12-17 — Seat tracking stays signed in only when needed and reconnects on its own
+
+### 使用者看得到的變化
+
+- 餘額查詢的學校登入逾時時，會用選課助手儲存的帳密自動重新連線，追蹤繼續進行；例如設定每 60 分鐘查一次，中途被學校登出也不會停止追蹤。以前同一個登入 30 分鐘內只能自動重新連線一次，第二次逾時就會停止追蹤。
+- 自動重新連線暫時失敗時（例如學校系統忙碌），追蹤清單會保留，系統會在 5、10、20、40、60 分鐘後自動重試，只通知你一次；連續失敗 6 次或帳號密碼錯誤才會暫停追蹤並請你手動連線。「我的 → 課程追蹤」會顯示「正在自動重新連線」。
+- 沒有在追蹤任何課時，學校登入自然逾時不再發出「追蹤錯誤：學校登入已失效」的通知，只在追蹤歷史留一筆紀錄。
+- 需要時才保持登入：只有正在追蹤課時，才每閒置 10 分鐘碰一次學校系統（原本 20 分鐘，追蹤時較不會被登出）。沒有追蹤課時不再保持登入，也不連學校，讓登入自然逾時；有儲存帳密的人之後要查時會自動登入，看起來仍是「已連線」。以前只要 24 小時內開過網站就會一直保持登入。
+- 手動按「查詢最新人數」時，如果登入剛好逾時，會先自動重新連線再查。
+
+### What you'll notice
+
+- When your school sign-in for seat lookup times out, the site signs in again with the account saved in the registration assistant and tracking keeps going, even with a 60-minute interval. Before, it could reconnect only once per 30 minutes, so a second timeout stopped tracking.
+- If reconnecting fails for a while (for example, the school system is busy), your tracked courses are kept and the site retries after 5, 10, 20, 40 and 60 minutes, telling you once. It pauses tracking and asks you to connect only after 6 failures in a row or a wrong password. Me → Course tracking shows "Reconnecting".
+- With no courses tracked, a normal school timeout no longer sends a "Tracking error: school sign-in expired" alert; it only adds a line to the tracking history.
+- Keep-alive runs only when something needs it: while you track courses it touches the school system after 10 idle minutes (was 20). With nothing tracked it stops and lets the sign-in lapse without contacting the school; with a saved account the site signs in again the next time it needs to. Before, any visit in the last 24 hours kept the session alive.
+- "Refresh seats" reconnects first if your sign-in has just timed out.
+
+### Details
+
+- The school's idle timeout is not published; it was assumed to be 30 minutes and keep-alive ran after 20 idle minutes. The ASP.NET default is 20 minutes, which matches sessions dying before keep-alive reached them. `SCHOOL_IDLE_TIMEOUT_MIN` is now 20 and `KEEPALIVE_AFTER_MIN` 10 (`cloud/seatLogic.js`), so a session is touched within 15 minutes even if one tick is missed.
+- `storedRelogin` (`cloud/seatService.js`) replaces the fixed 30-minute cooldown with `seatWatches/{uid}.reconnect` (`reloginAllowed`, `recordRelogin`, `reloginBackoffMs`): at most one automatic sign-in per 5 minutes after a success, backoff 5/10/20/40/60 minutes after failures, stop after 6 failures or `portal/login-credentials`. A manual "Connect", a new sign-in or saving new credentials clears it; "Log out" sets `loggedOut` so the site never signs you back in on its own.
+- `expireSession`: on a timeout with saved credentials it reconnects and the tick re-runs the same department query with the new session. If that fails, the session is removed but the watch list stays active with `reconnect.pending`; each tick retries due watches (up to 5 sign-ins per tick) before planning queries. Only the final give-up (or no saved credentials while tracking) sends "tracking paused".
+- The admin's all-school seat sync also reconnects with saved credentials before alerting.
+- `keepAlivePlan` (`cloud/seatLogic.js`) replaces the seat keep-alive's use of `shouldKeepAlive`: `keep` while courses are tracked (or for the admin without saved credentials, for the all-school sync); otherwise `skip` until 20 idle minutes, then `drop` (delete only the cookie in `seatSessions/{uid}`, `sessionValid` stays true) with saved credentials or `expire` without. `sessionFor` signs in on demand for tracking, "Refresh seats" and the all-school sync. Routine on-demand sign-ins are audited but no longer written to the tracking history.
+- Course bot (isdna1) behavior is unchanged.
+
 ## 1.9.4 — 2026-12-17 — Fewer school sign-ins while waiting for your year to open
 
 ### 使用者看得到的變化

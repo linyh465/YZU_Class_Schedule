@@ -32,6 +32,10 @@ export function useSeats({ user, db, permissions, term }) {
 
   const expiresAt = mine?.sessionExpiresAt?.toDate ? mine.sessionExpiresAt.toDate() : null;
   const signedInSchool = Boolean(mine?.sessionValid && expiresAt && expiresAt > new Date());
+  // 1.9.5：登入逾時、伺服器正在用儲存的帳密自動重新連線（追蹤清單保留）。
+  const reconnect = mine?.reconnect || null;
+  const reconnecting = Boolean(!signedInSchool && reconnect?.pending && !reconnect?.gaveUp);
+  const reconnectNextAt = reconnect?.nextAt?.toDate ? reconnect.nextAt.toDate() : null;
   const watches = useMemo(() => (mine?.term === key ? mine.courses || [] : []), [mine, key]);
   const history = useMemo(() => (Array.isArray(mine?.history) ? mine.history : []), [mine]);
 
@@ -47,6 +51,8 @@ export function useSeats({ user, db, permissions, term }) {
     watches,
     history,
     signedInSchool,
+    reconnecting,
+    reconnectNextAt,
     accountHint: mine?.accountHint || '',
     expiresAt,
     reload: () => Promise.all([reloadBoard(), reloadMine()]),
