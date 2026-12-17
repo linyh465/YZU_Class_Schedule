@@ -293,6 +293,12 @@ export function AnnouncePanel({ user }) {
           <div><dt>下次預計執行</dt><dd>{data.settings.paused ? '—（已暫停）' : formatTime(data.nextRunAt)}</dd></div>
           <div><dt>目前發布</dt><dd>{published?.builtin ? '程式內建的資料（尚未發布任何版本）' : published ? `v${published.version}・${formatTime(published.publishedAt)}・${published.publishedBy}` : '—'}</dd></div>
         </dl>
+        {data.missingSchedule && (
+          <div className="alert" role="alert">
+            {data.term} 還沒有核准的選課時程，網站上看不到各階段時間，選課機器人也無法在開放瞬間準時出發。
+            {data.versions.some((item) => item.status === 'pending') ? '請在下方審核待審核版本（分年級開放會拆成「優先選課開放」與「全校選課」兩項，請對照公告）。' : '請確認公告來源有設定這學期，或按「手動建立新版本」。'}
+          </div>
+        )}
         <div className="admin-row-actions">
           <label className="row" style={{ gap: 6, whiteSpace: "nowrap" }}>
             <span className="note" style={{ margin: 0 }}>學期</span>

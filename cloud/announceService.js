@@ -12,7 +12,7 @@
 import { FetchBlockedError, createCrawler } from './announceFetch.js';
 import {
   MAX_DETAILS_PER_RUN, MAX_SOURCES, SCHEDULE_MODES, SOURCE_CATEGORIES, SOURCE_TYPES, backoffMs, contentHash, extractRegistration, isSourceDue,
-  nextCrawlMs, normalizeSource, parseAnnouncementHtml, pickDetailLinks, proposeRegistration, relevantLinks, urlId,
+  missingScheduleNotice, nextCrawlMs, normalizeSource, parseAnnouncementHtml, pickDetailLinks, proposeRegistration, relevantLinks, urlId,
 } from './announceLogic.js';
 import { TERM_RE, diffRegistration, normalizeRegistration } from '../shared/registrationSchema.js';
 import { builtinRegistration, setPublishedRegistration } from '../shared/registrationInfo.js';
@@ -20,12 +20,14 @@ import { builtinRegistration, setPublishedRegistration } from '../shared/registr
 const VERSION_STATUSES = ['pending', 'published', 'superseded', 'rejected'];
 const RUN_REQUESTS = 2 + MAX_DETAILS_PER_RUN + 1;
 const PUBLISHED_TTL_MS = 5 * 60_000;
+/** 檢查「目前學期有沒有核准的時程」的間隔（同一個執行個體內）。 */
+const MISSING_CHECK_MS = 60 * 60_000;
 
 /**
  * @param {{ db, Timestamp, HttpError, audit, notifyAdmin, log, controlRef, loadControl, currentTerm }} deps
  */
 export function createAnnounceService(deps) {
-  const { db, Timestamp, HttpError, audit, notifyAdmin, log, controlRef, loadControl } = deps;
+  const { db, Timestamp, HttpError, audit, notifyAdmin, log, controlRef, loadControl, currentTerm = '' } = deps;
   const sources = db.collection('announceSources');
   const items = db.collection('announceItems');
   const snapshots = db.collection('announceSnapshots');
@@ -217,9 +219,31 @@ export function createAnnounceService(deps) {
     return result;
   }
 
+  // ---------- 新學期還沒有核准的時程：提醒管理員 ----------
+  let missingCheckedAt = 0;
+  /** 目前學期沒有核准的時程（也沒有內建資料）時通知管理員；同一學期每 3 天最多一次，核准後就不再提醒。 */
+  async function remindMissingSchedule(term, now) {
+    if (!TERM_RE.test(String(term || '')) || now.getTime() - missingCheckedAt < MISSING_CHECK_MS) return null;
+    missingCheckedAt = now.getTime();
+    if (builtinRegistration(term) || await loadPublished(term)) return null;
+    const ref = termRef(term);
+    const counter = (await ref.get()).data() || {};
+    // 不加排序與複合條件（避免需要索引），一學期最多讀 300 個版本。
+    const pendingCount = (await versions.where('term', '==', term).limit(300).get()).docs.filter((doc) => doc.data().status === 'pending').length;
+    const text = missingScheduleNotice({
+      term, hasBuiltin: false, hasPublished: false, pendingCount, nowMs: now.getTime(), lastRemindedMs: counter.missingRemindedAt?.toMillis?.() || 0,
+    });
+    if (!text) return null;
+    await ref.set({ missingRemindedAt: Timestamp.fromDate(now) }, { merge: true });
+    await notifyAdmin(text, 'warn').catch(() => {});
+    return text;
+  }
+
   /** 排程每輪：最多爬一個到期的來源（時間不夠就留到下一輪）。 */
   async function tick(now, deadline) {
     const control = await loadControl();
+    await remindMissingSchedule(currentTerm, now)
+      .catch((error) => log('WARNING', 'Missing schedule check failed', { code: error?.code ?? null }));
     if (control.announceSettings?.paused) return 0;
     const snap = await sources.where('autoMonitor', '==', true).limit(MAX_SOURCES).get();
     const due = snap.docs.filter((doc) => isSourceDue(doc.data(), now.getTime())).sort((a, b) => (a.data().nextCrawlMs || 0) - (b.data().nextCrawlMs || 0));
@@ -292,6 +316,8 @@ export function createAnnounceService(deps) {
       items: itemSnap.docs.map((doc) => ({ id: doc.id, ...doc.data(), changedAt: iso(doc.data().changedAt), firstSeenAt: iso(doc.data().firstSeenAt), lastSeenAt: iso(doc.data().lastSeenAt) })),
       runs: runList,
       published: current ? { version: current.version, data: current.data, publishedAt: published?.publishedAt || null, publishedBy: published?.publishedBy || '', builtin: !published } : null,
+      // 這學期沒有核准的時程也沒有內建資料（管理頁顯示提醒）。
+      missingSchedule: !current,
       versions: byStatus(versionSnap.docs.map((doc) => versionView(doc, current))),
       pending: byStatus(pendingSnap.docs.map((doc) => versionView(doc, current))).filter((item) => item.term !== term),
     };
@@ -405,5 +431,5 @@ export function createAnnounceService(deps) {
     return dashboard(targetTerm);
   }
 
-  return { tick, dashboard, action, loadPublished, crawlSource, VERSION_STATUSES };
+  return { tick, dashboard, action, loadPublished, crawlSource, remindMissingSchedule, VERSION_STATUSES };
 }
