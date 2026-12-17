@@ -27,6 +27,19 @@
 - `expireSession`: on a timeout with saved credentials it reconnects and the tick re-runs the same department query with the new session. If that fails, the session is removed but the watch list stays active with `reconnect.pending`; each tick retries due watches (up to 5 sign-ins per tick) before planning queries. Only the final give-up (or no saved credentials while tracking) sends "tracking paused".
 - The admin's all-school seat sync also reconnects with saved credentials before alerting.
 - Course bot (isdna1) behavior is unchanged.
+## 1.9.2 — 2026-12-17 — Reorder bot groups
+
+### 使用者看得到的變化
+
+- 選課助手的加選清單可以整組上移、下移：機器人依組的順序嘗試，把最想要的課放在第 1 組，開放瞬間就會先加選它。
+
+### What you'll notice
+
+- In the registration assistant you can now move a whole group up or down. The bot tries groups in order, so put the course you want most in group 1 and it is tried first when registration opens.
+
+### Details
+
+- `moveGroup` (`src/new001/assistant.js`) rebuilds the rows in the new group order (order inside a group unchanged); `autoGroups` orders groups by the position of their first course, so the new order survives saving. Saving the bot settings already clears `resumeGroupId`, so the next round starts from group 1.
 
 ## 1.9.1 — 2026-12-17 — Registration bot waits for your year's opening, pick courses from a worksheet
 

@@ -72,6 +72,23 @@ export function autoGroups(rows, lookup) {
   });
 }
 
+/**
+ * 1.9.2：整組上移／下移。groups 是 autoGroups 的結果（順序＝組內第一門課在清單裡的位置），
+ * 回傳新的 rows：依新的組順序把每組的課接起來（組內順序不變）。沒辦法移動時回傳原本的 rows。
+ * 機器人依組的順序嘗試，所以最想要的組放最前面。
+ */
+export function moveGroup(rows, groups, groupIndex, step) {
+  const target = groupIndex + step;
+  if (!groups[groupIndex] || target < 0 || target >= groups.length) return rows;
+  const order = [...groups];
+  [order[groupIndex], order[target]] = [order[target], order[groupIndex]];
+  const byKey = new Map(rows.filter(Boolean).map((row) => [row.key, row]));
+  const next = order.flatMap((group) => group.courses.map((course) => byKey.get(course.key)).filter(Boolean));
+  // 不在任何組裡的列（理論上沒有）接在最後，不會遺失。
+  const used = new Set(next.map((row) => row.key));
+  return [...next, ...rows.filter((row) => row && !used.has(row.key))];
+}
+
 /** 超過伺服器上限時回傳原因（給畫面顯示），沒問題回傳 ''。 */
 export function limitProblem(groups, t) {
   const total = groups.reduce((sum, group) => sum + group.courses.length, 0);
