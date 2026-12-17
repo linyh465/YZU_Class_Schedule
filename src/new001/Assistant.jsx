@@ -16,7 +16,7 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, previewRound, rowsFromBot, sheetRows } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, portalChangesFromBot, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
@@ -350,6 +350,8 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   const [rearm, setRearm] = useState(bot.rearmOnDrop === true);
   const [autoSync, setAutoSync] = useState(readAutoSync);
   const [quick, setQuick] = useState('');
+  // 1.9.1「從工作表挑選」：null 表示沒打開；打開時是勾選中的課號。
+  const [picker, setPicker] = useState(null);
   const [busy, setBusy] = useState(false);
   // 1.9.0 退選列預演：{ steps, warnings, action: 'start' | 'runNow' | null, list }。
   const [preview, setPreview] = useState(null);
@@ -358,6 +360,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   const groups = useMemo(() => autoGroups(rows, lookup), [rows, lookup]);
   const problem = limitProblem(groups, t);
   const enrolled = useMemo(() => enrolledCourses(ws, lang), [ws, lang]);
+  const pickList = useMemo(() => sheetPickList(ws, rows, new Set(enrolled.map((course) => course.key)), (course) => courseName(course, lang)), [ws, rows, enrolled, lang]);
   const term = termKey(ws.term);
   const [dismissed, setDismissed] = useState(() => readDismissed(term));
   // 已選的課和要加選的課衝堂（或同課號不同班）時，自動放進退選列並連動。
@@ -520,7 +523,9 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   return (
     <div className="assist-tab">
       {bot.active && <p className="note assist-sub">{t('botSubActive', bot.intervalMin)}</p>}
-      {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>}
+      {bot.pausedUntil && new Date(bot.pausedUntil) > new Date() && (bot.pauseReason === 'out-of-period'
+        ? <div className="banner info">{t('botWaitingOpen', when(bot.pausedUntil, lang))}</div>
+        : <div className="banner">{t('botPausedUntil', when(bot.pausedUntil, lang))}</div>)}
       {!bot.credentialsSet && <div className="banner info">{t('assistantNeedAccount')}</div>}
 
       {/* BUG-004：實際選課狀態（學校課程清單）與排程狀態分開顯示。 */}
@@ -559,13 +564,43 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
         <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={addQuick}>
           <input className="field sm" style={{ flex: '1 1 180px' }} aria-label={t('botQuickLabel')} placeholder={t('botQuickPlaceholder')} value={quick} onChange={(e) => setQuick(e.target.value)} />
           <button type="submit" className="btn sm" disabled={!quick.trim()}>{t('botQuickAdd')}</button>
-          {ws.courses.length > 0 && <button type="button" className="btn sm" onClick={() => {
-            const extra = sheetRows(ws, rows, (course) => courseName(course, lang));
-            setRows([...rows, ...extra]);
-            toast(t('botSheetAdded', extra.length));
-          }}><CalendarPlus size={14} />{t('botAddSheet')}</button>}
+          {ws.courses.length > 0 && <button type="button" className="btn sm" aria-expanded={Boolean(picker)} onClick={() => {
+            // 1.9.1：不再一次把整張工作表加進來；先列出來讓使用者勾選（已選上的課預設不勾）。
+            if (picker) { setPicker(null); return; }
+            setPicker(new Set(pickList.filter((item) => !item.enrolled).map((item) => item.row.key)));
+          }}><CalendarPlus size={14} />{t('botPickSheet')}</button>}
           {rows.length > 0 && <button type="button" className="btn ghost sm" onClick={() => setRows([])}>{t('botClearAll')}</button>}
         </form>
+        {picker && (
+          <div className="bot-pick" role="group" aria-label={t('botPickTitle')} style={{ border: '1px solid var(--line, #8884)', borderRadius: 8, padding: 10, display: 'grid', gap: 6 }}>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <strong style={{ flex: '1 1 auto' }}>{t('botPickTitle')}</strong>
+              {pickList.length > 0 && <>
+                <button type="button" className="btn ghost sm" onClick={() => setPicker(new Set(pickList.map((item) => item.row.key)))}>{t('botPickAll')}</button>
+                <button type="button" className="btn ghost sm" onClick={() => setPicker(new Set())}>{t('botPickClear')}</button>
+              </>}
+            </div>
+            {!pickList.length ? <p className="note" style={{ margin: 0 }}>{t('botPickEmpty')}</p> : pickList.map(({ row, enrolled: isEnrolled }) => (
+              <label key={row.key} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={picker.has(row.key)} onChange={(e) => {
+                  const next = new Set(picker);
+                  if (e.target.checked) next.add(row.key); else next.delete(row.key);
+                  setPicker(next);
+                }} />
+                <span>{row.name} <small className="note">{row.key.replace('_', ' ')}</small>{isEnrolled && <small className="bot-msg selected" style={{ display: 'inline' }}> · {t('botPickEnrolled')}</small>}</span>
+              </label>
+            ))}
+            <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn ghost sm" onClick={() => setPicker(null)}>{t('botPickCancel')}</button>
+              <button type="button" className="btn sm" disabled={!picker.size} onClick={() => {
+                const extra = pickList.filter((item) => picker.has(item.row.key)).map((item) => item.row);
+                setRows([...rows, ...extra]);
+                setPicker(null);
+                toast(t('botSheetAdded', extra.length));
+              }}>{t('botPickAdd', picker.size)}</button>
+            </div>
+          </div>
+        )}
         {!rows.length ? <p className="note">{t('botNoCourses')}</p> : (
           <div className="assist-groups">
             {groups.map((group, groupIndex) => (

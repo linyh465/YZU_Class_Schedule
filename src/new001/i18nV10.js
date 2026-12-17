@@ -111,6 +111,16 @@ export const zhV10 = {
   whatsNewSub: '這次更新多了什麼。之後可以在「工具 → 本版新功能」再看一次。',
   whatsNewEmpty: '目前沒有更新說明。',
   whatsNewOk: '知道了',
+  // 1.9.1：較晚開放的年級、從工作表挑選要加選的課
+  botWaitingOpen: (when) => `你的年級還沒開放選課（學校回覆不在此階段的選課時程內），機器人會在 ${when} 整自動開始加選，在那之前不再登入。`,
+  botPickSheet: '從工作表挑選',
+  botPickTitle: '勾選要加入加選清單的課',
+  botPickEnrolled: '已選上',
+  botPickAdd: (n) => `加入勾選的 ${n} 門`,
+  botPickAll: '全選',
+  botPickClear: '全不選',
+  botPickEmpty: '這張工作表的課都已經在加選清單裡了。',
+  botPickCancel: '取消',
 };
 
 export const enV10 = {
@@ -217,4 +227,14 @@ export const enV10 = {
   whatsNewSub: 'What changed in this update. You can open it again from Tools → What’s new.',
   whatsNewEmpty: 'No release notes yet.',
   whatsNewOk: 'Got it',
+  // 1.9.1: later-opening years, pick courses from the worksheet
+  botWaitingOpen: (when) => `Registration hasn't opened for your year yet (the system said you're outside this phase's schedule). The bot starts adding at ${when} sharp and won't sign in before then.`,
+  botPickSheet: 'Pick from worksheet',
+  botPickTitle: 'Tick the courses to add to the list',
+  botPickEnrolled: 'Enrolled',
+  botPickAdd: (n) => `Add ${n} ticked`,
+  botPickAll: 'All',
+  botPickClear: 'None',
+  botPickEmpty: 'Every course on this worksheet is already in the list.',
+  botPickCancel: 'Cancel',
 };

@@ -2,13 +2,25 @@ name: Smoke test
 
 # 1.9.0：正式站冒煙測試（只讀、不登入）。每天台灣時間 09:00 跑一次，也可以在部署後手動執行。
 # 部署腳本（scripts/deploy_web.ps1、deploy_web.sh）部署完也會在本機跑同一個測試。
+# 1.9.1：GitHub 的機器在雲端機房，yzu-class.piyou.me 前面的 Cloudflare（Bot Fight Mode，Free 方案無法對特定來源關閉）
+# 會對它們一律回 403，所以這裡直接測 Firebase Hosting 原站（同一份網站、同一組 Cloud Run 服務，只是不經過 Cloudflare）。
+# 經過 Cloudflare 的網域由部署腳本在你的電腦上測。
 on:
   schedule:
     - cron: '0 1 * * *'
+  # 改到冒煙測試本身時，在 PR 上先跑一次（只讀正式站，不登入、不寫入）。
+  pull_request:
+    paths:
+      - '.github/workflows/smoke.yml'
+      - 'scripts/smoke.mjs'
   workflow_dispatch:
     inputs:
       release:
-        description: '預期的版本（例如 1.9.0；留空不比對）'
+        description: '預期的版本（例如 1.9.1；留空不比對）'
+        required: false
+        default: ''
+      url:
+        description: '要測的網址（留空＝Firebase 原站 https://inventory-app-486605.web.app）'
         required: false
         default: ''
 
@@ -35,5 +47,7 @@ jobs:
       - name: Run smoke test
         env:
           RELEASE: ${{ github.event.inputs.release }}
+          SMOKE_TARGET: ${{ github.event.inputs.url }}
         run: |
-          if [ -n "$RELEASE" ]; then node scripts/smoke.mjs https://yzu-class.piyou.me --release "$RELEASE"; else node scripts/smoke.mjs https://yzu-class.piyou.me; fi
+          target="${SMOKE_TARGET:-https://inventory-app-486605.web.app}"
+          if [ -n "$RELEASE" ]; then node scripts/smoke.mjs "$target" --release "$RELEASE"; else node scripts/smoke.mjs "$target"; fi

@@ -2,6 +2,26 @@
 
 版本依「主版號.次版號.修訂號」編排；同一天的多次發布以次版號區分。
 
+## 1.9.1 — 2026-12-17 — Registration bot waits for your year's opening, pick courses from a worksheet
+
+### 使用者看得到的變化
+
+- 選課機器人遇到「你的年級還沒開放」（例如第二階段大四、研究生 12/17 先開放，大三以下 12/18 12:00 才開放）時，不再每一輪都登入，而是等到你的年級開放的那一刻（12:00 整）自動開始加選；選課助手會顯示要等到幾點。
+- 選課助手的「從工作表挑選」：先列出目前工作表的課讓你一門一門勾選（已選上的課預設不勾），不再一次把整張工作表的課都加進來。
+
+### What you'll notice
+
+- When registration has not opened for your year yet (for example, phase 2 opens to seniors and graduate students on 12/17 and to years 1–3 at noon on 12/18), the registration bot no longer signs in every round; it waits and starts adding the moment your year opens. The assistant shows when it will start.
+- "Pick from worksheet" in the registration assistant lists the courses on the current worksheet so you can tick the ones you want (enrolled courses start unticked), instead of adding the whole worksheet at once.
+
+### Details
+
+- `laterOpeningInWindow` (`cloud/botLogic.js`): on `bot/out-of-period` inside an open window, the bot sets `pausedUntil` to the next start of the same phase (`selection-2-all` 2026-12-18 12:00) with `pauseReason: 'out-of-period'`; without a later start it retries at the usual interval as before. `bot/out-of-period` and `bot/closed` now reset `captchaFails` (the captcha was read correctly), so occasional captcha misses over a day of waiting can no longer add up to the 3-strike auto-pause.
+- `isOpeningMoment`: during the first 3 minutes after any `selection-*` start, a scheduler call that finds the previous tick still running (`locked`) or not due (`idle`) still runs due bots (`runOpeningBots`, bots only, same emergency-stop, site-flag and purge checks). Each bot keeps its own lock, so nothing runs twice. Before, the bot could start 1–4 minutes late.
+- The status API returns `pauseReason` (`abnormal` for the existing 10-minute pause after an "abnormal sign-in"; old data without the field is treated as `abnormal`).
+- `sheetPickList` (`src/new001/assistant.js`) and the picker in `Assistant.jsx` replace 「勾選目前工作表的課」.
+- Smoke test (`.github/workflows/smoke.yml`): GitHub-hosted runners get HTTP 403 from Cloudflare Bot Fight Mode on `yzu-class.piyou.me` (every run since 12/11 failed this way), so the scheduled run now tests the Firebase Hosting origin `https://inventory-app-486605.web.app` (same site and Cloud Run services, without Cloudflare). `workflow_dispatch` takes an optional `url`; the workflow also runs on PRs that change the smoke test. Deploy scripts still test the custom domain from your own computer.
+
 ## 1.9.0 — 2026-12-10 — Auto-schedule, custom events, drop preview, error monitoring
 
 ### 使用者看得到的變化

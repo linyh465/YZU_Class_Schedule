@@ -30,6 +30,15 @@ const server = {
   },
   failNextSync: false,
 };
+// ?case=waiting：1.9.1 較晚開放的年級（等到 12/18 12:00），工作表上有課可以挑選。
+const waiting = new URLSearchParams(window.location.search).get('case') === 'waiting';
+if (waiting) {
+  Object.assign(server.bot, {
+    active: true, stopReason: null, doneGroups: [], status: {}, pausedUntil: '2026-12-18T04:00:00Z', pauseReason: 'out-of-period',
+    window: { state: 'open', start: '2026-12-17T04:00:00Z', end: '2026-12-23T04:00:00Z' },
+    log: [{ at: '2026-12-17T11:00:00Z', text: '不在此階段的選課時程內。你的年級較晚開放，機器人會在 12/18 12:00 整自動開始加選，在那之前不再登入。' }],
+  });
+}
 const view = () => ({ ...server.bot, scheduleState: scheduleState(server.bot), nextRunAt: server.bot.active ? server.bot.window.start : null });
 window.__botServer = server;
 
@@ -66,10 +75,14 @@ const catalog = [
   { cos_id: 'EEA232', cos_class: 'A', cos_cname: '電子電路實驗（二）', dept_no: '311', times: [] },
   { cos_id: 'CS354', cos_class: 'A', cos_cname: '電腦與網路安全概論', dept_no: '304', times: [] },
   { cos_id: 'CS354', cos_class: 'B', cos_cname: '電腦與網路安全概論', dept_no: '304', times: [] },
+  { cos_id: 'CS205', cos_class: 'A', cos_cname: '資料結構', dept_no: '304', times: [] },
+  { cos_id: 'GE101', cos_class: 'C', cos_cname: '通識：音樂欣賞', dept_no: '901', times: [] },
 ];
+// waiting：目前工作表是規劃中的課；Portal 課表（已選上）只有 GE101 C。
+const planned = waiting ? catalog.slice(3).concat(catalog[0]) : [];
 const ws = {
   term: { academicYear: '115', semester: '2' },
-  courses: [], sheets: [], catalog: { courses: catalog },
+  courses: planned, sheets: waiting ? [{ id: 'portal', source: 'portal', courses: [catalog[4]] }] : [], catalog: { courses: catalog },
   catalogByKey: new Map(catalog.map((course) => [`${course.cos_id}_${course.cos_class}`, course])),
   applyPortalChanges: () => 0, loadTermCatalog: async () => catalog,
 };

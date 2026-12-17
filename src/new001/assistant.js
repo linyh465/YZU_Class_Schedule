@@ -137,6 +137,16 @@ export function sheetRows(ws, existing, nameOf) {
     .map((course) => ({ key: courseKey(course), deptNo: String(course.deptNo || course.dept_no || ''), name: nameOf(course), dropKey: '', dropDeptNo: '' }));
 }
 
+/**
+ * 1.9.1「從工作表挑選」：目前工作表上、還不在加選清單裡的課，一門一門讓使用者勾選（不再一次全部加入）。
+ * enrolledKeys：已選上的課（Portal 課表）；這些課標示「已選上」，預設不勾。
+ * 回傳 [{ row, enrolled }]，row 的格式和 sheetRows 相同。
+ */
+export function sheetPickList(ws, existing, enrolledKeys, nameOf) {
+  const enrolled = enrolledKeys instanceof Set ? enrolledKeys : new Set(enrolledKeys || []);
+  return sheetRows(ws, existing, nameOf).map((row) => ({ row, enrolled: enrolled.has(row.key) }));
+}
+
 // ---------- 退選列（和加選分開、但會連動：先退一堂、再加一堂） ----------
 
 /** 伺服器的上限（cloud/botLogic.js）：退選列最多 12 門。 */
