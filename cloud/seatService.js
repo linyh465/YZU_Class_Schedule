@@ -49,7 +49,7 @@ import {
 import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
-  normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  normalizeWatchList, planTick, seatOpened, sessionExpiry, isSkippableDeptError,
 } from './seatLogic.js';
 
 const PURGE_AT = process.env.SEAT_SESSION_PURGE_AT || '2027-03-02T12:00:00+08:00';
@@ -1844,10 +1844,22 @@ async function syncCatalog(priority, deadline, control = {}) {
       othersStaleMs: intervals.othersMin * 60_000,
     });
     const done = [];
+    const skipped = [];
     try {
       for (const deptNo of plan) {
         if (Date.now() > deadline) break;
-        const seats = await syncDepartment(session.jar, SYNC_TERM, deptNo, { record: false });
+        let seats;
+        try {
+          seats = await syncDepartment(session.jar, SYNC_TERM, deptNo, { record: false });
+        } catch (error) {
+          // 某個系所的查詢結果沒有人數表格（例如這學期沒有開課）：記成已同步、換下一個系所。
+          // 以前會中斷整輪，而且這個系所永遠排在最前面，之後每一輪都卡在它，全校同步就停住了。
+          if (!isSkippableDeptError(error?.code)) throw error;
+          log('WARNING', 'Catalog sync skipped department', { deptNo, code: error.code, detail: error.detail || null });
+          skipped.push(deptNo);
+          done.push(deptNo);
+          continue;
+        }
         if (seats) { fetched.set(`${SYNC_TERM}|${deptNo}`, seats); done.push(deptNo); }
       }
     } finally {
@@ -1867,7 +1879,7 @@ async function syncCatalog(priority, deadline, control = {}) {
     await ref.set({ lastRunAt: Timestamp.fromDate(now), lastError: null }, { merge: true });
     await audit({
       kind: 'catalog-sync', system: 'portalfun', uid, email: SUPER_ADMIN_EMAIL, term: SYNC_TERM, depts: done, count: done.length,
-      trigger: 'tick', durationMs: Date.now() - started,
+      trigger: 'tick', durationMs: Date.now() - started, ...(skipped.length ? { detail: `查不到人數表格、已跳過：${skipped.join(',')}` } : {}),
     });
   } catch (error) {
     await audit({ kind: 'catalog-sync', system: 'portalfun', uid, term: SYNC_TERM, ok: false, code: error?.code || 'error', trigger: 'tick' });

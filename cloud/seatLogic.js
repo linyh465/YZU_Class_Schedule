@@ -160,3 +160,11 @@ export function watchListChanges(previous, next) {
     ...[...before.values()].filter((course) => !after.has(course.key)).map((course) => ({ type: 'stop', key: course.key, name: course.name })),
   ];
 }
+
+/**
+ * 全校同步時，這些錯誤只代表「這個系所查不到人數表格」（例如這學期沒有開課），登入本身仍然有效：
+ * 跳過這個系所、繼續同步其他系所，不中斷整輪。
+ */
+export function isSkippableDeptError(code) {
+  return code === 'portal/no-seat-column' || code === 'portal/no-degree';
+}
