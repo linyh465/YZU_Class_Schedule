@@ -122,7 +122,7 @@ export const zhV10 = {
   botPickEmpty: '這張工作表的課都已經在加選清單裡了。',
   botPickCancel: '取消',
 
-  // 1.9.2：自動重新連線
+  // 1.9.3：自動重新連線
   trackReconnecting: (at) => `學校登入逾時，正在用儲存的帳密自動重新連線${at ? `（下次嘗試 ${at}）` : ''}，追蹤清單會保留。`,
   trackNeedSchoolAuto: '要先在選課助手連線學校帳號，追蹤才會開始查詢。在選課助手儲存帳密後，登入逾時會自動重新連線。',
 };
@@ -242,7 +242,7 @@ export const enV10 = {
   botPickEmpty: 'Every course on this worksheet is already in the list.',
   botPickCancel: 'Cancel',
 
-  // 1.9.2：自動重新連線
+  // 1.9.3：自動重新連線
   trackReconnecting: (at) => `School sign-in timed out. Reconnecting automatically with your saved account${at ? ` (next try ${at})` : ''}. Your tracked courses are kept.`,
   trackNeedSchoolAuto: 'Connect once in the registration assistant. If you save your account there, timeouts reconnect automatically.',
 };
