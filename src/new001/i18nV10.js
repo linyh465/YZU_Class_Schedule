@@ -127,6 +127,13 @@ export const zhV10 = {
   trackNeedSchoolAuto: '要先在選課助手連線學校帳號，追蹤才會開始查詢。在選課助手儲存帳密後，登入逾時會自動重新連線。',
   assistantGroupUp: (n) => `第 ${n} 組往前移（優先嘗試）`,
   assistantGroupDown: (n) => `第 ${n} 組往後移`,
+  // 1.9.3：重新比對衝堂
+  botDropSourcePortal: (n) => `衝堂比對的對象：這學期的 Portal 課表（${n} 門課）。課表不是最新的話，先到「我的 → Portal 課表」更新。`,
+  botDropSourceSheet: (n) => `找不到這學期的 Portal 課表，衝堂比對改用目前的工作表（${n} 門課）。請先到「我的 → Portal 課表」匯入。`,
+  botDropRedetect: '重新比對衝堂',
+  botDropRedetectHint: '清掉這學期在退選列按過「移除」的紀錄，和加選的課衝堂（或同課號不同班）的已選課程全部改回自動連動：只在要加選的課有名額時才退。',
+  botDropRedetected: (n) => `重新比對完成：${n} 門已選的課和加選的課衝堂，已設為連動退選。記得按「只儲存」或「啟動」。`,
+  botDropRedetectNone: '重新比對完成：要加選的課和 Portal 課表上的課沒有衝堂。',
 };
 
 export const enV10 = {
@@ -249,4 +256,11 @@ export const enV10 = {
   trackNeedSchoolAuto: 'Connect once in the registration assistant. If you save your account there, timeouts reconnect automatically.',
   assistantGroupUp: (n) => `Move group ${n} up (tried earlier)`,
   assistantGroupDown: (n) => `Move group ${n} down`,
+  // 1.9.3: re-check clashes
+  botDropSourcePortal: (n) => `Clashes are checked against this term's Portal timetable (${n} courses). If it is out of date, update it under Me → Portal timetable first.`,
+  botDropSourceSheet: (n) => `No Portal timetable for this term, so clashes are checked against the current worksheet (${n} courses). Import it under Me → Portal timetable first.`,
+  botDropRedetect: 'Re-check clashes',
+  botDropRedetectHint: 'Forget the courses you removed from the drop list this term and link every enrolled course that clashes with (or is another section of) a course you want: it is dropped only when that course has a seat.',
+  botDropRedetected: (n) => `Re-checked: ${n} enrolled ${n === 1 ? 'course clashes' : 'courses clash'} with courses you want and ${n === 1 ? 'is' : 'are'} now linked. Remember to press Save only or Start.`,
+  botDropRedetectNone: 'Re-checked: none of the courses you want clash with your Portal timetable.',
 };

@@ -16,7 +16,7 @@ import { clearVault, hasVault, openVault, saveVault } from './vault.js';
 import { termKey } from '../lib/termScheduleStore.js';
 import { INTERVAL_CHOICES } from '../../shared/permissionRules.js';
 import { errorMessage, useI18n } from './i18n.js';
-import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, mergeDrops, moveGroup, portalChangesFromBot, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
+import { DROP_LIMIT, autoGroups, conflictDrops, dropsFromBot, dropsPayload, findCourseByCode, limitProblem, manualDrop, mergeDrops, moveGroup, portalChangesFromBot, redetectDrops, previewRound, rowsFromBot, sheetPickList } from './assistant.js';
 
 const STATUS_REFRESH_MS = 30_000;
 const APPLIED_KEY = 'yzu_new001_bot_portal_applied_v2';
@@ -250,8 +250,14 @@ function enrolledCourses(ws, lang) {
   return (portal ? portal.courses || [] : ws.courses).map((course) => asEnrolled(course, lang));
 }
 
+/** 1.9.3：衝堂比對用的是哪一份課表（顯示在退選列，方便確認）。 */
+function enrolledSource(ws) {
+  const portal = ws.sheets.find(isPortalSheet);
+  return portal ? { portal: true, count: (portal.courses || []).length } : { portal: false, count: (ws.courses || []).length };
+}
+
 /** 退選列：已選、要退掉的課。連動的課只在加選它擋住的課（而且有名額）時才退；沒有連動的課在加選前先退。 */
-function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, onDismiss, onAdd }) {
+function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, onDismiss, onAdd, source, onRedetect }) {
   const { t, lang } = useI18n();
   const [pick, setPick] = useState('');
   const nameOf = (key) => rows.find((row) => row.key === key)?.name || key.replace('_', ' ');
@@ -261,6 +267,11 @@ function DropSection({ bot, drops, setDrops, rows, enrolled, busy, onDropNow, on
     <section className="bot-section bot-drops">
       <div className="label"><MinusCircle size={15} aria-hidden="true" /> {t('botDropList')}</div>
       <p className="note" style={{ margin: 0 }}>{t('botDropListNote')}</p>
+      {/* 1.9.3：比對對象與「重新比對衝堂」。 */}
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <small className="note" style={{ flex: '1 1 220px', margin: 0 }}>{source?.portal ? t('botDropSourcePortal', source.count) : t('botDropSourceSheet', source?.count || 0)}</small>
+        {rows.length > 0 && <button type="button" className="btn ghost sm" title={t('botDropRedetectHint')} onClick={onRedetect}><RefreshCw size={13} />{t('botDropRedetect')}</button>}
+      </div>
       {!drops.length ? <p className="note">{t('botDropListEmpty')}</p> : (
         <div className="assist-group">
           {drops.map((drop) => {
@@ -487,7 +498,16 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
     next.delete(course.key);
     setDismissed(next);
     writeDismissed(term, next);
-    setDrops([...drops, { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false }]);
+    // 1.9.3：和加選的課衝堂時直接連動（有名額才退），不再一律變成單獨退選。
+    setDrops([...drops, manualDrop(course, conflictDrops(rows, enrolled, lookup))]);
+  };
+  // 1.9.3「重新比對衝堂」：清掉這學期的移除紀錄，衝堂的課全部改回自動連動。
+  const redetect = () => {
+    const suggested = conflictDrops(rows, enrolled, lookup);
+    setDismissed(new Set());
+    writeDismissed(term, new Set());
+    setDrops(redetectDrops(drops, suggested, rows));
+    toast(suggested.length ? t('botDropRedetected', suggested.length) : t('botDropRedetectNone'), 'info');
   };
   // 「立即執行」也會真的退選：退選列有課時先預演。
   const runNow = () => {
@@ -556,7 +576,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
         </label>
       </section>
 
-      <DropSection bot={bot} drops={drops} setDrops={setDrops} rows={rows} enrolled={enrolled} busy={busy} onDropNow={dropNow} onDismiss={dismissDrop} onAdd={addDrop} />
+      <DropSection bot={bot} drops={drops} setDrops={setDrops} rows={rows} enrolled={enrolled} busy={busy} onDropNow={dropNow} onDismiss={dismissDrop} onAdd={addDrop} source={enrolledSource(ws)} onRedetect={redetect} />
 
       <section className="bot-section">
         <div className="label">{t('assistantTargets')}</div>

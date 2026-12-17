@@ -221,6 +221,25 @@ export function mergeDrops(current, suggested, rows, dismissed = new Set()) {
   return { drops: drops.slice(0, DROP_LIMIT), added: added.filter((key) => drops.slice(0, DROP_LIMIT).some((item) => item.key === key)) };
 }
 
+/**
+ * 1.9.3「重新比對衝堂」：以最新的衝堂結果為準，衝堂的課一律改成自動連動（包括之前移除、解除連動或手動加入的），
+ * 其他使用者自己加入的課保留（只留下仍在加選清單裡的連動）。呼叫端同時清掉這學期的「移除紀錄」。
+ */
+export function redetectDrops(current, suggested, rows) {
+  const targetKeys = new Set((rows || []).map((row) => row.key));
+  const byKey = new Map((suggested || []).map((item) => [item.key, item]));
+  const kept = (current || [])
+    .filter((item) => !byKey.has(item.key) && !targetKeys.has(item.key) && !item.auto)
+    .map((item) => ({ ...item, forKeys: (item.forKeys || []).filter((key) => targetKeys.has(key)) }));
+  return [...(suggested || []), ...kept].slice(0, DROP_LIMIT);
+}
+
+/** 1.9.3 手動加入退選列：和加選的課衝堂時直接連動（只在有名額時才退），否則是單獨退選。 */
+export function manualDrop(course, suggested) {
+  const linked = (suggested || []).find((item) => item.key === course.key);
+  return linked ? { ...linked } : { key: course.key, deptNo: course.deptNo, name: course.name, forKeys: [], auto: false };
+}
+
 /** 機器人設定 → 畫面上的退選列（舊設定的「換班」也轉成連動的退選）。 */
 export function dropsFromBot(bot) {
   const drops = (bot?.drops || []).map((drop) => ({ key: drop.key, deptNo: drop.deptNo, name: drop.name || drop.key, forKeys: [...(drop.forKeys || [])], auto: drop.auto === true }));
