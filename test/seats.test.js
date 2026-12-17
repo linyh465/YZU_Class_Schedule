@@ -6,6 +6,7 @@ import {
   KEEPALIVE_AFTER_MIN, MAX_KEEPALIVES_PER_TICK, SCHOOL_IDLE_TIMEOUT_MIN, TICK_BUDGET_MS, TICK_EVERY_MIN,
   createAlertGate, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff, needsKeepalive,
   normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  MAX_RELOGIN_FAILURES, RELOGIN_MIN_GAP_MS, isFatalReloginError, recordRelogin, reloginAllowed, reloginBackoffMs,
 } from '../cloud/seatLogic.js';
 import {
   MAX_PUSH_SUBSCRIPTIONS, createPusher, isAllowedPushEndpoint, mergeSubscriptions, removeSubscription, validateSubscription,
@@ -20,9 +21,9 @@ const NOW = new Date('2027-02-20T10:00:00+08:00');
 const minutesAgo = (minutes) => new Date(NOW.getTime() - minutes * 60_000);
 
 describe('保持學校登入（第 5 項）', () => {
-  it('閒置門檻加上兩輪排程，仍比學校 30 分鐘閒置登出短', () => {
-    assert.equal(SCHOOL_IDLE_TIMEOUT_MIN, 30);
-    assert.equal(KEEPALIVE_AFTER_MIN, 20);
+  it('閒置門檻加上兩輪排程，仍比學校 20 分鐘閒置登出短（1.9.2）', () => {
+    assert.equal(SCHOOL_IDLE_TIMEOUT_MIN, 20);
+    assert.equal(KEEPALIVE_AFTER_MIN, 10);
     assert.ok(KEEPALIVE_AFTER_MIN + TICK_EVERY_MIN < SCHOOL_IDLE_TIMEOUT_MIN);
   });
 
@@ -31,12 +32,12 @@ describe('保持學校登入（第 5 項）', () => {
     assert.ok(MAX_KEEPALIVES_PER_TICK > 0 && MAX_KEEPALIVES_PER_TICK <= 60);
   });
 
-  it('閒置滿 20 分鐘或從未成功的 session 需要保持登入', () => {
-    assert.equal(needsKeepalive({ lastOkAt: minutesAgo(19) }, NOW), false);
-    assert.equal(needsKeepalive({ lastOkAt: minutesAgo(20) }, NOW), true);
-    assert.equal(needsKeepalive({ lastOkAt: { toDate: () => minutesAgo(26) } }, NOW), true);
+  it('閒置滿 10 分鐘或從未成功的 session 需要保持登入', () => {
+    assert.equal(needsKeepalive({ lastOkAt: minutesAgo(9) }, NOW), false);
+    assert.equal(needsKeepalive({ lastOkAt: minutesAgo(10) }, NOW), true);
+    assert.equal(needsKeepalive({ lastOkAt: { toDate: () => minutesAgo(16) } }, NOW), true);
     assert.equal(needsKeepalive({}, NOW), true);
-    assert.equal(keepaliveCutoff(NOW).getTime(), minutesAgo(20).getTime());
+    assert.equal(keepaliveCutoff(NOW).getTime(), minutesAgo(10).getTime());
   });
 
   it('portal.keepAlive 讀查詢頁；已登出時丟出 session-expired', async () => {
@@ -221,5 +222,69 @@ describe('既有輪詢邏輯', () => {
     const sealed = sealJson({ 'ASP.NET_SessionId': 'synthetic' }, key, 'uid-a');
     assert.deepEqual(openJson(sealed, key, 'uid-a'), { 'ASP.NET_SessionId': 'synthetic' });
     assert.throws(() => openJson(sealed, key, 'uid-b'));
+  });
+});
+
+describe('自動重新連線（1.9.2）', () => {
+  const nowMs = NOW.getTime();
+
+  it('沒有紀錄時可以立刻重新連線', () => {
+    assert.deepEqual(reloginAllowed(null, nowMs), { ok: true });
+    assert.deepEqual(reloginAllowed({}, nowMs), { ok: true });
+  });
+
+  it('成功後 5 分鐘內不再自動登入，避免迴圈', () => {
+    const state = recordRelogin(null, { ok: true }, nowMs);
+    assert.equal(state.failures, 0);
+    assert.equal(state.pending, false);
+    assert.equal(state.notifiedAt, null);
+    assert.equal(reloginAllowed(state, nowMs + RELOGIN_MIN_GAP_MS - 1).reason, 'recent');
+    assert.equal(reloginAllowed(state, nowMs + RELOGIN_MIN_GAP_MS).ok, true);
+  });
+
+  it('60 分鐘的追蹤間隔中途逾時：不受舊版 30 分鐘冷卻影響，馬上重新連線', () => {
+    const state = recordRelogin(null, { ok: true }, nowMs - 20 * 60_000);
+    assert.equal(reloginAllowed(state, nowMs).ok, true);
+  });
+
+  it('失敗時退避 5、10、20、40、60 分鐘', () => {
+    assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => reloginBackoffMs(n) / 60_000), [5, 10, 20, 40, 60, 60]);
+    const first = recordRelogin(null, { ok: false, code: 'portal/login-captcha' }, nowMs);
+    assert.equal(first.failures, 1);
+    assert.equal(first.pending, true);
+    assert.equal(first.gaveUp, false);
+    assert.equal(reloginAllowed(first, nowMs + 4 * 60_000).reason, 'backoff');
+    assert.equal(reloginAllowed(first, nowMs + 5 * 60_000).ok, true);
+  });
+
+  it(`連續失敗 ${MAX_RELOGIN_FAILURES} 次就停止，改通知使用者`, () => {
+    let state = null;
+    for (let i = 0; i < MAX_RELOGIN_FAILURES; i += 1) state = recordRelogin(state, { ok: false, code: 'portal/http-error' }, nowMs);
+    assert.equal(state.gaveUp, true);
+    assert.equal(state.pending, false);
+    assert.equal(reloginAllowed(state, nowMs + 24 * 3_600_000).reason, 'gave-up');
+  });
+
+  it('帳號密碼錯誤立刻停止，避免學校帳號被鎖', () => {
+    assert.equal(isFatalReloginError('portal/login-credentials'), true);
+    assert.equal(isFatalReloginError('portal/login-captcha'), false);
+    const state = recordRelogin(null, { ok: false, code: 'portal/login-credentials' }, nowMs);
+    assert.equal(state.gaveUp, true);
+    assert.equal(reloginAllowed(state, nowMs + 3_600_000).ok, false);
+  });
+
+  it('成功一次就清除失敗次數與停止狀態；使用者登出後不自動登入回去', () => {
+    const failed = recordRelogin(null, { ok: false, code: 'portal/login-credentials' }, nowMs);
+    const ok = recordRelogin(failed, { ok: true }, nowMs);
+    assert.equal(ok.failures, 0);
+    assert.equal(ok.gaveUp, false);
+    assert.equal(ok.loggedOut, false);
+    assert.equal(reloginAllowed({ loggedOut: true }, nowMs).reason, 'logged-out');
+  });
+
+  it('Firestore Timestamp 形式的時間也能判斷', () => {
+    const state = { failures: 2, nextAt: { toDate: () => new Date(nowMs + 60_000) } };
+    assert.equal(reloginAllowed(state, nowMs).reason, 'backoff');
+    assert.equal(reloginAllowed(state, nowMs + 60_000).ok, true);
   });
 });

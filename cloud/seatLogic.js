@@ -8,9 +8,10 @@ export const DEPT_NO = /^[0-9A-Za-z]{2,6}$/;
 export const MAX_REFRESH_DEPTS = 5;
 export const MAX_TICK_DEPTS = 20;
 
-// 學校系統閒置約 30 分鐘就會登出。排程每 5 分鐘執行一次；session 閒置滿 20 分鐘就送一次保持登入，
-// 即使錯過一輪，最晚 25 分鐘也會被碰到，仍在 30 分鐘之內。
-export const SCHOOL_IDLE_TIMEOUT_MIN = 30;
+// 學校系統（ASP.NET）閒置登出時間沒有公開；原本假設 30 分鐘、閒置 20 分鐘才保持登入，實際上常在那之前就被登出
+// （ASP.NET 預設是 20 分鐘）。1.9.2 改以 20 分鐘為準：閒置滿 10 分鐘就送一次保持登入，
+// 即使錯過一輪，最晚 15 分鐘也會被碰到，仍在 20 分鐘之內。真的被登出時再由「自動重新連線」接手。
+export const SCHOOL_IDLE_TIMEOUT_MIN = 20;
 export const TICK_EVERY_MIN = 5;
 export const KEEPALIVE_AFTER_MIN = SCHOOL_IDLE_TIMEOUT_MIN - 2 * TICK_EVERY_MIN;
 export const MAX_KEEPALIVES_PER_TICK = 40;
@@ -159,4 +160,55 @@ export function watchListChanges(previous, next) {
     ...[...after.values()].filter((course) => !before.has(course.key)).map((course) => ({ type: 'start', key: course.key, name: course.name, text: `每 ${course.intervalMin} 分鐘` })),
     ...[...before.values()].filter((course) => !after.has(course.key)).map((course) => ({ type: 'stop', key: course.key, name: course.name })),
   ];
+}
+
+// ---------- 自動重新連線（1.9.2） ----------
+// 學校登入逾時時，用選課助手加密保存的帳密自動重新登入。成功後至少隔 RELOGIN_MIN_GAP_MS 才會再自動登入一次（避免迴圈）；
+// 失敗時依序等 5、10、20、40、60 分鐘再試，連續失敗 MAX_RELOGIN_FAILURES 次，或帳號密碼錯誤（避免學校帳號被鎖）就停止，
+// 改通知使用者手動連線。追蹤清單在重試期間保留，重新連線成功後自動繼續。
+
+export const RELOGIN_MIN_GAP_MS = 5 * 60_000;
+export const MAX_RELOGIN_FAILURES = 6;
+export const MAX_RELOGINS_PER_TICK = 5;
+
+/** 第 n 次失敗後要等多久才再試（n 從 1 開始）。 */
+export function reloginBackoffMs(failures) {
+  const n = Math.max(1, Number(failures) || 1);
+  return Math.min(60, 5 * 2 ** (n - 1)) * 60_000;
+}
+
+/** 這個錯誤代表帳號密碼本身有問題：不要再自動重試，以免學校帳號被鎖。 */
+export function isFatalReloginError(code) {
+  return code === 'portal/login-credentials';
+}
+
+/**
+ * 現在可不可以自動重新登入。
+ * state：seatWatches/{uid}.reconnect = { failures, nextAt, lastOkAt, gaveUp }
+ * @returns {{ ok: boolean, reason?: 'logged-out'|'gave-up'|'backoff'|'recent' }}
+ */
+export function reloginAllowed(state, nowMs) {
+  const s = state || {};
+  if (s.loggedOut) return { ok: false, reason: 'logged-out' };
+  if (s.gaveUp) return { ok: false, reason: 'gave-up' };
+  const next = toJsDate(s.nextAt)?.getTime() || 0;
+  if ((Number(s.failures) || 0) > 0 && nowMs < next) return { ok: false, reason: 'backoff' };
+  const lastOk = toJsDate(s.lastOkAt)?.getTime() || 0;
+  if (lastOk && nowMs - lastOk < RELOGIN_MIN_GAP_MS) return { ok: false, reason: 'recent' };
+  return { ok: true };
+}
+
+/** 記錄一次自動重新登入的結果，回傳新的 reconnect 狀態。 */
+export function recordRelogin(state, { ok, code = null }, nowMs) {
+  if (ok) return { failures: 0, nextAt: null, lastOkAt: new Date(nowMs), lastCode: null, gaveUp: false, pending: false, notifiedAt: null, loggedOut: false };
+  const failures = (Number(state?.failures) || 0) + 1;
+  const gaveUp = isFatalReloginError(code) || failures >= MAX_RELOGIN_FAILURES;
+  return {
+    failures,
+    nextAt: gaveUp ? null : new Date(nowMs + reloginBackoffMs(failures)),
+    lastOkAt: toJsDate(state?.lastOkAt) || null,
+    lastCode: code ? String(code).slice(0, 40) : 'error',
+    gaveUp,
+    pending: !gaveUp,
+  };
 }

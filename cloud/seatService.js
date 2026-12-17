@@ -50,6 +50,7 @@ import {
   COURSE_KEY, DEPT_NO, MAX_KEEPALIVES_PER_TICK, MAX_REFRESH_DEPTS, TERM_KEY, TICK_BUDGET_MS,
   appendWatchHistory, watchListChanges, createAlertGate, formatSeatMessage, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff,
   normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  MAX_RELOGINS_PER_TICK, recordRelogin, reloginAllowed,
 } from './seatLogic.js';
 
 const PURGE_AT = process.env.SEAT_SESSION_PURGE_AT || '2027-03-02T12:00:00+08:00';
@@ -81,7 +82,6 @@ const CATALOG_REGION = process.env.CATALOG_REGION || 'asia-east1';
 const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://yzu-class.piyou.me';
 // 站內通知保存 120 天（Firestore TTL 依 expireAt 刪除）。
 const INBOX_TTL_MS = 120 * 86_400_000;
-const STORED_LOGIN_COOLDOWN_MS = 30 * 60_000;
 
 function readCurrentTerm() {
   try {
@@ -524,14 +524,51 @@ async function addWatchHistory(uid, entries) {
   }
 }
 
+/**
+ * 學校登入失效時的處理（1.9.2）：
+ * 1. 有儲存選課助手帳密：自動重新連線，成功就不打擾使用者，呼叫端可以立刻用新的登入繼續查詢。
+ * 2. 重新連線暫時失敗（或還在等下一次重試）：保留追蹤清單，標記 reconnect.pending，之後的排程會自動重試；
+ *    只在第一次失敗時通知一次。
+ * 3. 沒有儲存帳密、或重試已停止：刪除登入；有在追蹤課才通知「追蹤暫停」，沒在追蹤就只寫一筆紀錄，不發錯誤通知。
+ * @returns {Promise<boolean>} 是否已經重新連線（true 時 seatSessions/{uid} 是新的登入）
+ */
 async function expireSession(uid, permissions, email = '') {
-  // 有儲存選課助手帳密的人：先自動重新登入（30 分鐘最多一次），成功就不打擾使用者。
-  if (await storedRelogin(uid, email, 'auto')) return;
+  const watchRef = db.doc(`seatWatches/${uid}`);
+  const outcome = await storedRelogin(uid, email, 'auto');
+  if (outcome === 'ok') return true;
+  const watch = (await watchRef.get()).data() || {};
+  const address = email || watch.email || '';
+  const tracking = Boolean(watch.active) && (watch.courses || []).length > 0;
   await markSessionExpired(uid);
-  const address = email || (await db.doc(`seatWatches/${uid}`).get()).data()?.email || '';
-  await addWatchHistory(uid, { type: 'error', text: '學校登入已失效，追蹤暫停。' });
+  if (!tracking) {
+    // 沒有在追蹤任何課：學校端自然逾時是正常的，不發「追蹤錯誤」通知，需要時再連線（或開始追蹤時自動連線）即可。
+    await watchRef.set({ reconnect: { pending: false } }, { merge: true });
+    await addWatchHistory(uid, { type: 'info', text: '學校登入已逾時（目前沒有追蹤中的課程，不影響任何功能）。' });
+    return false;
+  }
+  if (outcome === 'failed' || outcome === 'wait') {
+    // 還會自動重試：追蹤清單保留。
+    const firstFailure = !watch.reconnect?.notifiedAt;
+    await watchRef.set({ reconnect: { pending: true, ...(firstFailure && outcome === 'failed' ? { notifiedAt: Timestamp.now() } : {}) } }, { merge: true });
+    if (outcome === 'failed') await addWatchHistory(uid, { type: 'info', text: '學校登入逾時，自動重新連線暫時失敗，稍後會自動重試；追蹤清單會保留。' });
+    if (firstFailure && outcome === 'failed') {
+      await notifyUser(uid, permissions, {
+        text: '學校登入逾時，自動重新連線暫時失敗。系統會每隔幾分鐘自動重試，追蹤清單會保留；如果一直失敗，請到 YZU Classes「工具 → 選課助手」按「連線」。',
+        title: '學校登入逾時，正在自動重新連線',
+        body: '追蹤清單會保留，系統會自動重試。',
+        level: 'warn', url: '/', kind: 'watchError', email: address,
+      });
+    }
+    return false;
+  }
+  await watchRef.set({ reconnect: { pending: false } }, { merge: true });
+  const gaveUp = outcome === 'gave-up';
+  await addWatchHistory(uid, { type: 'error', text: gaveUp ? '自動重新連線多次失敗，追蹤暫停。' : '學校登入已失效，追蹤暫停。' });
+  const hint = gaveUp
+    ? '自動重新連線多次失敗（可能是學校密碼已變更），餘額追蹤暫停。請到 YZU Classes「工具 → 選課助手」更新帳密或按「連線」，追蹤會自動繼續。'
+    : '學校登入已失效，餘額追蹤暫停。請到 YZU Classes「工具 → 選課助手」重新連線；在選課助手儲存帳密後，之後逾時會自動重新連線。';
   await notifyUser(uid, permissions, {
-    text: '學校登入已失效，餘額追蹤暫停。請到 YZU Classes「工具 → 選課助手」重新連線。',
+    text: hint,
     title: '追蹤錯誤：學校登入已失效',
     body: '餘額追蹤暫停，請到「工具 → 選課助手」重新連線。',
     level: 'warn',
@@ -539,6 +576,7 @@ async function expireSession(uid, permissions, email = '') {
     kind: 'watchError',
     email: address,
   });
+  return false;
 }
 
 // ---------- 使用者 API ----------
@@ -601,7 +639,7 @@ async function finishLogin(user, body) {
     expiresAt: Timestamp.fromDate(expiresAt),
   });
   await db.doc(`seatWatches/${user.uid}`).set({
-    email: user.email, sessionValid: true, accountHint: `${account.slice(0, 3)}***`,
+    email: user.email, sessionValid: true, accountHint: `${account.slice(0, 3)}***`, reconnect: FieldValue.delete(),
     sessionExpiresAt: Timestamp.fromDate(expiresAt), updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
   log('INFO', 'Seat session created', { uid: user.uid });
@@ -633,34 +671,51 @@ async function saveSeatSession(uid, email, account, jar, expiresAt) {
 
 /**
  * 選課助手：用伺服器加密保存的那一組帳密（自動選課用的）登入「全校課程查詢系統」，不必再輸入帳密與驗證碼。
- * trigger：'user'（使用者按「連線」，失敗時丟出錯誤）或 'auto'（排程發現登入失效時自動重新登入，30 分鐘最多一次）。
- * @returns {Promise<boolean>} 是否成功
+ * trigger：'user'（使用者按「連線」，失敗時丟出錯誤）或 'auto'（排程發現登入失效時自動重新連線）。
+ * 1.9.2：自動重新連線的頻率由 seatWatches/{uid}.reconnect 控制（見 seatLogic.reloginAllowed）：
+ * 成功後 5 分鐘內不再自動登入；失敗時 5、10、20、40、60 分鐘後重試，連續 6 次或帳密錯誤就停止。
+ * @returns {Promise<'ok'|'no-stored'|'wait'|'failed'|'gave-up'>}
  */
 async function storedRelogin(uid, email, trigger = 'auto') {
   let attempted = false;
+  const watchRef = db.doc(`seatWatches/${uid}`);
+  let reconnect = null;
   try {
     const bot = (await botRef(uid).get()).data() || {};
-    if (!bot.sealedCredentials) return false;
-    const watchRef = db.doc(`seatWatches/${uid}`);
-    const last = (await watchRef.get()).data()?.storedLoginAt?.toMillis?.() || 0;
-    if (trigger === 'auto' && Date.now() - last < STORED_LOGIN_COOLDOWN_MS) return false;
+    if (!bot.sealedCredentials) return 'no-stored';
+    reconnect = (await watchRef.get()).data()?.reconnect || null;
+    if (trigger === 'auto') {
+      const allowed = reloginAllowed(reconnect, Date.now());
+      // 使用者自己按了「登出」：不替他自動登入回去。
+      if (allowed.reason === 'logged-out') return 'no-stored';
+      if (!allowed.ok) return allowed.reason === 'gave-up' ? 'gave-up' : 'wait';
+    }
     const expiresAt = await currentPurgeAt();
-    if (expiresAt <= new Date()) return false;
+    if (expiresAt <= new Date()) return 'no-stored';
     attempted = true;
-    await watchRef.set({ storedLoginAt: Timestamp.now() }, { merge: true });
     const credentials = openJson(bot.sealedCredentials, key, credentialContext(uid));
     const { state } = await portal.startLogin();
     if (!state.autoCode) throw new PortalError('portal/login-captcha', '驗證碼無法自動辨識，請再試一次。');
     const jar = await portal.finishLogin(state, { account: credentials.account, password: credentials.password, code: state.autoCode });
     await saveSeatSession(uid, email, credentials.account, jar, expiresAt);
+    await watchRef.set({ storedLoginAt: Timestamp.now(), reconnect: recordRelogin(reconnect, { ok: true }, Date.now()) }, { merge: true });
     await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, detail: '使用選課助手儲存的帳密' });
-    if (trigger === 'auto') await addWatchHistory(uid, { type: 'loginOk', text: '學校登入逾時，已用儲存的帳密自動重新登入。' });
-    return true;
+    if (trigger === 'auto') await addWatchHistory(uid, { type: 'loginOk', text: '學校登入逾時，已用儲存的帳密自動重新連線。' });
+    return 'ok';
   } catch (error) {
-    if (attempted) await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, ok: false, code: error?.code || 'error', detail: '使用選課助手儲存的帳密' });
+    if (attempted) {
+      await audit({ kind: 'portal-login', system: 'portalfun', uid, email, trigger, ok: false, code: error?.code || 'error', detail: '使用選課助手儲存的帳密' });
+      // 使用者自己按「連線」失敗不算自動重試的次數（錯誤直接顯示在畫面上）。
+      if (trigger === 'auto') {
+        const next = recordRelogin(reconnect, { ok: false, code: error?.code || null }, Date.now());
+        await watchRef.set({ reconnect: next }, { merge: true }).catch(() => {});
+        log('WARNING', 'Stored relogin failed', { uid, code: error?.code ?? null, failures: next.failures });
+        return next.gaveUp ? 'gave-up' : 'failed';
+      }
+    }
     if (trigger === 'user') throw error;
     log('WARNING', 'Stored relogin failed', { uid, code: error?.code ?? null });
-    return false;
+    return 'failed';
   }
 }
 
@@ -699,22 +754,32 @@ async function refresh(user, body) {
     throw new HttpError(429, 'seats/cooldown', '每分鐘最多查詢一次，看板上的資料仍可使用。');
   }
   lastRefresh.set(user.uid, Date.now());
-  const session = await loadSession(user.uid);
+  let session = await loadSession(user.uid);
+  // 1.9.2：登入已逾時但有儲存帳密：先自動重新連線再查。
+  if (!session && await storedRelogin(user.uid, user.email, 'auto') === 'ok') session = await loadSession(user.uid);
   if (!session) throw new HttpError(409, 'seats/no-session', '請先登入學校帳號。');
   const seats = {};
   const queried = [];
   let board = null;
-  try {
-    for (const deptNo of depts) {
-      const deptSeats = await syncDepartment(session.jar, term, deptNo);
-      // 一分鐘內別人（或排程）剛查過這個系所：直接回傳看板上的人數。
-      if (deptSeats) { Object.assign(seats, deptSeats); queried.push(deptNo); } else Object.assign(seats, (board ??= await boardSeats(term)));
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      for (const deptNo of depts) {
+        if (queried.includes(deptNo)) continue;
+        const deptSeats = await syncDepartment(session.jar, term, deptNo);
+        // 一分鐘內別人（或排程）剛查過這個系所：直接回傳看板上的人數。
+        if (deptSeats) { Object.assign(seats, deptSeats); queried.push(deptNo); } else Object.assign(seats, (board ??= await boardSeats(term)));
+      }
+      break;
+    } catch (error) {
+      if (isSessionExpiredError(error) && attempt === 0 && await storedRelogin(user.uid, user.email, 'auto') === 'ok') {
+        session = await loadSession(user.uid);
+        if (session) continue;
+      }
+      // 使用者正在頁面上，直接看到錯誤，不另外通知。
+      if (isSessionExpiredError(error)) await markSessionExpired(user.uid);
+      await audit({ kind: 'refresh', system: 'portalfun', uid: user.uid, email: user.email, term, depts, ok: false, code: error?.code || 'error', trigger: 'user' });
+      throw error;
     }
-  } catch (error) {
-    // 使用者正在頁面上，直接看到錯誤，不另外通知。
-    if (isSessionExpiredError(error)) await markSessionExpired(user.uid);
-    await audit({ kind: 'refresh', system: 'portalfun', uid: user.uid, email: user.email, term, depts, ok: false, code: error?.code || 'error', trigger: 'user' });
-    throw error;
   }
   await saveJar(user.uid, session.jar);
   await audit({
@@ -733,12 +798,19 @@ async function putWatches(user, body) {
     throw new HttpError(error.code === 'seats/forbidden' ? 403 : 400, error.code, error.message);
   }
   const ref = db.doc(`seatWatches/${user.uid}`);
-  const previous = (await ref.get()).data()?.courses || [];
+  const current = (await ref.get()).data() || {};
+  const previous = current.courses || [];
   const merged = courses.map((course) => {
     const old = previous.find((item) => item.key === course.key);
     return { ...course, lastCheckedAt: old?.lastCheckedAt || null, lastSeat: old?.lastSeat || null, notifiedAt: old?.notifiedAt || null };
   });
-  await ref.set({ email: user.email, term, courses: merged, active: merged.length > 0, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  // 1.9.2：開始追蹤時學校登入已逾時（但沒有按登出）：交給排程用儲存的帳密自動重新連線。
+  const reconnectNow = merged.length > 0 && !current.sessionValid && !current.reconnect?.loggedOut && !current.reconnect?.gaveUp
+    && Boolean((await botRef(user.uid).get()).data()?.sealedCredentials);
+  await ref.set({
+    email: user.email, term, courses: merged, active: merged.length > 0, updatedAt: FieldValue.serverTimestamp(),
+    ...(reconnectNow ? { reconnect: { pending: true } } : {}),
+  }, { merge: true });
   if (merged.some((course) => course.intervalMin < 5)) await controlRef().set({ fastTick: true }, { merge: true });
   const changes = watchListChanges(previous, merged);
   if (changes.length) await addWatchHistory(user.uid, changes);
@@ -750,7 +822,7 @@ async function endSession(user) {
   if (session) await portal.logout(session.jar);
   await audit({ kind: 'portal-logout', system: 'portalfun', uid: user.uid, email: user.email, trigger: 'user' });
   await db.doc(`seatSessions/${user.uid}`).delete();
-  await db.doc(`seatWatches/${user.uid}`).set({ sessionValid: false, active: false, courses: [], updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await db.doc(`seatWatches/${user.uid}`).set({ sessionValid: false, active: false, courses: [], reconnect: { loggedOut: true, pending: false }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   return { ok: true };
 }
 
@@ -1817,7 +1889,9 @@ async function syncCatalog(priority, deadline, control = {}) {
   }
   const started = Date.now();
   const uid = await getAdminUid();
-  const session = uid ? await loadSession(uid) : null;
+  let session = uid ? await loadSession(uid) : null;
+  // 1.9.2：管理員有儲存選課助手帳密時，先自動重新連線。
+  if (!session && uid && await storedRelogin(uid, SUPER_ADMIN_EMAIL, 'auto') === 'ok') session = await loadSession(uid);
   if (!session) {
     const lastAlert = state.sessionAlertAt?.toMillis?.() || 0;
     if (uid && now.getTime() - lastAlert > SYNC_ALERT_EVERY_MS) {
@@ -1873,9 +1947,12 @@ async function syncCatalog(priority, deadline, control = {}) {
     await audit({ kind: 'catalog-sync', system: 'portalfun', uid, term: SYNC_TERM, ok: false, code: error?.code || 'error', trigger: 'tick' });
     if (isSessionExpiredError(error)) {
       result.sessionUid = uid;
-      await markSessionExpired(uid);
-      await notifyAdmin('【全校人數同步】學校登入已失效，同步暫停。請到 YZU Classes 重新登入。', 'warn');
-      await emailUser(uid, SUPER_ADMIN_EMAIL, 'syncFail', { subject: '同步失敗：學校登入已失效', text: '全校選課人數同步時學校登入已失效，同步暫停。請到 YZU Classes 重新登入。' });
+      // 1.9.2：先自動重新連線（同時處理管理員自己的追蹤）；成功就不通知，下一輪照常同步。
+      const reconnected = await expireSession(uid, await permissionsFor(SUPER_ADMIN_EMAIL), SUPER_ADMIN_EMAIL);
+      if (!reconnected) {
+        await notifyAdmin('【全校人數同步】學校登入已失效，同步暫停。請到 YZU Classes 重新登入。', 'warn');
+        await emailUser(uid, SUPER_ADMIN_EMAIL, 'syncFail', { subject: '同步失敗：學校登入已失效', text: '全校選課人數同步時學校登入已失效，同步暫停。請到 YZU Classes 重新登入。' });
+      }
     } else {
       log('WARNING', 'Catalog sync failed', { code: error?.code ?? null, detail: error?.detail || null });
     }
@@ -1956,7 +2033,7 @@ async function purgeAll() {
 }
 
 /**
- * 替本輪沒用到、閒置滿 KEEPALIVE_AFTER_MIN 分鐘的學校登入保持連線，避免學校 30 分鐘閒置登出。
+ * 替本輪沒用到、閒置滿 KEEPALIVE_AFTER_MIN 分鐘的學校登入保持連線，避免學校閒置登出（1.9.2 起以 20 分鐘為準）。
  * 管理員已關閉餘額查詢權限的使用者，直接刪除保存的登入。
  */
 async function keepSessionsAlive(now, touched, deadline, grantCache) {
@@ -2087,6 +2164,7 @@ async function tickLocked() {
     ? await db.collection('seatWatches').where('active', '==', true).limit(200).get()
     : { docs: [] };
   const entries = [];
+  let relogins = 0;
   const permissionsByUid = new Map();
   const emailByUid = new Map();
   for (const doc of snaps.docs) {
@@ -2094,9 +2172,20 @@ async function tickLocked() {
     const permissions = await permissionsFor(data.email, grantCache);
     permissionsByUid.set(doc.id, permissions);
     emailByUid.set(doc.id, data.email || '');
-    if (!permissions.seatQuery || !permissions.seatWatch.activeNow || !data.sessionValid) continue;
+    if (!permissions.seatQuery || !permissions.seatWatch.activeNow) continue;
     // 管理員暫停或已過管理員設定的結束時間。
     if (data.adminPaused || isExpired(data.pollUntil, now)) continue;
+    if (!data.sessionValid) {
+      // 1.9.2：登入逾時、正在等自動重新連線的追蹤：到了重試時間就再連一次，成功就照常查詢。
+      if (!data.reconnect?.pending || !(data.courses || []).length || relogins >= MAX_RELOGINS_PER_TICK || Date.now() > started + TICK_BUDGET_MS / 2) continue;
+      const outcome = await storedRelogin(doc.id, data.email || '', 'auto');
+      if (outcome === 'ok' || outcome === 'failed' || outcome === 'gave-up') relogins += 1;
+      if (outcome !== 'ok') {
+        // 重試已停止或帳密已刪除：發出「追蹤暫停」通知（只會發一次，之後 pending 為 false）。
+        if (outcome === 'gave-up' || outcome === 'no-stored') await expireSession(doc.id, permissions, data.email || '');
+        continue;
+      }
+    }
     entries.push({ uid: doc.id, email: data.email || '', term: data.term, courses: data.courses || [], permissions });
   }
 
@@ -2124,27 +2213,32 @@ async function tickLocked() {
       continue;
     }
     if (Date.now() > fetchDeadline) break;
+    let jobDone = false;
     for (const uid of job.uids) {
-      if (!sessions.has(uid)) sessions.set(uid, await loadSession(uid));
-      const session = sessions.get(uid);
-      if (!session) continue;
-      try {
-        const seats = await syncDepartment(session.jar, job.term, job.deptNo);
-        if (seats) { fetched.set(id, seats); watchQueried.push(`${job.term}/${job.deptNo}`); }
-        session.dirty = true;
-        touched.add(uid);
-        break;
-      } catch (error) {
-        if (isSessionExpiredError(error)) {
-          sessions.set(uid, null);
+      // 1.9.2：登入逾時而自動重新連線成功時，用新的登入立刻再查一次（同一輪，不必等下一次間隔）。
+      for (let attempt = 0; attempt < 2 && !jobDone; attempt += 1) {
+        if (!sessions.has(uid)) sessions.set(uid, await loadSession(uid));
+        const session = sessions.get(uid);
+        if (!session) break;
+        try {
+          const seats = await syncDepartment(session.jar, job.term, job.deptNo);
+          if (seats) { fetched.set(id, seats); watchQueried.push(`${job.term}/${job.deptNo}`); }
+          session.dirty = true;
           touched.add(uid);
-          await expireSession(uid, permissionsByUid.get(uid), emailByUid.get(uid));
-          continue;
+          jobDone = true;
+        } catch (error) {
+          if (isSessionExpiredError(error)) {
+            sessions.set(uid, null);
+            touched.add(uid);
+            if (await expireSession(uid, permissionsByUid.get(uid), emailByUid.get(uid))) sessions.delete(uid);
+            continue;
+          }
+          log('WARNING', 'Seat fetch failed', { deptNo: job.deptNo, code: error.code ?? null, detail: error.detail || null });
+          await alertAdmin(`fetch:${error?.code ?? 'unknown'}`, `餘額查詢失敗（系所 ${job.deptNo}）：${error?.code ?? '未知錯誤'}`);
+          jobDone = true;
         }
-        log('WARNING', 'Seat fetch failed', { deptNo: job.deptNo, code: error.code ?? null, detail: error.detail || null });
-        await alertAdmin(`fetch:${error?.code ?? 'unknown'}`, `餘額查詢失敗（系所 ${job.deptNo}）：${error?.code ?? '未知錯誤'}`);
-        break;
       }
+      if (jobDone) break;
     }
   }
 
