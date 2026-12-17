@@ -225,3 +225,11 @@ export function keepAlivePlan({ hasStoredCredentials = false, watchingCourses = 
   if (idleMs < SCHOOL_IDLE_TIMEOUT_MIN * 60_000) return 'skip';
   return hasStoredCredentials ? 'drop' : 'expire';
 }
+
+/**
+ * 全校同步時，這些錯誤只代表「這個系所查不到人數表格」（例如這學期沒有開課），登入本身仍然有效：
+ * 跳過這個系所、繼續同步其他系所，不中斷整輪。
+ */
+export function isSkippableDeptError(code) {
+  return code === 'portal/no-seat-column' || code === 'portal/no-degree';
+}

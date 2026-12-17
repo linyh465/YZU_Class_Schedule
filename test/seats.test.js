@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   KEEPALIVE_AFTER_MIN, MAX_KEEPALIVES_PER_TICK, SCHOOL_IDLE_TIMEOUT_MIN, TICK_BUDGET_MS, TICK_EVERY_MIN,
   createAlertGate, isDue, isSessionUsable, isTelegramChatId, keepaliveCutoff, needsKeepalive,
-  normalizeWatchList, planTick, seatOpened, sessionExpiry,
+  normalizeWatchList, planTick, seatOpened, sessionExpiry, isSkippableDeptError,
   MAX_RELOGIN_FAILURES, RELOGIN_MIN_GAP_MS, isFatalReloginError, keepAlivePlan, recordRelogin, reloginAllowed, reloginBackoffMs,
 } from '../cloud/seatLogic.js';
 import {
@@ -310,5 +310,15 @@ describe('需要時才保持登入（1.9.5）', () => {
   it('管理員（全校同步）沒有儲存帳密時保持登入；有儲存帳密就需要時再登入', () => {
     assert.equal(keepAlivePlan({ isAdmin: true, idleMs: idle(12) }), 'keep');
     assert.equal(keepAlivePlan({ isAdmin: true, hasStoredCredentials: true, idleMs: idle(25) }), 'drop');
+  });
+});
+
+describe('全校同步跳過查不到人數表格的系所', () => {
+  it('沒有人數欄位或年級選單時跳過該系所；登入失效與其他錯誤仍然中斷', () => {
+    assert.equal(isSkippableDeptError('portal/no-seat-column'), true);
+    assert.equal(isSkippableDeptError('portal/no-degree'), true);
+    assert.equal(isSkippableDeptError('portal/session-expired'), false);
+    assert.equal(isSkippableDeptError('portal/http-error'), false);
+    assert.equal(isSkippableDeptError(undefined), false);
   });
 });
