@@ -2328,8 +2328,10 @@ async function adminOverview(user) {
       intervalMin: bot.intervalMin || 5,
       until: iso(bot.until),
       pausedUntil: iso(bot.pausedUntil),
+      // 1.9.4：暫停原因（out-of-period 等待開放、abnormal 異常登入）。
+      pauseReason: bot.pauseReason || (bot.pausedUntil ? 'abnormal' : null),
       lastRunAt: iso(bot.lastRunAt),
-      nextAt: new Date(nextRunAt(bot.lastRunAt, bot.intervalMin || 5, now)).toISOString(),
+      nextAt: new Date(Math.max(nextRunAt(bot.lastRunAt, bot.intervalMin || 5, now), Date.parse(iso(bot.pausedUntil) || '') || 0)).toISOString(),
       groups: (bot.groups || []).map((group) => ({ id: group.id, courses: group.courses.map((course) => course.key) })),
       doneGroups: bot.doneGroups || [],
     },

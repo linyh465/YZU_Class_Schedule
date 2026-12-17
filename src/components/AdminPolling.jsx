@@ -99,7 +99,12 @@ function syncState(sync) {
 
 function botState(bot) {
   if (!bot.credentialsSet) return { label: '未設定帳密', tone: 'idle' };
-  if (bot.pausedUntil && new Date(bot.pausedUntil) > new Date()) return { label: '異常登入暫停中', tone: 'warn' };
+  if (bot.pausedUntil && new Date(bot.pausedUntil) > new Date()) {
+    // 1.9.4：暫停有兩種：異常登入（10 分鐘）與 1.9.1 的「年級還沒開放，等到下一批開放」。
+    // 舊版後端沒有 pauseReason：暫停超過 11 分鐘的一定不是異常登入。
+    const waiting = bot.pauseReason ? bot.pauseReason === 'out-of-period' : new Date(bot.pausedUntil) - Date.now() > 11 * 60_000;
+    return waiting ? { label: `等待開放（${formatTime(bot.pausedUntil)}）`, tone: 'idle' } : { label: '異常登入暫停中', tone: 'warn' };
+  }
   if (expired(bot.until)) return { label: '已到期', tone: 'idle' };
   return bot.active ? { label: '運作中', tone: 'ok' } : { label: '已暫停', tone: 'idle' };
 }
@@ -180,7 +185,8 @@ export function PollingPanel({ user }) {
         canControl={bot.exists}
         rows={[
           ['上次執行', formatTime(bot.lastRunAt)],
-          ['下次約', bot.active ? formatTime(bot.nextAt) : '—'],
+          // 1.9.4：暫停中（等待開放或異常登入）時，下次執行是暫停結束的時間。
+          ['下次約', bot.active ? formatTime(bot.pausedUntil && new Date(bot.pausedUntil) > new Date(bot.nextAt) ? bot.pausedUntil : bot.nextAt) : '—'],
           ['目標', bot.groups.length ? bot.groups.map((g) => `${g.id.replace(/^g/, '組')}：${g.courses.map((k) => k.replace('_', '')).join('/')}${bot.doneGroups.includes(g.id) ? ' ✓' : ''}`).join('　') : '尚未設定'],
         ]} />
 
