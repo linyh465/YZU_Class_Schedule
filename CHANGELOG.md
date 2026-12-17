@@ -29,6 +29,22 @@
 - `keepAlivePlan` (`cloud/seatLogic.js`) replaces the seat keep-alive's use of `shouldKeepAlive`: `keep` while courses are tracked (or for the admin without saved credentials, for the all-school sync); otherwise `skip` until 20 idle minutes, then `drop` (delete only the cookie in `seatSessions/{uid}`, `sessionValid` stays true) with saved credentials or `expire` without. `sessionFor` signs in on demand for tracking, "Refresh seats" and the all-school sync. Routine on-demand sign-ins are audited but no longer written to the tracking history.
 - Course bot (isdna1) behavior is unchanged.
 
+## 1.9.4 — 2026-12-17 — Fewer school sign-ins while waiting for your year to open
+
+### 使用者看得到的變化
+
+- 機器人在等你的年級開放時，打開選課助手不再自動同步選課清單，按「啟動」前也不再先同步 Portal 課表，「立即執行」會直接提示要等到幾點：這些動作在開放前一定會被學校拒絕，卻都會多登入一次。
+- 管理頁的選課機器人卡片：等待開放時顯示「等待開放（時間）」，不再誤寫成「異常登入暫停中」；「下次約」改成暫停結束的時間。
+
+### What you'll notice
+
+- While the bot waits for your year to open, opening the assistant no longer syncs the course list, Start no longer syncs the Portal timetable first, and Run now just tells you when it will start. Before opening, the school rejects all of these anyway, and each one was an extra sign-in.
+- On the admin page, a bot waiting for its opening shows "Waiting to open (time)" instead of "paused after an unusual sign-in", and "Next" shows when the pause ends.
+
+### Details
+
+- `waitingOpen` in `src/new001/Assistant.jsx` (`pauseReason === 'out-of-period'` and `pausedUntil` in the future). `AdminPolling.jsx` uses `pauseReason` when the backend sends it, otherwise treats a pause longer than 11 minutes as waiting (abnormal sign-in pauses are 10 minutes). The admin API now also returns `pauseReason` and a `nextAt` that respects `pausedUntil` (takes effect with the next backend deploy).
+
 ## 1.9.3 — 2026-12-17 — Re-check clashes in the drop list
 
 ### 使用者看得到的變化

@@ -422,12 +422,15 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   };
   // 進入頁面時自動同步一次（只讀課程清單）；失敗時伺服器會記下錯誤，畫面顯示「無法確認」，不會跳出錯誤。
   const autoSynced = useRef(false);
+  // 1.9.4：你的年級還沒開放（機器人在等下一批開放）時，學校一定會拒絕登入：不自動同步、啟動前也不同步，
+  // 避免每次打開選課助手或按啟動都多登入一次學校系統。
+  const waitingOpen = bot.pauseReason === 'out-of-period' && Boolean(bot.pausedUntil) && new Date(bot.pausedUntil) > new Date();
   useEffect(() => {
-    if (autoSynced.current || !autoSync || !bot.credentialsSet || !(bot.groups || []).length) return;
+    if (autoSynced.current || waitingOpen || !autoSync || !bot.credentialsSet || !(bot.groups || []).length) return;
     if (bot.lastSyncAt && Date.now() - new Date(bot.lastSyncAt).getTime() < AUTO_SYNC_AFTER_MS) return;
     autoSynced.current = true;
     botApi.sync(user, { auto: true }).then((status) => { if (status) { setBot(status); onPortal(status); } }).catch(() => {});
-  }, [autoSync, bot.credentialsSet, bot.groups, bot.lastSyncAt, onPortal, setBot, user]);
+  }, [autoSync, waitingOpen, bot.credentialsSet, bot.groups, bot.lastSyncAt, onPortal, setBot, user]);
   const reschedule = (group) => {
     const name = group.courses.map((course) => course.name || course.key).join('／');
     if (!window.confirm(t('botRescheduleConfirm', name))) return;
@@ -449,7 +452,7 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
     if (active) {
       // 啟用前先同步一次 Portal 課表，用最新的已選課程找出衝堂的課，放進退選列。
       setBusy(true);
-      const synced = await portal?.fetchForBot?.().catch(() => null);
+      const synced = waitingOpen ? null : await portal?.fetchForBot?.().catch(() => null);
       setBusy(false);
       if (synced?.ok) toast(t('botPreSynced', synced.term, synced.count));
       else if (synced?.error && synced.error.code !== 'bot/too-soon') toast(t('botPreSyncFailed', errorMessage(synced.error, lang)), 'error');
@@ -511,6 +514,8 @@ function BotTab({ user, ws, portal, bot, setBot, rows, setRows, drops, setDrops,
   };
   // 「立即執行」也會真的退選：退選列有課時先預演。
   const runNow = () => {
+    // 1.9.4：等待開放時，立即執行只會被學校拒絕（還多登入一次），所以不送出。
+    if (waitingOpen) { toast(t('botWaitingOpen', when(bot.pausedUntil, lang)), 'error'); return; }
     if (groups.length && !problem && drops.length) { showPreview('runNow'); return; }
     runNowConfirmed();
   };
